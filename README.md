@@ -46,7 +46,7 @@ Windows 10/11 Prefetch files are compressed inside a `MAM\x04` wrapper container
 ### 3. Parser Layer (Domain Logic)
 Each parser is isolated in its own directory under `src/parsers/` and obeys defensive design principles:
 * **LNK Parser ([src/parsers/lnk/parseLNK.js](src/parsers/lnk/parseLNK.js))**: Decodes the 76-byte fixed shortcut header, tracks target ID lists, extracts LinkInfo properties (like Volume Serial Numbers), and scans ExtraData blocks.
-* **Prefetch Parser ([src/parsers/prefetch/parsePrefetch.js](src/parsers/prefetch/parsePrefetch.js))**: Validates the SCCA header, branches on file layout versions (XP, Vista/7, Win8/8.1, Win10/11), processes execution counters/run times, and parses loaded DLL pathways from the Filename Strings section.
+* **Prefetch Parser ([src/parsers/prefetch/parsePrefetch.js](src/parsers/prefetch/parsePrefetch.js))**: Validates the SCCA header, delegates to helper modules ([decompressMAM.js](src/parsers/prefetch/decompressMAM.js) for decompression and [parseFileInfo.js](src/parsers/prefetch/parseFileInfo.js) for version-dependent layout extraction), and parses loaded DLL pathways from the Filename Strings section.
 * **Registry Parser ([src/parsers/registry/parseRegistry.js](src/parsers/registry/parseRegistry.js))**: Processes Registry hives (`regf` header), recursively traverses key (`nk`) and value (`vk`) cell arrays, and guards against cycles.
 
 ### 4. Utilities & Normalization Layer
