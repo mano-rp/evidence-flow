@@ -5,6 +5,7 @@ import { computeSHA256 } from '../src/utils/computeSHA256.js';
 import { parsePrefetch } from '../src/parsers/prefetch/parsePrefetch.js';
 import { parseLNK } from '../src/parsers/lnk/parseLNK.js';
 import { parseRegistry } from '../src/parsers/registry/parseRegistry.js';
+import { parseEVTX } from '../src/parsers/evtx/parseEVTX.js';
 
 async function main() {
   const filePath = process.argv[2];
@@ -41,6 +42,9 @@ async function main() {
         break;
       case 'REGISTRY':
         parserResult = parseRegistry(buffer, path.basename(filePath), sha256);
+        break;
+      case 'EVTX':
+        parserResult = await parseEVTX(buffer, path.basename(filePath), sha256);
         break;
       default:
         // Conforms to dispatcher unsupported result

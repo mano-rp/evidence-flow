@@ -388,7 +388,7 @@ export default function App() {
             Release to parse
           </h2>
           <p className="text-sm text-[#8E8E93] font-light mt-1">
-            Analyzing LNK, Prefetch, and Registry hive files
+            Analyzing LNK, Prefetch, Registry hive, and EVTX files
           </p>
         </div>
       )}
