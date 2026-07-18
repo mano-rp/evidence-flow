@@ -32,7 +32,8 @@ import {
   MIN_FILE_SIZE,
   inBounds,
   readUtf16leFixed,
-  validateMagic
+  validateMagic,
+  readUtf16leNullTerminated
 } from './prefetchUtils.js';
 
 // ---------------------------------------------------------------------------
@@ -369,37 +370,18 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
       let fileIndex = 0;
 
       while (pos < fsEnd) {
-        // Each string is null-terminated UTF-16LE.
-        // Scan forward to find the double-null (0x0000) terminator.
         const strStart = pos;
-        let strLen = 0; // chars found
+        const decoded = readUtf16leNullTerminated(sccaView, pos, fsEnd, sccaTotal);
+        pos = decoded.nextPos;
 
-        while (pos + 1 < fsEnd) {
-          const cp = sccaView.getUint16(pos, true);
-          pos += 2;
-          if (cp === 0x0000) break; // null terminator consumed
-          strLen++;
-        }
-
-        // Reconstruct the string from its start offset
-        let path = '';
-        for (let c = 0; c < strLen; c++) {
-          const cpOffset = strStart + c * 2;
-          if (!inBounds(cpOffset, 2, sccaTotal)) break;
-          path += String.fromCodePoint(sccaView.getUint16(cpOffset, true));
-        }
-
-        // Byte length = (chars × 2) + 2 bytes for null terminator
-        const byteLength = strLen * 2 + 2;
-
-        if (path.length > 0) {
+        if (decoded.path.length > 0) {
           findings.push({
             timestamp: null,
             artifactType: 'PREFETCH',
             field: 'ReferencedFiles',
-            value: path,
+            value: decoded.path,
             offset: strStart,
-            length: byteLength,
+            length: decoded.byteLength,
             significance: getSignificance('PREFETCH', 'ReferencedFiles'),
             confidence: 'HIGH',
           });

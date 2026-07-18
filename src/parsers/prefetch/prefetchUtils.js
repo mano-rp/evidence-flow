@@ -64,3 +64,35 @@ export function validateMagic(view, total) {
   }
   return null;
 }
+
+/**
+ * Read a null-terminated UTF-16LE string from a DataView, starting at offset pos and ending before fsEnd.
+ * Returns an object containing the decoded string, its byte length (including null terminator), and the next pos.
+ *
+ * @param {DataView} view
+ * @param {number}   pos
+ * @param {number}   fsEnd
+ * @param {number}   totalSize
+ * @returns {{ path: string, byteLength: number, nextPos: number }}
+ */
+export function readUtf16leNullTerminated(view, pos, fsEnd, totalSize) {
+  const strStart = pos;
+  let strLen = 0;
+  
+  while (pos + 1 < fsEnd) {
+    const cp = view.getUint16(pos, true);
+    pos += 2;
+    if (cp === 0x0000) break; // null terminator consumed
+    strLen++;
+  }
+  
+  let path = '';
+  for (let c = 0; c < strLen; c++) {
+    const cpOffset = strStart + c * 2;
+    if (!inBounds(cpOffset, 2, totalSize)) break;
+    path += String.fromCodePoint(view.getUint16(cpOffset, true));
+  }
+  
+  const byteLength = strLen * 2 + 2;
+  return { path, byteLength, nextPos: pos };
+}
