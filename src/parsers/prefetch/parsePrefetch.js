@@ -1,25 +1,7 @@
-/**
- * parsePrefetch.js
- * ----------------
- *
- * CONTRACT REFERENCE: Section 7 — "Prefetch owner responsibilities":
- *   - Detect compressed (MAM\x04) vs raw (SCCA) and decompress if needed (XPRESS Huffman)
- *   - Branch on version byte (17/23/26/30/31 — different struct layouts)
- *   - Parse FileInformation → executable name, run count, last-run FILETIME(s)
- *   - Follow offset into filename-strings section for referenced file paths
- *
- * @param {ArrayBuffer} buffer    - Raw file bytes (pre-read by dispatcher)
- * @param {string}      fileName  - Original filename
- * @param {string}      fileHash  - SHA-256 hex (computed by dispatcher — do NOT recompute)
- * @param {string}      type      - 'PREFETCH_COMPRESSED' | 'PREFETCH_RAW'
- * @returns {ParseResult}          - Unified contract shape (Section 4)
- */
-
 import { getSignificance } from '../../utils/significanceLookup.js';
 import { decompressMAM } from './decompressMAM.js';
 import { parseFileInfo } from './parseFileInfo.js';
 import {
-  MAGIC_COMPRESSED,
   MAGIC_RAW,
   MIN_FILE_SIZE,
   inBounds,
@@ -28,36 +10,12 @@ import {
   readUtf16leNullTerminated
 } from './prefetchUtils.js';
 
-// ---------------------------------------------------------------------------
-// STEP 2 — XPRESS Huffman decompressor ([MS-XCA] §2.2)
-// ---------------------------------------------------------------------------
-// Win10+ Prefetch files are wrapped in a MAM header and compressed with
-// XPRESS Huffman. The implementation has been refactored out to
-// ./decompressMAM.js.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Main parser function (contract-named: parsePrefetch)
-// ---------------------------------------------------------------------------
-
-/**
- * Parse a Windows Prefetch (.pf) file.
- *
- * @param {ArrayBuffer} buffer   - Raw file bytes
- * @param {string}      fileName - Original filename (for the result shape)
- * @param {string}      fileHash - SHA-256 hex string (computed by dispatcher)
- * @param {string}      type     - 'PREFETCH_COMPRESSED' | 'PREFETCH_RAW'
- * @returns {ParseResult}        - Unified contract shape (Section 4)
- */
 export function parsePrefetch(buffer, fileName, fileHash, type) {
   const view = new DataView(buffer);
   const total = buffer.byteLength;
   const findings = [];
   const errors = [];
 
-  // ------------------------------------------------------------------
-  // STEP 1 — Re-validate signature (defensive — dispatcher already routed)
-  // ------------------------------------------------------------------
   if (total < MIN_FILE_SIZE) {
     return {
       status: 'FAILED',
@@ -82,19 +40,11 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     };
   }
 
-  // ------------------------------------------------------------------
-  // STEP 2 — Decompress if PREFETCH_COMPRESSED (MAM\x04 → XPRESS Huffman)
-  // ------------------------------------------------------------------
-  // After this block, `scca` is always an ArrayBuffer starting with "SCCA"
-  // and `sccaView` / `sccaTotal` are our working DataView / length.
   let scca;
-  let uncompressedSize = null; // null for raw files
-
   if (detectedMagic === 'COMPRESSED') {
     try {
       const result = decompressMAM(buffer);
       scca = result.decompressed;
-      uncompressedSize = result.uncompressedSize;
     } catch (decompErr) {
       return {
         status: 'FAILED',
@@ -106,14 +56,12 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
       };
     }
   } else {
-    // Already raw SCCA — work directly on the original buffer
     scca = buffer;
   }
 
   const sccaView = new DataView(scca);
   const sccaTotal = scca.byteLength;
 
-  // Sanity-check decompressed SCCA signature
   if (!inBounds(4, 4, sccaTotal) || sccaView.getUint32(4, false) !== MAGIC_RAW) {
     const got = inBounds(4, 4, sccaTotal)
       ? sccaView.getUint32(4, false).toString(16).toUpperCase().padStart(8, '0')
@@ -127,16 +75,6 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
       errors: [{ field: null, reason: `Decompressed buffer does not contain SCCA at offset 4 — got 0x${got}. File may be corrupt.` }],
     };
   }
-
-
-  // ------------------------------------------------------------------
-  // STEP 3 — Read version byte and branch on struct layout
-  // ------------------------------------------------------------------
-  // The version DWORD sits at SCCA offset 0.
-  // Versions: 17 (XP), 23 (Vista/7), 26 (Win8/8.1), 30 (Win10), 31 (Win11)
-  // All versions ≥ 23 share the same FileInformation layout except for the
-  // number of run times (1 for v23, 8 for v26/30/31) and the RunCount offset.
-  // ------------------------------------------------------------------
 
   if (!inBounds(0, 4, sccaTotal)) {
     return {
@@ -170,21 +108,6 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     });
   }
 
-  // ------------------------------------------------------------------
-  // STEP 4 — Parse FileInformation
-  // ------------------------------------------------------------------
-  // Fixed-offset SCCA header fields (same across all versions):
-  //   [0]   SCCA signature (4)
-  //   [4]   Version        (4)
-  //   [8]   File size      (4)
-  //   [12]  Unknown        (4)
-  //   [16]  Executable name (60 bytes, UTF-16LE, null-padded)
-  //   [76]  Prefetch hash  (4)
-  //   [80]  FileInformation offset (4) — relative to start of SCCA
-  //   [84]  FileInformation length (4)
-  // ------------------------------------------------------------------
-
-  // --- Executable name (SCCA offset 16, 60 bytes UTF-16LE) ---
   if (inBounds(16, 60, sccaTotal)) {
     const execName = readUtf16leFixed(sccaView, 16, 60, sccaTotal);
     findings.push({
@@ -201,7 +124,6 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     errors.push({ field: 'ExecutableName', reason: 'SCCA offset 16 out of bounds — cannot read executable name.' });
   }
 
-  // --- Prefetch hash (SCCA offset 76, 4 bytes) ---
   if (inBounds(76, 4, sccaTotal)) {
     const pfHash = sccaView.getUint32(76, true);
     findings.push({
@@ -218,10 +140,8 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     errors.push({ field: 'PrefetchHash', reason: 'SCCA offset 76 out of bounds.' });
   }
 
-  // --- FileInformation section offset (SCCA offset 80) ---
-  let _filenameStringsOffset = 0;
-  let _filenameStringsSize = 0;
-
+  let filenameStringsOffset = 0;
+  let filenameStringsSize = 0;
   let fileInfoOffset = 84;
   if (inBounds(80, 4, sccaTotal)) {
     const parsedOffset = sccaView.getUint32(80, true);
@@ -232,31 +152,20 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
   if (sccaTotal < fileInfoOffset + 40) {
     errors.push({ field: 'FileInformationOffset', reason: `SCCA buffer too small for FileInformation block at offset ${fileInfoOffset}.` });
-    // Fall through to final status block
   } else {
     const parsed = parseFileInfo(version, fileInfoOffset, sccaView, sccaTotal, findings, errors);
-    _filenameStringsOffset = parsed.filenameStringsOffset;
-    _filenameStringsSize = parsed.filenameStringsSize;
+    filenameStringsOffset = parsed.filenameStringsOffset;
+    filenameStringsSize = parsed.filenameStringsSize;
   }
 
-  // ------------------------------------------------------------------
-  // STEP 5 — Parse filename strings section (referenced DLLs / files)
-  // ------------------------------------------------------------------
-  // The section is a contiguous block of null-terminated UTF-16LE strings.
-  // _filenameStringsOffset is an absolute offset into the SCCA buffer.
-  // _filenameStringsSize   is the total byte length of the block.
-  // We walk string-by-string, pushing one finding per path, until we
-  // exhaust the declared byte range or hit an out-of-bounds access.
-  // ------------------------------------------------------------------
+  if (filenameStringsOffset > 0 && filenameStringsSize > 0) {
+    const fsBase = filenameStringsOffset;
+    const fsEnd = fsBase + filenameStringsSize;
 
-  if (_filenameStringsOffset > 0 && _filenameStringsSize > 0) {
-    const fsBase = _filenameStringsOffset;
-    const fsEnd = fsBase + _filenameStringsSize;
-
-    if (!inBounds(fsBase, _filenameStringsSize, sccaTotal)) {
+    if (!inBounds(fsBase, filenameStringsSize, sccaTotal)) {
       errors.push({
         field: 'ReferencedFiles',
-        reason: `FilenameStrings block at offset ${fsBase} length ${_filenameStringsSize} exceeds buffer (${sccaTotal} bytes).`,
+        reason: `FilenameStrings block at offset ${fsBase} length ${filenameStringsSize} exceeds buffer (${sccaTotal} bytes).`,
       });
     } else {
       let pos = fsBase;
@@ -280,9 +189,6 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
           });
           fileIndex++;
         }
-
-        // Guard against malformed block with no null terminators — stop if
-        // we have consumed past the declared end.
         if (pos >= fsEnd) break;
       }
 
@@ -290,21 +196,13 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
         errors.push({ field: 'ReferencedFiles', reason: 'FilenameStrings block present but no valid paths decoded.' });
       }
     }
-  } else if (_filenameStringsOffset === 0) {
-    // FileInformation section was unreachable — error already recorded above.
   }
 
-  // ------------------------------------------------------------------
-  // STEP 7 — Determine final status and return
-  // ------------------------------------------------------------------
-  // OK      — findings present, no errors
-  // PARTIAL — at least one finding AND at least one error (normal on messy/synthetic files)
-  // FAILED  — no findings at all, only errors (structural failure)
   const status =
     errors.length === 0 && findings.length > 0 ? 'OK' :
       errors.length > 0 && findings.length > 0 ? 'PARTIAL' :
         errors.length > 0 && findings.length === 0 ? 'FAILED' :
-          'PARTIAL'; // edge case: no errors, no findings (e.g., corrupted but valid header)
+          'PARTIAL';
 
   return {
     status,
