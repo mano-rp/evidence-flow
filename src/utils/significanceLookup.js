@@ -104,7 +104,7 @@ const SIGNIFICANCE_MAP = {
 
   // ==========================================================================
   // PREFETCH fields
-  // Owner: Mano
+  // Owner: Prefetch owner
   // ==========================================================================
 
   'PREFETCH.Version':
@@ -174,7 +174,7 @@ const SIGNIFICANCE_MAP = {
  * @returns {string}            - Significance text, or a generic fallback if not found
  */
 export function getSignificance(artifactType, fieldName) {
-  const key    = `${artifactType}.${fieldName}`;
+  const key = `${artifactType}.${fieldName}`;
   const result = SIGNIFICANCE_MAP[key];
 
   if (result === undefined) {

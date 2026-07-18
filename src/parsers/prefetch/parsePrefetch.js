@@ -1,20 +1,12 @@
 /**
  * parsePrefetch.js
  * ----------------
- * Prefetch (.pf) artifact parser for the EvidenceFlow workbench.
- *
- * OWNER: Mano
  *
  * CONTRACT REFERENCE: Section 7 — "Prefetch owner responsibilities":
  *   - Detect compressed (MAM\x04) vs raw (SCCA) and decompress if needed (XPRESS Huffman)
  *   - Branch on version byte (17/23/26/30/31 — different struct layouts)
  *   - Parse FileInformation → executable name, run count, last-run FILETIME(s)
  *   - Follow offset into filename-strings section for referenced file paths
- *
- * REFERENCES:
- *   [libscca]  https://github.com/libyal/libscca/blob/main/documentation/Windows%20Prefetch%20File%20Format.asciidoc
- *   [MS-XCA]   https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-xca
- *   [mam-fmt]  https://github.com/libyal/libscca/blob/main/documentation/Windows%20Prefetch%20File%20Format.asciidoc#compression
  *
  * @param {ArrayBuffer} buffer    - Raw file bytes (pre-read by dispatcher)
  * @param {string}      fileName  - Original filename
