@@ -353,27 +353,26 @@ export function parseLNK(buffer, fileName, fileHash) {
   let cursor = HEADER_SIZE;
 
   if (linkFlags & LinkFlags.HasLinkTargetIDList) {
-    // TODO: Read the 2-byte IDListSize and skip past the IDList block
-    /*
-     * IMPLEMENT:
-     *   if (inBounds(cursor, 2, total)) {
-     *     const idListSize = view.getUint16(cursor, true);
-     *     cursor += 2 + idListSize;   // advance past the entire IDList
-     *
-     *     findings.push({
-     *       timestamp:    null,
-     *       artifactType: 'LNK',
-     *       field:        'LinkTargetIDList',
-     *       value:        `IDList present, ${idListSize} bytes`,
-     *       offset:       HEADER_SIZE,
-     *       length:       2 + idListSize,
-     *       significance: getSignificance('LNK', 'LinkTargetIDList'),
-     *       confidence:   'HIGH',
-     *     });
-     *   } else {
-     *     errors.push({ field: 'LinkTargetIDList', reason: 'IDListSize field out of bounds.' });
-     *   }
-     */
+    // IDListSize is a WORD at cursor — number of bytes that follow (not including this WORD itself)
+    if (inBounds(cursor, 2, total)) {
+      const idListSize = view.getUint16(cursor, true);
+
+      // Record the presence and location of the IDList — shell item parsing is out of scope
+      findings.push({
+        timestamp:    null,
+        artifactType: 'LNK',
+        field:        'LinkTargetIDList',
+        value:        `IDList present — ${idListSize} bytes of shell namespace path data`,
+        offset:       cursor,
+        length:       2 + idListSize,
+        significance: getSignificance('LNK', 'LinkTargetIDList'),
+        confidence:   'HIGH',
+      });
+
+      cursor += 2 + idListSize; // advance past the WORD prefix and the IDList payload
+    } else {
+      errors.push({ field: 'LinkTargetIDList', reason: 'IDListSize WORD at offset ' + cursor + ' is out of bounds.' });
+    }
   }
 
   // -------------------------------------------------------------------------
