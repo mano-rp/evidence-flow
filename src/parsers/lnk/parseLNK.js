@@ -556,36 +556,74 @@ export function parseLNK(buffer, fileName, fileHash) {
   // Contains: MachineID (NetBIOS hostname) and MAC address of origin machine
   // -------------------------------------------------------------------------
 
-  // TODO: Walk the ExtraData chain starting at current cursor position
-  /*
-   * IMPLEMENT:
-   *
-   * while (inBounds(cursor, 8, total)) {
-   *   const blockSize = view.getUint32(cursor,     true);
-   *   const blockSig  = view.getUint32(cursor + 4, true);
-   *
-   *   if (blockSize < 8) break; // sentinel / malformed
-   *
-   *   if (blockSig === TRACKER_DATA_BLOCK_SIG) {
-   *     // TrackerDataBlock layout [MS-SHLLINK 2.5.10]:
-   *     //   [0]  DWORD BlockSize (= 0x60 = 96)
-   *     //   [4]  DWORD BlockSignature (= 0xA0000003)
-   *     //   [8]  DWORD Length (= 0x58 = 88)
-   *     //   [12] DWORD Version
-   *     //   [16] char  MachineID[16]    — null-terminated ASCII, NetBIOS hostname
-   *     //   [32] GUID  Droid[2]         — 16 bytes each
-   *     //   [64] GUID  DroidBirth[2]    — 16 bytes each
-   *
-   *     // TODO: Read MachineID at cursor+16, null-terminated ASCII, 16 bytes
-   *     // findings.push({ field: 'MachineID', offset: cursor+16, length: 16, ... })
-   *
-   *     // TODO: Extract MAC from second GUID (Droid[1]) bytes 10-15
-   *     // findings.push({ field: 'MACAddress', offset: cursor+48, length: 6, ... })
-   *   }
-   *
-   *   cursor += blockSize; // advance to next block
-   * }
-   */
+  // Walk every ExtraData block — each has a size+signature header (8 bytes minimum)
+  // We only extract TrackerDataBlock but skip all others safely
+  while (inBounds(cursor, 8, total)) {
+    const blockSize = view.getUint32(cursor,     true);
+    const blockSig  = view.getUint32(cursor + 4, true);
+
+    // Sentinel block or malformed — stop immediately to prevent infinite loop
+    if (blockSize < 8) break;
+
+    if (blockSig === TRACKER_DATA_BLOCK_SIG) {
+      // TrackerDataBlock layout [MS-SHLLINK 2.5.10]:
+      //   [0]   DWORD BlockSize      (= 0x60 / 96 bytes)
+      //   [4]   DWORD BlockSignature (= 0xA0000003)
+      //   [8]   DWORD Length         (= 0x58 / 88)
+      //   [12]  DWORD Version
+      //   [16]  char  MachineID[16]  — null-terminated ASCII (NetBIOS hostname)
+      //   [32]  GUID  Droid[0]       — 16 bytes
+      //   [48]  GUID  Droid[1]       — 16 bytes (bytes 10–15 = MAC address of origin NIC)
+      //   [64]  GUID  DroidBirth[0]  — 16 bytes
+      //   [80]  GUID  DroidBirth[1]  — 16 bytes
+
+      // --- MachineID at cursor+16, max 16 bytes ---
+      const machineIDOffset = cursor + 16;
+      if (inBounds(machineIDOffset, 16, total)) {
+        const machineIDResult = readNullTerminatedString(view, machineIDOffset, Math.min(total, machineIDOffset + 16));
+        if (machineIDResult && machineIDResult.value.length > 0) {
+          findings.push({
+            timestamp:    null,
+            artifactType: 'LNK',
+            field:        'MachineID',
+            value:        machineIDResult.value,
+            offset:       machineIDOffset,
+            length:       16, // fixed field size regardless of string length
+            significance: getSignificance('LNK', 'MachineID'),
+            confidence:   'HIGH',
+          });
+        }
+      } else {
+        errors.push({ field: 'MachineID', reason: `TrackerDataBlock MachineID at offset ${machineIDOffset} out of bounds.` });
+      }
+
+      // --- MAC address from Droid[1] bytes 10–15 ---
+      // Droid[1] starts at cursor+48; MAC occupies bytes 10–15 of that GUID
+      const macOffset = cursor + 58; // cursor + 48 (Droid[1]) + 10 (MAC within GUID)
+      if (inBounds(macOffset, 6, total)) {
+        const macBytes = [];
+        for (let b = 0; b < 6; b++) {
+          macBytes.push(view.getUint8(macOffset + b).toString(16).padStart(2, '0').toUpperCase());
+        }
+        findings.push({
+          timestamp:    null,
+          artifactType: 'LNK',
+          field:        'MACAddress',
+          value:        macBytes.join(':'),
+          offset:       macOffset,
+          length:       6,
+          significance: getSignificance('LNK', 'MACAddress'),
+          confidence:   'HIGH',
+        });
+      } else {
+        errors.push({ field: 'MACAddress', reason: `TrackerDataBlock MAC at offset ${macOffset} out of bounds.` });
+      }
+    }
+
+    // Advance past this block — whether we handled it or not
+    cursor += blockSize;
+  }
+
 
   // -------------------------------------------------------------------------
   // STEP 7 — Determine final status and return
