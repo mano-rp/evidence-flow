@@ -1,0 +1,479 @@
+/**
+ * parseLNK.js
+ * -----------
+ * LNK (Windows Shell Link / Shortcut) parser for the EvidenceFlow workbench.
+ *
+ * OWNER: [LNK parser owner — your name here]
+ *
+ * This file is the LNK parser's exclusive domain. Teammates do NOT modify this.
+ * Likewise, this parser does NOT call parsePrefetch or parseRegistry.
+ *
+ * WHAT THIS FILE MUST DO (per Contract Section 7 — "LNK owner"):
+ *   1. Re-validate the LNK signature (defensive check even after dispatcher routing)
+ *   2. Parse the fixed 76-byte Shell Link Header
+ *   3. Conditionally skip / parse LinkTargetIDList (gated by HasLinkTargetIDList flag)
+ *   4. Conditionally parse LinkInfo block (gated by HasLinkInfo flag)
+ *      → VolumeSerialNumber, DriveType, DriveLabel, LocalBasePath
+ *   5. Conditionally parse StringData blocks in fixed order, each gated by its flag bit:
+ *      NAME_STRING, RELATIVE_PATH, WORKING_DIR, COMMAND_LINE_ARGUMENTS, ICON_LOCATION
+ *   6. Scan ExtraData chain for TrackerDataBlock (0xA0000003) → MachineID, MAC
+ *   7. Return the unified contract shape (Section 4)
+ *
+ * CONTRACT RULES (Section 4 and 5):
+ *   - Every field read must be bounds-checked before access
+ *   - Failed field reads push to errors[] — they do NOT throw
+ *   - offset + length are MANDATORY on every findings[] entry
+ *   - Timestamps are EPOCH MILLISECONDS (use filetimeToEpochMs, not raw FILETIME)
+ *   - No DOM / UI logic in this file — return data only
+ *
+ * REFERENCES:
+ *   [MS-SHLLINK] Windows Shell Link Binary File Format specification
+ *   https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-shllink
+ */
+
+import { filetimeToEpochMs } from '../../utils/filetimeToEpochMs.js';
+import { getSignificance    } from '../../utils/significanceLookup.js';
+
+// ---------------------------------------------------------------------------
+// Constants — LNK magic and known offsets
+// ---------------------------------------------------------------------------
+
+/** First 4 bytes of every valid LNK file (little-endian CLSID header size = 76) */
+const LNK_MAGIC = 0x4C000000;
+
+/** Fixed size of the Shell Link Header in bytes [MS-SHLLINK 2.1] */
+const HEADER_SIZE = 76;
+
+// ---------------------------------------------------------------------------
+// LinkFlags bitmask — offset 0x14 in the header [MS-SHLLINK 2.1]
+// Each bit gates whether the corresponding optional section is present.
+// ---------------------------------------------------------------------------
+const LinkFlags = {
+  HasLinkTargetIDList:  0x00000001, // IDList section follows header
+  HasLinkInfo:          0x00000002, // LinkInfo section is present
+  HasName:              0x00000004, // NAME_STRING in StringData
+  HasRelativePath:      0x00000008, // RELATIVE_PATH in StringData
+  HasWorkingDir:        0x00000010, // WORKING_DIR in StringData
+  HasArguments:         0x00000020, // COMMAND_LINE_ARGUMENTS in StringData
+  HasIconLocation:      0x00000040, // ICON_LOCATION in StringData
+  IsUnicode:            0x00000080, // StringData entries are Unicode (UTF-16LE)
+  ForceNoLinkInfo:      0x00000100,
+  HasExpString:         0x00000200,
+  RunInSeparateProcess: 0x00000400,
+  Unused1:              0x00000800,
+  HasDarwinID:          0x00001000,
+  RunAsUser:            0x00002000,
+  HasExpIcon:           0x00004000,
+  NoPidlAlias:          0x00008000,
+  Unused2:              0x00010000,
+  RunWithShimLayer:     0x00020000,
+  ForceNoLinkTrack:     0x00040000,
+  EnableTargetMetadata: 0x00080000,
+  DisableLinkPathTracking: 0x00100000,
+  DisableKnownFolderTracking: 0x00200000,
+  DisableKnownFolderAlias: 0x00400000,
+  AllowLinkToLink:      0x00800000,
+  UnaliasOnSave:        0x01000000,
+  PreferEnvironmentPath: 0x02000000,
+  KeepLocalIDListForUNCTarget: 0x04000000,
+};
+
+// DriveType values from [MS-SHLLINK 2.3.1]
+const DriveTypes = {
+  0: 'DRIVE_UNKNOWN',
+  1: 'DRIVE_NO_ROOT_DIR',
+  2: 'DRIVE_REMOVABLE',
+  3: 'DRIVE_FIXED',
+  4: 'DRIVE_REMOTE',
+  5: 'DRIVE_CDROM',
+  6: 'DRIVE_RAMDISK',
+};
+
+// ShowCommand values [MS-SHLLINK 2.1]
+const ShowCommands = {
+  1: 'SW_SHOWNORMAL',
+  2: 'SW_SHOWMAXIMIZED',
+  7: 'SW_SHOWMINNOACTIVE',
+};
+
+// ExtraData block signature for TrackerDataBlock
+const TRACKER_DATA_BLOCK_SIG = 0xA0000003;
+
+// ---------------------------------------------------------------------------
+// Internal helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Safe bounds check before any DataView read.
+ * Returns true if the read is safe, false if it would go out of bounds.
+ *
+ * @param {number} offset
+ * @param {number} fieldSize - bytes to read
+ * @param {number} totalSize - buffer.byteLength
+ * @returns {boolean}
+ */
+function inBounds(offset, fieldSize, totalSize) {
+  return offset >= 0 && (offset + fieldSize) <= totalSize;
+}
+
+/**
+ * Reads a UTF-16LE or ASCII string from the buffer.
+ * LNK StringData blocks: 2-byte count-of-chars prefix, then the string.
+ *
+ * @param {DataView} view
+ * @param {number}   offset   - Offset of the 2-byte length prefix
+ * @param {boolean}  isUnicode
+ * @param {number}   totalSize
+ * @returns {{ value: string, bytesConsumed: number } | null}
+ */
+function readCountedString(view, offset, isUnicode, totalSize) {
+  // Each StringData block starts with a 2-byte CountCharacters field
+  if (!inBounds(offset, 2, totalSize)) return null;
+  const charCount = view.getUint16(offset, true); // little-endian
+
+  const bytesPerChar = isUnicode ? 2 : 1;
+  const dataOffset   = offset + 2;
+  const dataLength   = charCount * bytesPerChar;
+
+  if (!inBounds(dataOffset, dataLength, totalSize)) return null;
+
+  let value = '';
+  if (isUnicode) {
+    for (let i = 0; i < charCount; i++) {
+      value += String.fromCharCode(view.getUint16(dataOffset + i * 2, true));
+    }
+  } else {
+    for (let i = 0; i < charCount; i++) {
+      value += String.fromCharCode(view.getUint8(dataOffset + i));
+    }
+  }
+
+  return { value, bytesConsumed: 2 + dataLength };
+}
+
+// ---------------------------------------------------------------------------
+// Main parser function (contract-named: parseLNK)
+// ---------------------------------------------------------------------------
+
+/**
+ * Parse a Windows LNK (Shell Link) file.
+ *
+ * @param {ArrayBuffer} buffer   - Raw file bytes
+ * @param {string}      fileName - Original filename (for the result shape)
+ * @param {string}      fileHash - SHA-256 hex string (computed by dispatcher)
+ * @returns {ParseResult}        - Unified contract shape (Section 4)
+ */
+export function parseLNK(buffer, fileName, fileHash) {
+  const view     = new DataView(buffer);
+  const total    = buffer.byteLength;
+  const findings = [];
+  const errors   = [];
+
+  // -------------------------------------------------------------------------
+  // STEP 1 — Re-validate LNK signature (defensive, dispatcher already checked)
+  // -------------------------------------------------------------------------
+  if (!inBounds(0, 4, total)) {
+    return {
+      status:       'FAILED',
+      fileName,
+      fileHash,
+      artifactType: 'LNK',
+      findings:     [],
+      errors: [{ field: null, reason: 'File too small to contain a valid LNK header (< 4 bytes).' }],
+    };
+  }
+
+  const magic = view.getUint32(0, false); // big-endian for magic comparison
+  if (magic !== LNK_MAGIC) {
+    return {
+      status:       'FAILED',
+      fileName,
+      fileHash,
+      artifactType: 'LNK',
+      findings:     [],
+      errors: [{ field: null, reason: `Invalid LNK magic: expected 0x4C000000, got 0x${magic.toString(16).toUpperCase().padStart(8, '0')}.` }],
+    };
+  }
+
+  if (total < HEADER_SIZE) {
+    return {
+      status:       'FAILED',
+      fileName,
+      fileHash,
+      artifactType: 'LNK',
+      findings:     [],
+      errors: [{ field: null, reason: `File is ${total} bytes — too small to contain the full 76-byte LNK header.` }],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // STEP 2 — Parse the fixed 76-byte Shell Link Header [MS-SHLLINK 2.1]
+  // -------------------------------------------------------------------------
+
+  // --- LinkFlags (offset 0x14 / 20) — gates all conditional sections ---
+  // TODO: Read LinkFlags from offset 20
+  // const linkFlags = view.getUint32(20, true);
+  let linkFlags = 0; // placeholder until you implement
+  /*
+   * IMPLEMENT:
+   *   linkFlags = view.getUint32(20, true);
+   */
+
+  // --- FileAttributes (offset 0x18 / 24) ---
+  // TODO: Read and push FileAttributes
+  /*
+   * IMPLEMENT:
+   *   if (inBounds(24, 4, total)) {
+   *     const fileAttr = view.getUint32(24, true);
+   *     findings.push({
+   *       timestamp:    null,
+   *       artifactType: 'LNK',
+   *       field:        'FileAttributes',
+   *       value:        '0x' + fileAttr.toString(16).toUpperCase().padStart(8, '0'),
+   *       offset:       24,
+   *       length:       4,
+   *       significance: getSignificance('LNK', 'FileAttributes'),
+   *       confidence:   'HIGH',
+   *     });
+   *   } else {
+   *     errors.push({ field: 'FileAttributes', reason: 'Offset 24 out of bounds.' });
+   *   }
+   */
+
+  // --- CreationTime (offset 0x1C / 28) — 8-byte FILETIME ---
+  // TODO: Read CreationTime and convert using filetimeToEpochMs
+  /*
+   * IMPLEMENT:
+   *   if (inBounds(28, 8, total)) {
+   *     const ctLow  = view.getUint32(28, true);
+   *     const ctHigh = view.getUint32(32, true);
+   *     const ctMs   = filetimeToEpochMs(ctLow, ctHigh);
+   *     findings.push({
+   *       timestamp:    ctMs,
+   *       artifactType: 'LNK',
+   *       field:        'CreationTime',
+   *       value:        ctMs ? new Date(ctMs).toISOString() : 'null/unset',
+   *       offset:       28,
+   *       length:       8,
+   *       significance: getSignificance('LNK', 'CreationTime'),
+   *       confidence:   'HIGH',
+   *     });
+   *   } else {
+   *     errors.push({ field: 'CreationTime', reason: 'Offset 28 out of bounds.' });
+   *   }
+   */
+
+  // --- AccessTime (offset 0x24 / 36) — 8-byte FILETIME ---
+  // TODO: Read AccessTime — same pattern as CreationTime, offset 36
+  /*
+   * IMPLEMENT: offset 36, field 'AccessTime'
+   */
+
+  // --- WriteTime (offset 0x2C / 44) — 8-byte FILETIME ---
+  // TODO: Read WriteTime — same pattern as CreationTime, offset 44
+  /*
+   * IMPLEMENT: offset 44, field 'WriteTime'
+   */
+
+  // --- FileSize (offset 0x34 / 52) ---
+  // TODO: Read FileSize
+  /*
+   * IMPLEMENT:
+   *   if (inBounds(52, 4, total)) {
+   *     const fileSize = view.getUint32(52, true);
+   *     findings.push({ ... offset: 52, length: 4, field: 'FileSize', ... });
+   *   }
+   */
+
+  // --- IconIndex (offset 0x38 / 56) ---
+  // TODO: Read IconIndex (signed int32)
+  /*
+   * IMPLEMENT: offset 56, length 4, field 'IconIndex'
+   */
+
+  // --- ShowCommand (offset 0x3C / 60) ---
+  // TODO: Read ShowCommand and map to human-readable label
+  /*
+   * IMPLEMENT:
+   *   const showCmd = view.getUint32(60, true);
+   *   value: ShowCommands[showCmd] || `Unknown (${showCmd})`,
+   *   offset: 60, length: 4, field: 'ShowCommand'
+   */
+
+  // Determine IsUnicode flag for StringData reading later
+  const isUnicode = !!(linkFlags & LinkFlags.IsUnicode);
+
+  // -------------------------------------------------------------------------
+  // STEP 3 — LinkTargetIDList (optional, gated by HasLinkTargetIDList flag)
+  // -------------------------------------------------------------------------
+  // Position cursor after the header; advance past IDList if present.
+  let cursor = HEADER_SIZE;
+
+  if (linkFlags & LinkFlags.HasLinkTargetIDList) {
+    // TODO: Read the 2-byte IDListSize and skip past the IDList block
+    /*
+     * IMPLEMENT:
+     *   if (inBounds(cursor, 2, total)) {
+     *     const idListSize = view.getUint16(cursor, true);
+     *     cursor += 2 + idListSize;   // advance past the entire IDList
+     *
+     *     findings.push({
+     *       timestamp:    null,
+     *       artifactType: 'LNK',
+     *       field:        'LinkTargetIDList',
+     *       value:        `IDList present, ${idListSize} bytes`,
+     *       offset:       HEADER_SIZE,
+     *       length:       2 + idListSize,
+     *       significance: getSignificance('LNK', 'LinkTargetIDList'),
+     *       confidence:   'HIGH',
+     *     });
+     *   } else {
+     *     errors.push({ field: 'LinkTargetIDList', reason: 'IDListSize field out of bounds.' });
+     *   }
+     */
+  }
+
+  // -------------------------------------------------------------------------
+  // STEP 4 — LinkInfo block (optional, gated by HasLinkInfo flag)
+  // -------------------------------------------------------------------------
+  if (linkFlags & LinkFlags.HasLinkInfo) {
+    // TODO: Parse the LinkInfo block
+    // LinkInfo header starts at cursor:
+    //   [0]  DWORD LinkInfoSize         — total size of this block
+    //   [4]  DWORD LinkInfoHeaderSize   — size of the LinkInfo header itself
+    //   [8]  DWORD LinkInfoFlags
+    //   [12] DWORD VolumeIDOffset
+    //   [16] DWORD LocalBasePathOffset
+    //   [20] DWORD CommonNetworkRelativeLinkOffset
+    //   [24] DWORD CommonPathSuffixOffset
+    //   (if HeaderSize >= 28: two more offsets for Unicode variants)
+
+    /*
+     * IMPLEMENT:
+     *
+     * const liBase = cursor;
+     *
+     * // Read LinkInfoSize
+     * if (!inBounds(liBase, 4, total)) {
+     *   errors.push({ field: 'LinkInfo', reason: 'LinkInfo size field out of bounds.' });
+     * } else {
+     *   const linkInfoSize      = view.getUint32(liBase,      true);
+     *   const linkInfoHeaderSz  = view.getUint32(liBase + 4,  true);
+     *   const linkInfoFlags     = view.getUint32(liBase + 8,  true);
+     *   const volumeIDOffset    = view.getUint32(liBase + 12, true);
+     *   const localBaseOffset   = view.getUint32(liBase + 16, true);
+     *
+     *   // VolumeID sub-block → DriveType, DriveSerialNumber, VolumeLabel
+     *   // TODO: parse VolumeID at (liBase + volumeIDOffset)
+     *
+     *   // LocalBasePath → null-terminated ASCII string
+     *   // TODO: read null-terminated string at (liBase + localBaseOffset)
+     *
+     *   cursor += linkInfoSize; // advance past entire LinkInfo block
+     * }
+     */
+  }
+
+  // -------------------------------------------------------------------------
+  // STEP 5 — StringData blocks (each gated by its own LinkFlags bit)
+  // Order is FIXED per the spec: Name, RelativePath, WorkingDir, Arguments, IconLocation
+  // -------------------------------------------------------------------------
+  const stringDataOrder = [
+    { flag: LinkFlags.HasName,         field: 'NameString'             },
+    { flag: LinkFlags.HasRelativePath, field: 'RelativePath'           },
+    { flag: LinkFlags.HasWorkingDir,   field: 'WorkingDirectory'       },
+    { flag: LinkFlags.HasArguments,    field: 'CommandLineArguments'   },
+    { flag: LinkFlags.HasIconLocation, field: 'IconLocation'           },
+  ];
+
+  for (const { flag, field } of stringDataOrder) {
+    if (!(linkFlags & flag)) continue; // section not present, skip
+
+    // TODO: Read each counted string and push to findings
+    /*
+     * IMPLEMENT for each string block:
+     *
+     * const strResult = readCountedString(view, cursor, isUnicode, total);
+     * if (!strResult) {
+     *   errors.push({ field, reason: `Failed to read StringData block '${field}' at offset ${cursor}.` });
+     *   // cursor can't advance safely — stop processing StringData
+     *   break;
+     * }
+     * findings.push({
+     *   timestamp:    null,
+     *   artifactType: 'LNK',
+     *   field,
+     *   value:        strResult.value,
+     *   offset:       cursor,
+     *   length:       strResult.bytesConsumed,
+     *   significance: getSignificance('LNK', field),
+     *   confidence:   'HIGH',
+     * });
+     * cursor += strResult.bytesConsumed;
+     */
+  }
+
+  // -------------------------------------------------------------------------
+  // STEP 6 — ExtraData chain scan for TrackerDataBlock [MS-SHLLINK 2.5.10]
+  // Signature: 0xA0000003
+  // Contains: MachineID (NetBIOS hostname) and MAC address of origin machine
+  // -------------------------------------------------------------------------
+
+  // TODO: Walk the ExtraData chain starting at current cursor position
+  /*
+   * IMPLEMENT:
+   *
+   * while (inBounds(cursor, 8, total)) {
+   *   const blockSize = view.getUint32(cursor,     true);
+   *   const blockSig  = view.getUint32(cursor + 4, true);
+   *
+   *   if (blockSize < 8) break; // sentinel / malformed
+   *
+   *   if (blockSig === TRACKER_DATA_BLOCK_SIG) {
+   *     // TrackerDataBlock layout [MS-SHLLINK 2.5.10]:
+   *     //   [0]  DWORD BlockSize (= 0x60 = 96)
+   *     //   [4]  DWORD BlockSignature (= 0xA0000003)
+   *     //   [8]  DWORD Length (= 0x58 = 88)
+   *     //   [12] DWORD Version
+   *     //   [16] char  MachineID[16]    — null-terminated ASCII, NetBIOS hostname
+   *     //   [32] GUID  Droid[2]         — 16 bytes each
+   *     //   [64] GUID  DroidBirth[2]    — 16 bytes each
+   *
+   *     // TODO: Read MachineID at cursor+16, null-terminated ASCII, 16 bytes
+   *     // findings.push({ field: 'MachineID', offset: cursor+16, length: 16, ... })
+   *
+   *     // TODO: Extract MAC from second GUID (Droid[1]) bytes 10-15
+   *     // findings.push({ field: 'MACAddress', offset: cursor+48, length: 6, ... })
+   *   }
+   *
+   *   cursor += blockSize; // advance to next block
+   * }
+   */
+
+  // -------------------------------------------------------------------------
+  // STEP 7 — Determine final status and return
+  // -------------------------------------------------------------------------
+  const status = errors.length === 0 && findings.length > 0
+    ? 'OK'
+    : errors.length > 0 && findings.length > 0
+      ? 'PARTIAL'
+      : errors.length > 0 && findings.length === 0
+        ? 'FAILED'
+        : 'PARTIAL'; // skeleton — no fields implemented yet
+
+  return {
+    status:       'PARTIAL', // override to PARTIAL until implementation is complete
+    fileName,
+    fileHash,
+    artifactType: 'LNK',
+    findings,
+    errors: [
+      ...errors,
+      {
+        field:  null,
+        reason: '[STUB] LNK parser skeleton in place — field parsing not yet implemented. ' +
+                'See parseLNK.js TODO blocks to implement each section.',
+      },
+    ],
+  };
+}
