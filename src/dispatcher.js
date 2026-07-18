@@ -1,23 +1,23 @@
 import { detectArtifactType } from './utils/detectArtifactType.js';
-import { computeSHA256       } from './utils/computeSHA256.js';
-import { parseLNK            } from './parsers/lnk/parseLNK.js';
-import { parsePrefetch       } from './parsers/prefetch/parsePrefetch.js';
-import { parseRegistry       } from './parsers/registry/parseRegistry.js';
+import { computeSHA256 } from './utils/computeSHA256.js';
+import { parseLNK } from './parsers/lnk/parseLNK.js';
+import { parsePrefetch } from './parsers/prefetch/parsePrefetch.js';
+import { parseRegistry } from './parsers/registry/parseRegistry.js';
 
 function buildUnsupportedResult(fileName, fileHash, method) {
   return {
-    status:          'UNSUPPORTED',
+    status: 'UNSUPPORTED',
     fileName,
     fileHash,
-    artifactType:    null,
+    artifactType: null,
     detectionMethod: method,
-    findings:        [],
+    findings: [],
     errors: [
       {
-        field:  null,
+        field: null,
         reason: 'Unrecognized file signature — file does not match any supported ' +
-                'artifact format (LNK, Prefetch, Registry hive). ' +
-                `Detection method attempted: ${method}.`,
+          'artifact format (LNK, Prefetch, Registry hive). ' +
+          `Detection method attempted: ${method}.`,
       },
     ],
   };
@@ -28,10 +28,10 @@ function injectLowConfidenceWarning(parserResult) {
     ...parserResult,
     errors: [
       {
-        field:  null,
+        field: null,
         reason: '[LOW CONFIDENCE] File was identified by extension fallback, not magic bytes. ' +
-                'The file header did not match the expected signature. ' +
-                'Parsing was attempted but results should be treated with caution.',
+          'The file header did not match the expected signature. ' +
+          'Parsing was attempted but results should be treated with caution.',
       },
       ...parserResult.errors,
     ],
@@ -44,15 +44,15 @@ export async function parseArtifact(file) {
     buffer = await file.arrayBuffer();
   } catch (readError) {
     return {
-      status:          'FAILED',
-      fileName:        file.name,
-      fileHash:        null,
-      artifactType:    null,
+      status: 'FAILED',
+      fileName: file.name,
+      fileHash: null,
+      artifactType: null,
       detectionMethod: 'NONE',
-      findings:        [],
+      findings: [],
       errors: [
         {
-          field:  null,
+          field: null,
           reason: `Failed to read file into memory: ${readError.message}`,
         },
       ],
