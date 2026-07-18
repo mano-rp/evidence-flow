@@ -3,13 +3,15 @@ const MAGIC = {
   PREFETCH_COMPRESSED:  0x4D414D04,
   PREFETCH_RAW:         0x53434341,
   REGISTRY:             0x72656766,
+  EVTX:                 0x456c6646,
 };
 
 const EXTENSION_HINTS = {
-  '.lnk': 'LNK',
-  '.pf':  'PREFETCH_RAW',
-  '.dat': 'REGISTRY',
-  '.hiv': 'REGISTRY',
+  '.lnk':  'LNK',
+  '.pf':   'PREFETCH_RAW',
+  '.dat':  'REGISTRY',
+  '.hiv':  'REGISTRY',
+  '.evtx': 'EVTX',
 };
 
 function detectByMagicBytes(buffer) {
@@ -26,6 +28,8 @@ function detectByMagicBytes(buffer) {
       return { type: 'PREFETCH_RAW', confidence: 'HIGH', method: 'MAGIC_BYTES' };
     case MAGIC.REGISTRY:
       return { type: 'REGISTRY', confidence: 'HIGH', method: 'MAGIC_BYTES' };
+    case MAGIC.EVTX:
+      return { type: 'EVTX', confidence: 'HIGH', method: 'MAGIC_BYTES' };
     default:
       return null;
   }
@@ -43,4 +47,5 @@ function detectByExtension(fileName) {
 export function detectArtifactType(buffer, fileName = '') {
   return detectByMagicBytes(buffer) || detectByExtension(fileName) || { type: 'UNKNOWN', confidence: 'LOW', method: 'NONE' };
 }
+
 

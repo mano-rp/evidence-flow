@@ -110,6 +110,18 @@ const SIGNIFICANCE_MAP = {
   'REGISTRY.ValueName': '',
   'REGISTRY.ValueData': '',
   'REGISTRY.ValueType': '',
+
+  'EVTX.EventID': 'The specific Windows Event ID associated with the logged event.',
+  'EVTX.Timestamp': 'The date and time when the event was recorded by the operating system.',
+  'EVTX.ProviderName': 'The software/component that generated the log entry.',
+  'EVTX.EventData': 'Detailed parameters and contextual variables specific to this event type.',
+
+  'EVTX.4624': 'Successful account logon — indicates a user successfully authenticated to the system.',
+  'EVTX.4625': 'Failed account logon — key indicator of potential brute-force or credential guessing attempts.',
+  'EVTX.4688': 'New process creation — logs when a process starts, identifying execution of binaries and commands.',
+  'EVTX.4698': 'Scheduled task created — common persistence mechanism used by attackers to maintain long-term access.',
+  'EVTX.4720': 'User account created — key indicator of local account creation for persistence or backdoor access.',
+  'EVTX.7045': 'Service creation/installation — logs when a new system service is installed, a common persistence or privilege escalation vector.',
 };
 
 export function getSignificance(artifactType, fieldName) {
