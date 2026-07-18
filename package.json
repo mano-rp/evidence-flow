@@ -1,0 +1,10 @@
+{
+  "name": "evidenceflow",
+  "version": "0.1.0",
+  "description": "Browser-native DFIR artifact workbench — BSCDS26-DILE-01",
+  "type": "module",
+  "scripts": {
+    "test:lnk": "node test/test-lnk.mjs"
+  },
+  "license": "MIT"
+}
