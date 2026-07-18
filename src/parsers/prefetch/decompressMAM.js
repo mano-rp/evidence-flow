@@ -193,7 +193,6 @@ export function decompressMAM(buffer) {
         const offsetBits = symVal >>> 4;
         
         const offset = (1 << offsetBits) + bitstring.lookup(offsetBits);
-        bitstring.skip(offsetBits);
         
         if (length === 15) {
           length = bitstring.readByte() + 15;
@@ -201,6 +200,8 @@ export function decompressMAM(buffer) {
             length = bitstring.read16();
           }
         }
+        
+        bitstring.skip(offsetBits);
         
         length += 3;
         
