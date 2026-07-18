@@ -522,30 +522,32 @@ export function parseLNK(buffer, fileName, fileHash) {
   ];
 
   for (const { flag, field } of stringDataOrder) {
-    if (!(linkFlags & flag)) continue; // section not present, skip
+    if (!(linkFlags & flag)) continue; // this StringData section is absent — skip
 
-    // TODO: Read each counted string and push to findings
-    /*
-     * IMPLEMENT for each string block:
-     *
-     * const strResult = readCountedString(view, cursor, isUnicode, total);
-     * if (!strResult) {
-     *   errors.push({ field, reason: `Failed to read StringData block '${field}' at offset ${cursor}.` });
-     *   // cursor can't advance safely — stop processing StringData
-     *   break;
-     * }
-     * findings.push({
-     *   timestamp:    null,
-     *   artifactType: 'LNK',
-     *   field,
-     *   value:        strResult.value,
-     *   offset:       cursor,
-     *   length:       strResult.bytesConsumed,
-     *   significance: getSignificance('LNK', field),
-     *   confidence:   'HIGH',
-     * });
-     * cursor += strResult.bytesConsumed;
-     */
+    // Each StringData block: WORD CountCharacters + char[] data (UTF-16LE or ASCII)
+    const strResult = readCountedString(view, cursor, isUnicode, total);
+
+    if (!strResult) {
+      // Can't determine the block length — cursor integrity is lost, stop here
+      errors.push({
+        field,
+        reason: `Failed to read StringData block '${field}' at offset ${cursor} — buffer too short or malformed.`,
+      });
+      break; // don't guess where the next block starts
+    }
+
+    findings.push({
+      timestamp:    null,
+      artifactType: 'LNK',
+      field,
+      value:        strResult.value,
+      offset:       cursor,
+      length:       strResult.bytesConsumed,
+      significance: getSignificance('LNK', field),
+      confidence:   'HIGH',
+    });
+
+    cursor += strResult.bytesConsumed; // advance to the next StringData block
   }
 
   // -------------------------------------------------------------------------
