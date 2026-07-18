@@ -1,1 +1,91 @@
 # EvidenceFlow
+
+EvidenceFlow is a browser-native Digital Forensics and Incident Response (DFIR) artifact workbench designed to analyze common Windows artifacts entirely inside the browser or Web Workers. 
+
+The architecture is built defensively around a strict team contract ([contract.md](Docs/contract.md)) to maintain responsive UI threads and guarantee byte-for-byte correct parsing of system files up to 5MB.
+
+---
+
+## Architecture Overview
+
+The system is organized into a modular layered architecture with a single entry point (the Dispatcher) routing inputs to specialized, isolated parsers.
+
+```mermaid
+graph TD
+    A[File Input / CLI] --> B[Dispatcher: dispatcher.js]
+    B --> C[Compute SHA-256]
+    B --> D[Detect Artifact Type via Magic Bytes]
+    D -->|MAGIC_BYTES| E{Router}
+    
+    E -->|LNK| F[parseLNK.js]
+    E -->|PREFETCH_COMPRESSED| G[decompressMAM.js]
+    G --> H[parsePrefetch.js]
+    E -->|PREFETCH_RAW| H
+    E -->|REGISTRY| I[parseRegistry.js]
+    
+    F --> J[Unified ParseResult Shape]
+    H --> J
+    I --> J
+```
+
+---
+
+## Architectural Layers
+
+### 1. Ingestion & Routing Layer (The Dispatcher)
+All artifact files enter through the **Dispatcher** ([src/dispatcher.js](src/dispatcher.js)), which manages:
+* **Identification by Magic Bytes**: Uses [src/utils/detectArtifactType.js](src/utils/detectArtifactType.js) to inspect the file's first 4 bytes. File extensions are treated purely as a fallback mechanism with low confidence warnings.
+* **Single-Pass Hashing**: Computes the SHA-256 hash using Web Crypto APIs *once* at the top level and passes it down, preventing parsers from recomputing the hash.
+* **Routing**: Coordinates routing to individual parser modules and sanitizes the output results to ensure strict contract compliance.
+
+### 2. Decompression Layer (MAM/XPRESS Huffman)
+Windows 10/11 Prefetch files are compressed inside a `MAM\x04` wrapper container. Before parsing, they are routed through the decompression layer:
+* **[decompressMAM.js](src/parsers/prefetch/decompressMAM.js)**: A canonical XPRESS Huffman decompressor. It parses 256-byte code-length tables, builds binary decoding trees, and streams literals and match back-references out of the compressed payload.
+* **Refill-Aware Stream Consumption**: Implements strict synchronization between MSB-first bit-accumulator consumption and raw byte reads from the underlying stream (critical for length extension parsing).
+
+### 3. Parser Layer (Domain Logic)
+Each parser is isolated in its own directory under `src/parsers/` and obeys defensive design principles:
+* **LNK Parser ([src/parsers/lnk/parseLNK.js](src/parsers/lnk/parseLNK.js))**: Decodes the 76-byte fixed shortcut header, tracks target ID lists, extracts LinkInfo properties (like Volume Serial Numbers), and scans ExtraData blocks.
+* **Prefetch Parser ([src/parsers/prefetch/parsePrefetch.js](src/parsers/prefetch/parsePrefetch.js))**: Validates the SCCA header, branches on file layout versions (XP, Vista/7, Win8/8.1, Win10/11), processes execution counters/run times, and parses loaded DLL pathways from the Filename Strings section.
+* **Registry Parser ([src/parsers/registry/parseRegistry.js](src/parsers/registry/parseRegistry.js))**: Processes Registry hives (`regf` header), recursively traverses key (`nk`) and value (`vk`) cell arrays, and guards against cycles.
+
+### 4. Utilities & Normalization Layer
+* **Significance Lookup ([src/utils/significanceLookup.js](src/utils/significanceLookup.js))**: Decouples forensic domain knowledge from structural parsers. Field types are mapped to static analytical descriptions.
+* **FILETIME Conversion ([src/utils/filetimeToEpochMs.js](src/utils/filetimeToEpochMs.js))**: Maps Windows 64-bit FILETIME structures (100ns intervals since Jan 1, 1601) to standard Unix millisecond epochs.
+* **Defensive Boundary Guards**: Every parser read is wrapped in a bounds check (`inBounds`) to capture structural damage into an `errors` array, rather than throwing uncaught exceptions and crashing the main process thread.
+
+---
+
+## Data Seam: Unified ParseResult
+All parsers return a normalized, contract-compliant JSON payload:
+
+```json
+{
+  "status": "OK" | "PARTIAL" | "FAILED",
+  "fileName": "string",
+  "fileHash": "SHA-256 hex string",
+  "artifactType": "LNK" | "PREFETCH" | "REGISTRY",
+  "findings": [
+    {
+      "timestamp": 1721330349000 | null,
+      "artifactType": "PREFETCH",
+      "field": "RunCount",
+      "value": "42",
+      "offset": 123692,
+      "length": 4,
+      "significance": "Execution frequency...",
+      "confidence": "HIGH" | "LOW"
+    }
+  ],
+  "errors": [
+    { "field": "optionalField", "reason": "Reason for field failure..." }
+  ]
+}
+```
+
+---
+
+## Utility Scripts
+
+* **`./tester.sh <path-to-artifact>`**: Command-line verification tool. Invokes [test/tester.js](test/tester.js) to detect, parse, and output the strict contract-compliant JSON payload.
+* **`npm run test:prefetch`**: Runs the Prefetch test suite ([test/test-prefetch.mjs](test/test-prefetch.mjs)) verifying structural branching across Windows versions.
