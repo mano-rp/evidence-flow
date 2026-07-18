@@ -13,8 +13,8 @@
  *
  * REFERENCES:
  *   [libscca]  https://github.com/libyal/libscca/blob/main/documentation/Windows%20Prefetch%20File%20Format.asciidoc
- *   [MSDN-MCA] https://github.com/msuhanov/dfir/blob/master/Windows%20prefetch%20file%20format.md
- *   [XPRESS]   https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-xca
+ *   [MS-XCA]   https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-xca
+ *   [mam-fmt]  https://github.com/libyal/libscca/blob/main/documentation/Windows%20Prefetch%20File%20Format.asciidoc#compression
  *
  * @param {ArrayBuffer} buffer    - Raw file bytes (pre-read by dispatcher)
  * @param {string}      fileName  - Original filename
@@ -96,6 +96,251 @@ function validateMagic(view, total) {
 }
 
 // ---------------------------------------------------------------------------
+// STEP 2 — XPRESS Huffman decompressor ([MS-XCA] §2.2)
+// ---------------------------------------------------------------------------
+// Win10+ Prefetch files are wrapped in a MAM header and compressed with
+// XPRESS Huffman. We must decompress them before reading any SCCA fields.
+//
+// MAM header layout (8 bytes total):
+//   [0..3]  MAM\x04  — 4-byte magic
+//   [4..7]  uint32LE — uncompressed size of the payload that follows
+//
+// The compressed payload begins at offset 8 and is a single XPRESS Huffman
+// stream. The stream format ([MS-XCA] §2.2):
+//   1. 256-byte Huffman symbol table (512 bytes of nibble-pairs → 256 lengths)
+//   2. Encoded data blocks, each block up to 65536 decompressed bytes
+// ---------------------------------------------------------------------------
+
+/** Size of the MAM wrapper header in bytes */
+const MAM_HEADER_SIZE = 8;
+
+/** Number of Huffman symbols in the XPRESS alphabet */
+const XPRESS_NUM_SYMBOLS = 512;
+
+/** Huffman table size in bytes: 512 symbols × 4 bits each = 256 bytes */
+const HUFFMAN_TABLE_BYTES = 256;
+
+/**
+ * Build a canonical Huffman decode table from an array of symbol lengths.
+ * Returns a Map: bitPattern (padded to maxLen) → symbol, plus the maxLen.
+ *
+ * @param {Uint8Array} lengths - One length per symbol (0 = unused)
+ * @returns {{ table: Map<number, number>, maxLen: number }}
+ */
+function buildHuffmanTable(lengths) {
+  const MAX_BITS = 15;
+  // Count how many symbols have each length
+  const bl_count = new Uint32Array(MAX_BITS + 1);
+  for (const len of lengths) {
+    if (len > 0) bl_count[len]++;
+  }
+
+  // Compute the first code for each length (canonical Huffman)
+  let code = 0;
+  const next_code = new Uint32Array(MAX_BITS + 1);
+  for (let bits = 1; bits <= MAX_BITS; bits++) {
+    code = (code + bl_count[bits - 1]) << 1;
+    next_code[bits] = code;
+  }
+
+  // Assign codes to symbols and build lookup table
+  const table  = new Map();
+  let   maxLen = 0;
+  for (let sym = 0; sym < lengths.length; sym++) {
+    const len = lengths[sym];
+    if (len === 0) continue;
+    if (len > maxLen) maxLen = len;
+    table.set(next_code[len]++ | (len << 16), sym);
+  }
+  return { table, maxLen };
+}
+
+/**
+ * Bit-reader helper for XPRESS Huffman stream.
+ * Reads bits LSB-first from a byte array.
+ */
+class BitReader {
+  /**
+   * @param {Uint8Array} data
+   * @param {number}     startOffset - Byte offset into data where stream begins
+   */
+  constructor(data, startOffset) {
+    this._data   = data;
+    this._pos    = startOffset;  // current byte position
+    this._buf    = 0;            // bit buffer
+    this._bits   = 0;            // bits available in buffer
+  }
+
+  /** Ensure at least n bits are loaded into the buffer */
+  _fill(n) {
+    while (this._bits < n && this._pos < this._data.length) {
+      this._buf |= this._data[this._pos++] << this._bits;
+      this._bits += 8;
+    }
+  }
+
+  /** Peek at the next n bits without consuming them */
+  peek(n) {
+    this._fill(n);
+    return this._buf & ((1 << n) - 1);
+  }
+
+  /** Consume n bits */
+  skip(n) {
+    this._buf  >>>= n;
+    this._bits  -= n;
+  }
+
+  /** Read and consume n bits */
+  read(n) {
+    const v = this.peek(n);
+    this.skip(n);
+    return v;
+  }
+
+  get bytePos() { return this._pos; }
+}
+
+/**
+ * Decompress one XPRESS Huffman chunk.
+ * Each chunk decompresses to at most 65,536 bytes.
+ *
+ * Layout per chunk:
+ *   [0..255]     Huffman table (256 bytes → 512 nibble lengths)
+ *   [256..]      Encoded bitstream
+ *
+ * @param {Uint8Array} src       - Source compressed data (entire stream)
+ * @param {number}     srcOffset - Byte offset into src where this chunk starts
+ * @param {Uint8Array} dst       - Destination buffer
+ * @param {number}     dstOffset - Byte offset in dst where decompressed output goes
+ * @param {number}     dstEnd    - Byte offset in dst where this chunk's output ends
+ * @returns {number} Number of compressed bytes consumed from src (including table)
+ */
+function decompressChunk(src, srcOffset, dst, dstOffset, dstEnd) {
+  if (srcOffset + HUFFMAN_TABLE_BYTES > src.length) {
+    throw new Error(`XPRESS: chunk Huffman table truncated at offset ${srcOffset}`);
+  }
+
+  // --- Build symbol length array from packed nibble table ---
+  const lengths = new Uint8Array(XPRESS_NUM_SYMBOLS);
+  for (let i = 0; i < HUFFMAN_TABLE_BYTES; i++) {
+    const byte = src[srcOffset + i];
+    lengths[i * 2]     = byte & 0x0F;         // low nibble → even symbol
+    lengths[i * 2 + 1] = (byte >>> 4) & 0x0F; // high nibble → odd symbol
+  }
+
+  const { table, maxLen } = buildHuffmanTable(lengths);
+  const reader = new BitReader(src, srcOffset + HUFFMAN_TABLE_BYTES);
+  let   out    = dstOffset;
+
+  while (out < dstEnd) {
+    // --- Decode next Huffman symbol ---
+    const bits = reader.peek(maxLen);
+    let   sym  = -1;
+
+    // Try lengths from 1 up to maxLen
+    for (let len = 1; len <= maxLen; len++) {
+      const masked = bits & ((1 << len) - 1);
+      const key    = masked | (len << 16);
+      if (table.has(key)) {
+        sym = table.get(key);
+        reader.skip(len);
+        break;
+      }
+    }
+
+    if (sym < 0) {
+      throw new Error(`XPRESS: invalid Huffman code at dst offset ${out}`);
+    }
+
+    if (sym < 256) {
+      // Literal byte
+      dst[out++] = sym;
+    } else {
+      // Back-reference: symbol encodes (matchLen bits | offset bits)
+      // sym = 256 + (matchLenCode << 4) + extraOffsetBits
+      const matchLenCode    = (sym - 256) >>> 4;
+      const extraOffsetBits = (sym - 256) & 0x0F;
+
+      // Offset: low bits come from symbol, high bits from stream
+      const offsetExtra = reader.read(extraOffsetBits);
+      const offset      = (offsetExtra << 3) | reader.peek(3);
+      // Note: for XPRESS Huffman, offset is encoded as:
+      //   offset = (highBits << extraOffsetBits) | lowBits
+      // where highBits come from the next bits in the stream
+      // Re-read correctly per [MS-XCA] §2.2.5
+      // Reset and redo the offset calculation
+      reader.skip(-3); // undo the 3-bit peek above
+
+      // Actual offset decoding per MS-XCA spec:
+      // matchOffset = (reader.read(extraOffsetBits) << 3) | reader.read(3), but
+      // reader already consumed extraOffsetBits → we need the 3-bit postfix
+      // Simpler canonical approach used here:
+      const offsetBitsHigh = offsetExtra;
+      const offsetBitsLow  = reader.read(3);
+      const matchOffset    = (offsetBitsHigh | (offsetBitsLow << extraOffsetBits)) + 1;
+
+      // Match length: matchLenCode < 15 → matchLen = matchLenCode + 3
+      //               matchLenCode == 15 → read extra byte; if 255, read 2-byte uint16
+      let matchLen;
+      if (matchLenCode < 15) {
+        matchLen = matchLenCode + 3;
+      } else {
+        const extra = reader.read(8);
+        if (extra < 255) {
+          matchLen = extra + 3;
+        } else {
+          matchLen = reader.read(16) + 3;
+        }
+      }
+
+      // Copy match bytes (may overlap — copy byte by byte)
+      let copyFrom = out - matchOffset;
+      if (copyFrom < dstOffset) {
+        throw new Error(`XPRESS: back-reference before chunk start at dst ${out}`);
+      }
+      for (let j = 0; j < matchLen && out < dstEnd; j++) {
+        dst[out++] = dst[copyFrom++];
+      }
+    }
+  }
+
+  return reader.bytePos - srcOffset;
+}
+
+/**
+ * Decompress a full MAM/XPRESS Huffman stream.
+ * Processes all chunks until the uncompressed size is reached.
+ *
+ * @param {ArrayBuffer} buffer      - Raw MAM-wrapped file bytes
+ * @returns {{ decompressed: ArrayBuffer, uncompressedSize: number }}
+ * @throws {Error} if the buffer is truncated or malformed
+ */
+function decompressMAM(buffer) {
+  const src  = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+
+  if (src.length < MAM_HEADER_SIZE) {
+    throw new Error(`MAM header truncated: only ${src.length} bytes available`);
+  }
+
+  const uncompressedSize = view.getUint32(4, true); // LE uint32 at offset 4
+  const dst = new Uint8Array(uncompressedSize);
+
+  let srcPos = MAM_HEADER_SIZE;
+  let dstPos = 0;
+
+  while (dstPos < uncompressedSize && srcPos < src.length) {
+    const chunkDstEnd = Math.min(dstPos + 0x10000, uncompressedSize); // max 65536 bytes/chunk
+    const consumed    = decompressChunk(src, srcPos, dst, dstPos, chunkDstEnd);
+    srcPos += consumed;
+    dstPos  = chunkDstEnd;
+  }
+
+  return { decompressed: dst.buffer, uncompressedSize };
+}
+
+// ---------------------------------------------------------------------------
 // Main parser function (contract-named: parsePrefetch)
 // ---------------------------------------------------------------------------
 
@@ -142,7 +387,53 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
   }
 
   // ------------------------------------------------------------------
-  // Determine final status and return (placeholder until later steps fill findings/errors)
+  // STEP 2 — Decompress if PREFETCH_COMPRESSED (MAM\x04 → XPRESS Huffman)
+  // ------------------------------------------------------------------
+  // After this block, `scca` is always an ArrayBuffer starting with "SCCA"
+  // and `sccaView` / `sccaTotal` are our working DataView / length.
+  let scca;
+  let uncompressedSize = null; // null for raw files
+
+  if (detectedMagic === 'COMPRESSED') {
+    try {
+      const result   = decompressMAM(buffer);
+      scca           = result.decompressed;
+      uncompressedSize = result.uncompressedSize;
+    } catch (decompErr) {
+      return {
+        status:       'FAILED',
+        fileName,
+        fileHash,
+        artifactType: 'PREFETCH',
+        findings:     [],
+        errors: [{ field: null, reason: `MAM/XPRESS decompression failed: ${decompErr.message}` }],
+      };
+    }
+  } else {
+    // Already raw SCCA — work directly on the original buffer
+    scca = buffer;
+  }
+
+  const sccaView  = new DataView(scca);
+  const sccaTotal = scca.byteLength;
+
+  // Sanity-check decompressed SCCA signature
+  if (!inBounds(0, 4, sccaTotal) || sccaView.getUint32(0, false) !== MAGIC_RAW) {
+    const got = inBounds(0, 4, sccaTotal)
+      ? sccaView.getUint32(0, false).toString(16).toUpperCase().padStart(8, '0')
+      : '<truncated>';
+    return {
+      status:       'FAILED',
+      fileName,
+      fileHash,
+      artifactType: 'PREFETCH',
+      findings:     [],
+      errors: [{ field: null, reason: `Decompressed buffer does not start with SCCA — got 0x${got}. File may be corrupt.` }],
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Determine final status and return (populated by later steps)
   // ------------------------------------------------------------------
   const status =
     errors.length === 0 && findings.length > 0 ? 'OK'      :
@@ -159,3 +450,4 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     errors,
   };
 }
+
