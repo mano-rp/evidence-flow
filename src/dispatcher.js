@@ -3,6 +3,7 @@ import { computeSHA256 } from './utils/computeSHA256.js';
 import { parseLNK } from './parsers/lnk/parseLNK.js';
 import { parsePrefetch } from './parsers/prefetch/parsePrefetch.js';
 import { parseRegistry } from './parsers/registry/parseRegistry.js';
+import { parseEVTX } from './parsers/evtx/parseEVTX.js';
 
 function buildUnsupportedResult(fileName, fileHash, method) {
   return {
@@ -16,7 +17,7 @@ function buildUnsupportedResult(fileName, fileHash, method) {
       {
         field: null,
         reason: 'Unrecognized file signature — file does not match any supported ' +
-          'artifact format (LNK, Prefetch, Registry hive). ' +
+          'artifact format (LNK, Prefetch, Registry hive, EVTX). ' +
           `Detection method attempted: ${method}.`,
       },
     ],
@@ -74,6 +75,9 @@ export async function parseArtifact(file) {
     case 'REGISTRY':
       result = parseRegistry(buffer, file.name, fileHash);
       break;
+    case 'EVTX':
+      result = await parseEVTX(buffer, file.name, fileHash);
+      break;
     case 'UNKNOWN':
     default:
       return buildUnsupportedResult(file.name, fileHash, method);
@@ -86,3 +90,4 @@ export async function parseArtifact(file) {
 
   return result;
 }
+
