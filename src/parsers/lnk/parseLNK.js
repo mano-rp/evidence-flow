@@ -628,27 +628,21 @@ export function parseLNK(buffer, fileName, fileHash) {
   // -------------------------------------------------------------------------
   // STEP 7 — Determine final status and return
   // -------------------------------------------------------------------------
-  const status = errors.length === 0 && findings.length > 0
-    ? 'OK'
-    : errors.length > 0 && findings.length > 0
-      ? 'PARTIAL'
-      : errors.length > 0 && findings.length === 0
-        ? 'FAILED'
-        : 'PARTIAL'; // skeleton — no fields implemented yet
+  // OK      — findings present, no errors
+  // PARTIAL — at least one finding AND at least one error (normal on messy files)
+  // FAILED  — no findings at all, only errors (structural failure)
+  const status =
+    errors.length === 0 && findings.length > 0 ? 'OK'      :
+    errors.length > 0  && findings.length > 0  ? 'PARTIAL' :
+    errors.length > 0  && findings.length === 0 ? 'FAILED'  :
+    'PARTIAL'; // edge case: no errors, no findings (e.g. empty LNK)
 
   return {
-    status:       'PARTIAL', // override to PARTIAL until implementation is complete
+    status,
     fileName,
     fileHash,
     artifactType: 'LNK',
     findings,
-    errors: [
-      ...errors,
-      {
-        field:  null,
-        reason: '[STUB] LNK parser skeleton in place — field parsing not yet implemented. ' +
-                'See parseLNK.js TODO blocks to implement each section.',
-      },
-    ],
+    errors,
   };
 }
