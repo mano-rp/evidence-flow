@@ -74,6 +74,9 @@ const SIGNIFICANCE_MAP = {
     'Full local path of the target file — primary indicator of where the file ' +
     'existed on the original system; survives target deletion.',
 
+  'LNK.NameString':
+    'Description or name of the shortcut target — may provide context on the file or tool referenced by the link.',
+
   'LNK.RelativePath':
     'Relative path from the shortcut to its target — useful for reconstructing ' +
     'directory structure when the absolute path is unavailable.',
