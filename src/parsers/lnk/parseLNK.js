@@ -413,41 +413,100 @@ export function parseLNK(buffer, fileName, fileHash) {
   // STEP 4 — LinkInfo block (optional, gated by HasLinkInfo flag)
   // -------------------------------------------------------------------------
   if (linkFlags & LinkFlags.HasLinkInfo) {
-    // TODO: Parse the LinkInfo block
-    // LinkInfo header starts at cursor:
-    //   [0]  DWORD LinkInfoSize         — total size of this block
-    //   [4]  DWORD LinkInfoHeaderSize   — size of the LinkInfo header itself
-    //   [8]  DWORD LinkInfoFlags
-    //   [12] DWORD VolumeIDOffset
-    //   [16] DWORD LocalBasePathOffset
-    //   [20] DWORD CommonNetworkRelativeLinkOffset
-    //   [24] DWORD CommonPathSuffixOffset
-    //   (if HeaderSize >= 28: two more offsets for Unicode variants)
+    const liBase = cursor; // store block start — all offsets inside are relative to this
 
-    /*
-     * IMPLEMENT:
-     *
-     * const liBase = cursor;
-     *
-     * // Read LinkInfoSize
-     * if (!inBounds(liBase, 4, total)) {
-     *   errors.push({ field: 'LinkInfo', reason: 'LinkInfo size field out of bounds.' });
-     * } else {
-     *   const linkInfoSize      = view.getUint32(liBase,      true);
-     *   const linkInfoHeaderSz  = view.getUint32(liBase + 4,  true);
-     *   const linkInfoFlags     = view.getUint32(liBase + 8,  true);
-     *   const volumeIDOffset    = view.getUint32(liBase + 12, true);
-     *   const localBaseOffset   = view.getUint32(liBase + 16, true);
-     *
-     *   // VolumeID sub-block → DriveType, DriveSerialNumber, VolumeLabel
-     *   // TODO: parse VolumeID at (liBase + volumeIDOffset)
-     *
-     *   // LocalBasePath → null-terminated ASCII string
-     *   // TODO: read null-terminated string at (liBase + localBaseOffset)
-     *
-     *   cursor += linkInfoSize; // advance past entire LinkInfo block
-     * }
-     */
+    if (!inBounds(liBase, 28, total)) {
+      // Can't even read the full LinkInfo header — skip and note the error
+      errors.push({ field: 'LinkInfo', reason: `LinkInfo header at offset ${liBase} is out of bounds.` });
+    } else {
+      // --- LinkInfo header fields ---
+      const linkInfoSize     = view.getUint32(liBase,      true); // total block size
+      const linkInfoHeaderSz = view.getUint32(liBase + 4,  true); // header-only size (28 or 36)
+      const linkInfoFlags    = view.getUint32(liBase + 8,  true); // bit 0 = VolumeIDAndLocalBasePath
+      const volumeIDOffset   = view.getUint32(liBase + 12, true); // relative to liBase
+      const localBaseOffset  = view.getUint32(liBase + 16, true); // relative to liBase
+
+      // Bit 0 of LinkInfoFlags — VolumeIDAndLocalBasePath is valid
+      const hasVolumeAndPath = !!(linkInfoFlags & 0x00000001);
+
+      if (hasVolumeAndPath) {
+        // --- VolumeID sub-block [MS-SHLLINK 2.3.1] ---
+        // Located at (liBase + volumeIDOffset)
+        const volBase = liBase + volumeIDOffset;
+
+        if (inBounds(volBase, 16, total)) {
+          const volIDSize          = view.getUint32(volBase,      true); // total VolumeID size
+          const driveTypeRaw       = view.getUint32(volBase + 4,  true);
+          const driveSerial        = view.getUint32(volBase + 8,  true);
+          const volLabelOffset     = view.getUint32(volBase + 12, true); // relative to volBase
+
+          // DriveType
+          findings.push({
+            timestamp:    null,
+            artifactType: 'LNK',
+            field:        'DriveType',
+            value:        DriveTypes[driveTypeRaw] || `Unknown (${driveTypeRaw})`,
+            offset:       volBase + 4,
+            length:       4,
+            significance: getSignificance('LNK', 'DriveType'),
+            confidence:   'HIGH',
+          });
+
+          // VolumeSerialNumber
+          findings.push({
+            timestamp:    null,
+            artifactType: 'LNK',
+            field:        'VolumeSerialNumber',
+            value:        '0x' + driveSerial.toString(16).toUpperCase().padStart(8, '0'),
+            offset:       volBase + 8,
+            length:       4,
+            significance: getSignificance('LNK', 'VolumeSerialNumber'),
+            confidence:   'HIGH',
+          });
+
+          // DriveLabel — null-terminated ASCII at (volBase + volLabelOffset)
+          const labelAbsOffset = volBase + volLabelOffset;
+          const labelResult    = readNullTerminatedString(view, labelAbsOffset, total);
+          if (labelResult) {
+            findings.push({
+              timestamp:    null,
+              artifactType: 'LNK',
+              field:        'DriveLabel',
+              value:        labelResult.value || '(empty)',
+              offset:       labelAbsOffset,
+              length:       labelResult.length,
+              significance: getSignificance('LNK', 'DriveLabel'),
+              confidence:   'HIGH',
+            });
+          } else {
+            errors.push({ field: 'DriveLabel', reason: `VolumeLabel offset ${labelAbsOffset} out of bounds.` });
+          }
+        } else {
+          errors.push({ field: 'VolumeID', reason: `VolumeID sub-block at offset ${volBase} out of bounds.` });
+        }
+
+        // --- LocalBasePath — null-terminated ASCII at (liBase + localBaseOffset) ---
+        const pathAbsOffset = liBase + localBaseOffset;
+        const pathResult    = readNullTerminatedString(view, pathAbsOffset, total);
+        if (pathResult) {
+          findings.push({
+            timestamp:    null,
+            artifactType: 'LNK',
+            field:        'LocalBasePath',
+            value:        pathResult.value || '(empty)',
+            offset:       pathAbsOffset,
+            length:       pathResult.length,
+            significance: getSignificance('LNK', 'LocalBasePath'),
+            confidence:   'HIGH',
+          });
+        } else {
+          errors.push({ field: 'LocalBasePath', reason: `LocalBasePath offset ${pathAbsOffset} out of bounds.` });
+        }
+      }
+
+      // Advance cursor past the entire LinkInfo block using the declared size
+      cursor += linkInfoSize;
+    }
   }
 
   // -------------------------------------------------------------------------
