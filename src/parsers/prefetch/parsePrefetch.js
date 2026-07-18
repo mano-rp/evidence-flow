@@ -708,17 +708,20 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
       }
     }
   } else if (_filenameStringsOffset === 0) {
-    // FileInformation offset was unavailable (already pushed to errors above)
+    // FileInformation section was unreachable — error already recorded above.
   }
 
   // ------------------------------------------------------------------
-  // Determine final status and return
+  // STEP 7 — Determine final status and return
   // ------------------------------------------------------------------
+  // OK      — findings present, no errors
+  // PARTIAL — at least one finding AND at least one error (normal on messy/synthetic files)
+  // FAILED  — no findings at all, only errors (structural failure)
   const status =
     errors.length === 0 && findings.length > 0 ? 'OK'      :
     errors.length > 0  && findings.length > 0  ? 'PARTIAL' :
     errors.length > 0  && findings.length === 0 ? 'FAILED'  :
-    'PARTIAL';
+    'PARTIAL'; // edge case: no errors, no findings (e.g., corrupted but valid header)
 
   return {
     status,
@@ -729,4 +732,3 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     errors,
   };
 }
-

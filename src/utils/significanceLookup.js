@@ -138,7 +138,7 @@ const SIGNIFICANCE_MAP = {
     'Hash of the executable\'s full path computed by the Windows prefetch hash ' +
     'algorithm — embeds the launch path in the filename (e.g. NOTEPAD.EXE-XXXXXXXX.pf). ' +
     'A mismatch between this hash and the current path indicates the file was moved ' +
-    'or renamed after prefetch was created, a common anti-forensics indicator.'
+    'or renamed after prefetch was created, a common anti-forensics indicator.',
 
   // ==========================================================================
   // REGISTRY fields
