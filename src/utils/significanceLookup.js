@@ -104,23 +104,41 @@ const SIGNIFICANCE_MAP = {
 
   // ==========================================================================
   // PREFETCH fields
-  // Owner: Prefetch parser owner — fill in below
+  // Owner: Mano
   // ==========================================================================
 
+  'PREFETCH.Version':
+    'Prefetch format version identifies the Windows OS that produced the file ' +
+    '(17=XP, 23=Vista/7, 26=Win8, 30=Win10, 31=Win11) — critical for interpreting ' +
+    'the correct struct layout and understanding the system\'s age.',
+
   'PREFETCH.ExecutableName':
-    '', // TODO: Prefetch parser owner — add significance text
+    'Name of the executable that triggered prefetch collection — primary indicator ' +
+    'of which program ran on the system. Malware often mimics legitimate names; ' +
+    'cross-reference with path and hash to detect masquerading.',
 
   'PREFETCH.RunCount':
-    '', // TODO: Prefetch parser owner — add significance text
+    'Number of times the executable has been launched — execution frequency. ' +
+    'An anomalously low count (e.g. 1) on a system binary may indicate ' +
+    'first-run/malicious execution. A very high count suggests persistent or ' +
+    'automated execution, potentially a scheduled task or persistence mechanism.',
 
   'PREFETCH.LastRunTime':
-    '', // TODO: Prefetch parser owner — add significance text
+    'Most recent execution timestamp of the executable — critical for timeline ' +
+    'reconstruction. Win8+ stores up to 8 historical run times, enabling ' +
+    'detection of execution patterns and correlating with other artifact timestamps.',
 
   'PREFETCH.ReferencedFiles':
-    '', // TODO: Prefetch parser owner — add significance text
+    'Files and DLLs loaded during the first 10 seconds of the process\'s execution — ' +
+    'reveals the full dependency chain. Can uncover hidden tools, staging paths, ' +
+    'lateral movement indicators (UNC paths), or injected DLLs not visible in ' +
+    'static analysis.',
 
   'PREFETCH.PrefetchHash':
-    '', // TODO: Prefetch parser owner — add significance text
+    'Hash of the executable\'s full path computed by the Windows prefetch hash ' +
+    'algorithm — embeds the launch path in the filename (e.g. NOTEPAD.EXE-XXXXXXXX.pf). ' +
+    'A mismatch between this hash and the current path indicates the file was moved ' +
+    'or renamed after prefetch was created, a common anti-forensics indicator.'
 
   // ==========================================================================
   // REGISTRY fields
