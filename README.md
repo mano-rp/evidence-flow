@@ -54,6 +54,12 @@ Each parser is isolated in its own directory under `src/parsers/` and obeys defe
 * **FILETIME Conversion ([src/utils/filetimeToEpochMs.js](src/utils/filetimeToEpochMs.js))**: Maps Windows 64-bit FILETIME structures (100ns intervals since Jan 1, 1601) to standard Unix millisecond epochs.
 * **Defensive Boundary Guards**: Every parser read is wrapped in a bounds check (`inBounds`) to capture structural damage into an `errors` array, rather than throwing uncaught exceptions and crashing the main process thread.
 
+### 5. Frontend UI Layer (React + Vite + Tailwind CSS)
+The workbench features a responsive, clutter-free browser interface for analyzing artifacts client-side:
+* **Full-Viewport Dropzone**: Drop files anywhere on the page to parse. The background dynamically transitions to a "Release to parse" visual overlay.
+* **Unified Dispatcher Wiring**: Automatically identifies file formats, triggers Web Crypto SHA-256 computation, and routes to LNK/Prefetch/Registry parser modules.
+* **Minimalist JSON Viewer**: Replaces the landing state with formatted JSON output, detailing parsed headers, file hashes, and visual metadata with zero clutter.
+
 ---
 
 ## Data Seam: Unified ParseResult
@@ -89,3 +95,23 @@ All parsers return a normalized, contract-compliant JSON payload:
 
 * **`./tester.sh <path-to-artifact>`**: Command-line verification tool. Invokes [test/tester.js](test/tester.js) to detect, parse, and output the strict contract-compliant JSON payload.
 * **`npm run test:prefetch`**: Runs the Prefetch test suite ([test/test-prefetch.mjs](test/test-prefetch.mjs)) verifying structural branching across Windows versions.
+
+---
+
+## Running the Web App
+
+The React-based frontend resides in the `UI` directory. To run it:
+
+1. **Navigate to the frontend directory**:
+   ```bash
+   cd UI
+   ```
+2. **Install the dependencies**:
+   ```bash
+   npm install
+   ```
+3. **Start the development server**:
+   ```bash
+   npm run dev
+   ```
+4. **Access the workbench**: Open your browser at the address output by the terminal (typically `http://localhost:5173`).
