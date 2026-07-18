@@ -92,12 +92,12 @@ function buildSCCA(opts) {
   const u8   = new Uint8Array(buf);
 
   // --- SCCA header ---
-  view.setUint8(0, 0x53); // S
-  view.setUint8(1, 0x43); // C
-  view.setUint8(2, 0x43); // C
-  view.setUint8(3, 0x41); // A
+  view.setUint32(0,  version,  true); // version
+  view.setUint8(4, 0x53); // S
+  view.setUint8(5, 0x43); // C
+  view.setUint8(6, 0x43); // C
+  view.setUint8(7, 0x41); // A
 
-  view.setUint32(4,  version,  true); // version
   view.setUint32(8,  totalSize, true); // declared file size
   // offset 12: unknown, zeroed
 
