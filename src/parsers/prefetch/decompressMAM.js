@@ -1,10 +1,3 @@
-/**
- * decompressMAM.js
- * ----------------
- * XPRESS Huffman decompressor ([MS-XCA] §2.2) for MAM-wrapped prefetch files.
- */
-
-/** Size of the MAM wrapper header in bytes */
 const MAM_HEADER_SIZE = 8;
 
 class HuffmanNode {
@@ -18,7 +11,6 @@ class HuffmanNode {
 function addLeaf(nodes, idx, mask, bits) {
   let node = nodes[0];
   let i = idx + 1;
-
   while (bits > 1) {
     bits--;
     const childidx = (mask >>> bits) & 1;
@@ -29,7 +21,6 @@ function addLeaf(nodes, idx, mask, bits) {
     }
     node = node.children[childidx];
   }
-
   node.children[mask & 1] = nodes[idx];
   return i;
 }
@@ -37,26 +28,16 @@ function addLeaf(nodes, idx, mask, bits) {
 function buildHuffmanTree(tableData) {
   const nodes = Array.from({ length: 1024 }, () => new HuffmanNode());
   const symbols = [];
-
   for (let i = 0; i < 256; i++) {
     const c = tableData[i];
     symbols.push({ length: c & 0x0f, symbol: i * 2 });
     symbols.push({ length: (c >>> 4) & 0x0f, symbol: i * 2 + 1 });
   }
-
-  // Sort by length first, then by symbol index
-  symbols.sort((a, b) => {
-    if (a.length !== b.length) {
-      return a.length - b.length;
-    }
-    return a.symbol - b.symbol;
-  });
+  symbols.sort((a, b) => (a.length !== b.length ? a.length - b.length : a.symbol - b.symbol));
 
   let symbolIndexStart = 0;
   for (let s of symbols) {
-    if (s.length > 0) {
-      break;
-    }
+    if (s.length > 0) break;
     symbolIndexStart++;
   }
 
@@ -73,11 +54,9 @@ function buildHuffmanTree(tableData) {
 
     mask = (mask << (s.length - bits)) >>> 0;
     bits = s.length;
-
     treeIndex = addLeaf(nodes, treeIndex, mask, bits);
     mask++;
   }
-
   return root;
 }
 
@@ -148,12 +127,6 @@ class BitString {
   }
 }
 
-/**
- * Decompress a full MAM/XPRESS Huffman stream into an ArrayBuffer.
- *
- * @param {ArrayBuffer} buffer - Raw MAM-wrapped file bytes
- * @returns {{ decompressed: ArrayBuffer, uncompressedSize: number }}
- */
 export function decompressMAM(buffer) {
   const src = new Uint8Array(buffer);
   if (src.length < 8) {
@@ -166,13 +139,10 @@ export function decompressMAM(buffer) {
   
   let srcPos = MAM_HEADER_SIZE;
   let dstPos = 0;
-  
   const bitstring = new BitString(src, srcPos);
   
   while (srcPos < src.length && dstPos < uncompressedSize) {
-    if (srcPos + 256 > src.length) {
-      break;
-    }
+    if (srcPos + 256 > src.length) break;
     
     const tableData = src.subarray(srcPos, srcPos + 256);
     srcPos += 256;
@@ -191,7 +161,6 @@ export function decompressMAM(buffer) {
         let symVal = symbol - 256;
         let length = symVal & 0x0f;
         const offsetBits = symVal >>> 4;
-        
         const offset = (1 << offsetBits) + bitstring.lookup(offsetBits);
         
         if (length === 15) {
@@ -202,7 +171,6 @@ export function decompressMAM(buffer) {
         }
         
         bitstring.skip(offsetBits);
-        
         length += 3;
         
         let remaining = length;
