@@ -151,6 +151,40 @@ function readCountedString(view, offset, isUnicode, totalSize) {
   return { value, bytesConsumed: 2 + dataLength };
 }
 
+/**
+ * Reads a null-terminated ASCII byte string from the buffer.
+ * Used for LinkInfo path fields (LocalBasePath, DriveLabel) and
+ * ExtraData MachineID — all stored as C-style null-terminated ASCII.
+ *
+ * @param {DataView} view
+ * @param {number}   offset    - Byte offset of the first character
+ * @param {number}   totalSize - buffer.byteLength (for bounds guard)
+ * @returns {{ value: string, length: number } | null}
+ *   value  - the decoded string (without the null terminator)
+ *   length - total bytes consumed INCLUDING the null terminator byte
+ *   Returns null if offset is already out of bounds.
+ */
+function readNullTerminatedString(view, offset, totalSize) {
+  if (!inBounds(offset, 1, totalSize)) return null;
+
+  let str = '';
+  let i   = offset;
+
+  while (i < totalSize) {
+    const byte = view.getUint8(i);
+    if (byte === 0x00) {
+      // Include the null terminator in the consumed length
+      return { value: str, length: i - offset + 1 };
+    }
+    str += String.fromCharCode(byte);
+    i++;
+  }
+
+  // Reached end of buffer without finding a null — return what we have
+  // This is technically a malformed field but we don't throw
+  return { value: str, length: i - offset };
+}
+
 // ---------------------------------------------------------------------------
 // Main parser function (contract-named: parseLNK)
 // ---------------------------------------------------------------------------
