@@ -24,7 +24,7 @@
  */
 
 import { filetimeToEpochMs } from '../../utils/filetimeToEpochMs.js';
-import { getSignificance    } from '../../utils/significanceLookup.js';
+import { getSignificance } from '../../utils/significanceLookup.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -88,10 +88,14 @@ function readUtf16leFixed(view, offset, maxBytes, totalSize) {
  * @returns {'COMPRESSED'|'RAW'|null}
  */
 function validateMagic(view, total) {
-  if (!inBounds(0, 4, total)) return null;
-  const magic = view.getUint32(0, false); // big-endian for ASCII comparison
-  if (magic === MAGIC_COMPRESSED) return 'COMPRESSED';
-  if (magic === MAGIC_RAW)        return 'RAW';
+  if (inBounds(0, 4, total)) {
+    const magicCompressed = view.getUint32(0, false);
+    if (magicCompressed === MAGIC_COMPRESSED) return 'COMPRESSED';
+  }
+  if (inBounds(4, 4, total)) {
+    const magicRaw = view.getUint32(4, false);
+    if (magicRaw === MAGIC_RAW) return 'RAW';
+  }
   return null;
 }
 
@@ -105,238 +109,219 @@ function validateMagic(view, total) {
 //   [0..3]  MAM\x04  — 4-byte magic
 //   [4..7]  uint32LE — uncompressed size of the payload that follows
 //
-// The compressed payload begins at offset 8 and is a single XPRESS Huffman
-// stream. The stream format ([MS-XCA] §2.2):
-//   1. 256-byte Huffman symbol table (512 bytes of nibble-pairs → 256 lengths)
-//   2. Encoded data blocks, each block up to 65536 decompressed bytes
+// The compressed payload begins at offset 8 and consists of one or more
+// XPRESS Huffman chunks, each decompressing up to 65,536 bytes.
 // ---------------------------------------------------------------------------
 
 /** Size of the MAM wrapper header in bytes */
 const MAM_HEADER_SIZE = 8;
 
-/** Number of Huffman symbols in the XPRESS alphabet */
-const XPRESS_NUM_SYMBOLS = 512;
-
-/** Huffman table size in bytes: 512 symbols × 4 bits each = 256 bytes */
-const HUFFMAN_TABLE_BYTES = 256;
-
-/**
- * Build a canonical Huffman decode table from an array of symbol lengths.
- * Returns a Map: bitPattern (padded to maxLen) → symbol, plus the maxLen.
- *
- * @param {Uint8Array} lengths - One length per symbol (0 = unused)
- * @returns {{ table: Map<number, number>, maxLen: number }}
- */
-function buildHuffmanTable(lengths) {
-  const MAX_BITS = 15;
-  // Count how many symbols have each length
-  const bl_count = new Uint32Array(MAX_BITS + 1);
-  for (const len of lengths) {
-    if (len > 0) bl_count[len]++;
+class HuffmanNode {
+  constructor(symbol = null, isLeaf = false) {
+    this.symbol = symbol;
+    this.isLeaf = isLeaf;
+    this.children = [null, null];
   }
-
-  // Compute the first code for each length (canonical Huffman)
-  let code = 0;
-  const next_code = new Uint32Array(MAX_BITS + 1);
-  for (let bits = 1; bits <= MAX_BITS; bits++) {
-    code = (code + bl_count[bits - 1]) << 1;
-    next_code[bits] = code;
-  }
-
-  // Assign codes to symbols and build lookup table
-  const table  = new Map();
-  let   maxLen = 0;
-  for (let sym = 0; sym < lengths.length; sym++) {
-    const len = lengths[sym];
-    if (len === 0) continue;
-    if (len > maxLen) maxLen = len;
-    table.set(next_code[len]++ | (len << 16), sym);
-  }
-  return { table, maxLen };
 }
 
-/**
- * Bit-reader helper for XPRESS Huffman stream.
- * Reads bits LSB-first from a byte array.
- */
-class BitReader {
-  /**
-   * @param {Uint8Array} data
-   * @param {number}     startOffset - Byte offset into data where stream begins
-   */
-  constructor(data, startOffset) {
-    this._data   = data;
-    this._pos    = startOffset;  // current byte position
-    this._buf    = 0;            // bit buffer
-    this._bits   = 0;            // bits available in buffer
-  }
+function addLeaf(nodes, idx, mask, bits) {
+  let node = nodes[0];
+  let i = idx + 1;
 
-  /** Ensure at least n bits are loaded into the buffer */
-  _fill(n) {
-    while (this._bits < n && this._pos < this._data.length) {
-      this._buf |= this._data[this._pos++] << this._bits;
-      this._bits += 8;
+  while (bits > 1) {
+    bits--;
+    const childidx = (mask >>> bits) & 1;
+    if (node.children[childidx] === null) {
+      node.children[childidx] = nodes[i];
+      nodes[i].isLeaf = false;
+      i++;
     }
+    node = node.children[childidx];
   }
 
-  /** Peek at the next n bits without consuming them */
-  peek(n) {
-    this._fill(n);
-    return this._buf & ((1 << n) - 1);
+  node.children[mask & 1] = nodes[idx];
+  return i;
+}
+
+function buildHuffmanTree(tableData) {
+  const nodes = Array.from({ length: 1024 }, () => new HuffmanNode());
+  const symbols = [];
+
+  for (let i = 0; i < 256; i++) {
+    const c = tableData[i];
+    symbols.push({ length: c & 0x0f, symbol: i * 2 });
+    symbols.push({ length: (c >>> 4) & 0x0f, symbol: i * 2 + 1 });
   }
 
-  /** Consume n bits */
+  // Sort by length first, then by symbol index
+  symbols.sort((a, b) => {
+    if (a.length !== b.length) {
+      return a.length - b.length;
+    }
+    return a.symbol - b.symbol;
+  });
+
+  let symbolIndexStart = 0;
+  for (let s of symbols) {
+    if (s.length > 0) {
+      break;
+    }
+    symbolIndexStart++;
+  }
+
+  let mask = 0;
+  let bits = 1;
+  const root = nodes[0];
+  let treeIndex = 1;
+
+  for (let symbolIndex = symbolIndexStart; symbolIndex < 512; symbolIndex++) {
+    const s = symbols[symbolIndex];
+    const node = nodes[treeIndex];
+    node.symbol = s.symbol;
+    node.isLeaf = true;
+
+    mask = (mask << (s.length - bits)) >>> 0;
+    bits = s.length;
+
+    treeIndex = addLeaf(nodes, treeIndex, mask, bits);
+    mask++;
+  }
+
+  return root;
+}
+
+class BitString {
+  constructor(src, startOffset) {
+    this.source = src;
+    this.pos = startOffset;
+    this.mask = 0;
+    this.bits = 0;
+  }
+
+  read16() {
+    if (this.pos + 1 < this.source.length) {
+      const lo = this.source[this.pos];
+      const hi = this.source[this.pos + 1];
+      this.pos += 2;
+      return (hi << 8) | lo;
+    } else if (this.pos < this.source.length) {
+      const val = this.source[this.pos];
+      this.pos += 1;
+      return val;
+    }
+    return 0;
+  }
+
+  init() {
+    const w0 = this.read16();
+    const w1 = this.read16();
+    this.mask = ((w0 << 16) | w1) >>> 0;
+    this.bits = 32;
+  }
+
+  readByte() {
+    if (this.pos < this.source.length) {
+      const val = this.source[this.pos];
+      this.pos += 1;
+      return val;
+    }
+    return 0;
+  }
+
+  lookup(n) {
+    if (n === 0) return 0;
+    return this.mask >>> (32 - n);
+  }
+
   skip(n) {
-    this._buf  >>>= n;
-    this._bits  -= n;
+    this.mask = (this.mask << n) >>> 0;
+    this.bits -= n;
+    if (this.bits < 16) {
+      const nextWord = this.read16();
+      this.mask = (this.mask + (nextWord << (16 - this.bits))) >>> 0;
+      this.bits += 16;
+    }
   }
 
-  /** Read and consume n bits */
-  read(n) {
-    const v = this.peek(n);
-    this.skip(n);
-    return v;
+  decode(root) {
+    let node = root;
+    while (!node.isLeaf) {
+      const bit = this.lookup(1);
+      this.skip(1);
+      node = node.children[bit];
+      if (node === null) {
+        throw new Error("XPRESS: Huffman decoding path went to null node");
+      }
+    }
+    return node.symbol;
   }
-
-  get bytePos() { return this._pos; }
 }
 
-/**
- * Decompress one XPRESS Huffman chunk.
- * Each chunk decompresses to at most 65,536 bytes.
- *
- * Layout per chunk:
- *   [0..255]     Huffman table (256 bytes → 512 nibble lengths)
- *   [256..]      Encoded bitstream
- *
- * @param {Uint8Array} src       - Source compressed data (entire stream)
- * @param {number}     srcOffset - Byte offset into src where this chunk starts
- * @param {Uint8Array} dst       - Destination buffer
- * @param {number}     dstOffset - Byte offset in dst where decompressed output goes
- * @param {number}     dstEnd    - Byte offset in dst where this chunk's output ends
- * @returns {number} Number of compressed bytes consumed from src (including table)
- */
-function decompressChunk(src, srcOffset, dst, dstOffset, dstEnd) {
-  if (srcOffset + HUFFMAN_TABLE_BYTES > src.length) {
-    throw new Error(`XPRESS: chunk Huffman table truncated at offset ${srcOffset}`);
-  }
-
-  // --- Build symbol length array from packed nibble table ---
-  const lengths = new Uint8Array(XPRESS_NUM_SYMBOLS);
-  for (let i = 0; i < HUFFMAN_TABLE_BYTES; i++) {
-    const byte = src[srcOffset + i];
-    lengths[i * 2]     = byte & 0x0F;         // low nibble → even symbol
-    lengths[i * 2 + 1] = (byte >>> 4) & 0x0F; // high nibble → odd symbol
-  }
-
-  const { table, maxLen } = buildHuffmanTable(lengths);
-  const reader = new BitReader(src, srcOffset + HUFFMAN_TABLE_BYTES);
-  let   out    = dstOffset;
-
-  while (out < dstEnd) {
-    // --- Decode next Huffman symbol ---
-    const bits = reader.peek(maxLen);
-    let   sym  = -1;
-
-    // Try lengths from 1 up to maxLen
-    for (let len = 1; len <= maxLen; len++) {
-      const masked = bits & ((1 << len) - 1);
-      const key    = masked | (len << 16);
-      if (table.has(key)) {
-        sym = table.get(key);
-        reader.skip(len);
-        break;
-      }
-    }
-
-    if (sym < 0) {
-      throw new Error(`XPRESS: invalid Huffman code at dst offset ${out}`);
-    }
-
-    if (sym < 256) {
-      // Literal byte
-      dst[out++] = sym;
-    } else {
-      // Back-reference: symbol encodes (matchLen bits | offset bits)
-      // sym = 256 + (matchLenCode << 4) + extraOffsetBits
-      const matchLenCode    = (sym - 256) >>> 4;
-      const extraOffsetBits = (sym - 256) & 0x0F;
-
-      // Offset: low bits come from symbol, high bits from stream
-      const offsetExtra = reader.read(extraOffsetBits);
-      const offset      = (offsetExtra << 3) | reader.peek(3);
-      // Note: for XPRESS Huffman, offset is encoded as:
-      //   offset = (highBits << extraOffsetBits) | lowBits
-      // where highBits come from the next bits in the stream
-      // Re-read correctly per [MS-XCA] §2.2.5
-      // Reset and redo the offset calculation
-      reader.skip(-3); // undo the 3-bit peek above
-
-      // Actual offset decoding per MS-XCA spec:
-      // matchOffset = (reader.read(extraOffsetBits) << 3) | reader.read(3), but
-      // reader already consumed extraOffsetBits → we need the 3-bit postfix
-      // Simpler canonical approach used here:
-      const offsetBitsHigh = offsetExtra;
-      const offsetBitsLow  = reader.read(3);
-      const matchOffset    = (offsetBitsHigh | (offsetBitsLow << extraOffsetBits)) + 1;
-
-      // Match length: matchLenCode < 15 → matchLen = matchLenCode + 3
-      //               matchLenCode == 15 → read extra byte; if 255, read 2-byte uint16
-      let matchLen;
-      if (matchLenCode < 15) {
-        matchLen = matchLenCode + 3;
-      } else {
-        const extra = reader.read(8);
-        if (extra < 255) {
-          matchLen = extra + 3;
-        } else {
-          matchLen = reader.read(16) + 3;
-        }
-      }
-
-      // Copy match bytes (may overlap — copy byte by byte)
-      let copyFrom = out - matchOffset;
-      if (copyFrom < dstOffset) {
-        throw new Error(`XPRESS: back-reference before chunk start at dst ${out}`);
-      }
-      for (let j = 0; j < matchLen && out < dstEnd; j++) {
-        dst[out++] = dst[copyFrom++];
-      }
-    }
-  }
-
-  return reader.bytePos - srcOffset;
-}
-
-/**
- * Decompress a full MAM/XPRESS Huffman stream.
- * Processes all chunks until the uncompressed size is reached.
- *
- * @param {ArrayBuffer} buffer      - Raw MAM-wrapped file bytes
- * @returns {{ decompressed: ArrayBuffer, uncompressedSize: number }}
- * @throws {Error} if the buffer is truncated or malformed
- */
 function decompressMAM(buffer) {
-  const src  = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-
-  if (src.length < MAM_HEADER_SIZE) {
+  const src = new Uint8Array(buffer);
+  if (src.length < 8) {
     throw new Error(`MAM header truncated: only ${src.length} bytes available`);
   }
-
-  const uncompressedSize = view.getUint32(4, true); // LE uint32 at offset 4
+  
+  const view = new DataView(buffer);
+  const uncompressedSize = view.getUint32(4, true);
   const dst = new Uint8Array(uncompressedSize);
-
-  let srcPos = MAM_HEADER_SIZE;
+  
+  let srcPos = 8;
   let dstPos = 0;
-
-  while (dstPos < uncompressedSize && srcPos < src.length) {
-    const chunkDstEnd = Math.min(dstPos + 0x10000, uncompressedSize); // max 65536 bytes/chunk
-    const consumed    = decompressChunk(src, srcPos, dst, dstPos, chunkDstEnd);
-    srcPos += consumed;
-    dstPos  = chunkDstEnd;
+  
+  const bitstring = new BitString(src, srcPos);
+  
+  while (srcPos < src.length && dstPos < uncompressedSize) {
+    if (srcPos + 256 > src.length) {
+      break;
+    }
+    
+    const tableData = src.subarray(srcPos, srcPos + 256);
+    srcPos += 256;
+    
+    const root = buildHuffmanTree(tableData);
+    bitstring.pos = srcPos;
+    bitstring.init();
+    
+    let chunkSize = 0;
+    while (chunkSize < 65536 && dstPos < uncompressedSize) {
+      const symbol = bitstring.decode(root);
+      if (symbol < 256) {
+        dst[dstPos++] = symbol;
+        chunkSize++;
+      } else {
+        let symVal = symbol - 256;
+        let length = symVal & 0x0f;
+        const offsetBits = symVal >>> 4;
+        
+        const offset = (1 << offsetBits) + bitstring.lookup(offsetBits);
+        bitstring.skip(offsetBits);
+        
+        if (length === 15) {
+          length = bitstring.readByte() + 15;
+          if (length === 270) {
+            length = bitstring.read16();
+          }
+        }
+        
+        length += 3;
+        
+        let remaining = length;
+        while (remaining > 0) {
+          const matchSize = Math.min(remaining, offset);
+          let copyFrom = dstPos - offset;
+          for (let i = 0; i < matchSize; i++) {
+            dst[dstPos++] = dst[copyFrom++];
+          }
+          remaining -= matchSize;
+        }
+        chunkSize += length;
+      }
+    }
+    srcPos = bitstring.pos;
   }
-
+  
   return { decompressed: dst.buffer, uncompressedSize };
 }
 
@@ -354,21 +339,21 @@ function decompressMAM(buffer) {
  * @returns {ParseResult}        - Unified contract shape (Section 4)
  */
 export function parsePrefetch(buffer, fileName, fileHash, type) {
-  const view     = new DataView(buffer);
-  const total    = buffer.byteLength;
+  const view = new DataView(buffer);
+  const total = buffer.byteLength;
   const findings = [];
-  const errors   = [];
+  const errors = [];
 
   // ------------------------------------------------------------------
   // STEP 1 — Re-validate signature (defensive — dispatcher already routed)
   // ------------------------------------------------------------------
   if (total < MIN_FILE_SIZE) {
     return {
-      status:       'FAILED',
+      status: 'FAILED',
       fileName,
       fileHash,
       artifactType: 'PREFETCH',
-      findings:     [],
+      findings: [],
       errors: [{ field: null, reason: `File too small (${total} bytes) — cannot be a valid Prefetch file.` }],
     };
   }
@@ -377,11 +362,11 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
   if (detectedMagic === null) {
     const got = view.getUint32(0, false).toString(16).toUpperCase().padStart(8, '0');
     return {
-      status:       'FAILED',
+      status: 'FAILED',
       fileName,
       fileHash,
       artifactType: 'PREFETCH',
-      findings:     [],
+      findings: [],
       errors: [{ field: null, reason: `Invalid Prefetch magic: expected MAM\\x04 (0x4D414D04) or SCCA (0x53434341), got 0x${got}.` }],
     };
   }
@@ -396,16 +381,16 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
   if (detectedMagic === 'COMPRESSED') {
     try {
-      const result   = decompressMAM(buffer);
-      scca           = result.decompressed;
+      const result = decompressMAM(buffer);
+      scca = result.decompressed;
       uncompressedSize = result.uncompressedSize;
     } catch (decompErr) {
       return {
-        status:       'FAILED',
+        status: 'FAILED',
         fileName,
         fileHash,
         artifactType: 'PREFETCH',
-        findings:     [],
+        findings: [],
         errors: [{ field: null, reason: `MAM/XPRESS decompression failed: ${decompErr.message}` }],
       };
     }
@@ -414,21 +399,21 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     scca = buffer;
   }
 
-  const sccaView  = new DataView(scca);
+  const sccaView = new DataView(scca);
   const sccaTotal = scca.byteLength;
 
   // Sanity-check decompressed SCCA signature
-  if (!inBounds(0, 4, sccaTotal) || sccaView.getUint32(0, false) !== MAGIC_RAW) {
-    const got = inBounds(0, 4, sccaTotal)
-      ? sccaView.getUint32(0, false).toString(16).toUpperCase().padStart(8, '0')
+  if (!inBounds(4, 4, sccaTotal) || sccaView.getUint32(4, false) !== MAGIC_RAW) {
+    const got = inBounds(4, 4, sccaTotal)
+      ? sccaView.getUint32(4, false).toString(16).toUpperCase().padStart(8, '0')
       : '<truncated>';
     return {
-      status:       'FAILED',
+      status: 'FAILED',
       fileName,
       fileHash,
       artifactType: 'PREFETCH',
-      findings:     [],
-      errors: [{ field: null, reason: `Decompressed buffer does not start with SCCA — got 0x${got}. File may be corrupt.` }],
+      findings: [],
+      errors: [{ field: null, reason: `Decompressed buffer does not contain SCCA at offset 4 — got 0x${got}. File may be corrupt.` }],
     };
   }
 
@@ -436,40 +421,40 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
   // ------------------------------------------------------------------
   // STEP 3 — Read version byte and branch on struct layout
   // ------------------------------------------------------------------
-  // The version DWORD sits at SCCA offset 4.
+  // The version DWORD sits at SCCA offset 0.
   // Versions: 17 (XP), 23 (Vista/7), 26 (Win8/8.1), 30 (Win10), 31 (Win11)
   // All versions ≥ 23 share the same FileInformation layout except for the
   // number of run times (1 for v23, 8 for v26/30/31) and the RunCount offset.
   // ------------------------------------------------------------------
 
-  if (!inBounds(4, 4, sccaTotal)) {
+  if (!inBounds(0, 4, sccaTotal)) {
     return {
-      status:       'FAILED',
+      status: 'FAILED',
       fileName,
       fileHash,
       artifactType: 'PREFETCH',
-      findings:     [],
-      errors: [{ field: null, reason: 'SCCA buffer too small to read version field at offset 4.' }],
+      findings: [],
+      errors: [{ field: null, reason: 'SCCA buffer too small to read version field at offset 0.' }],
     };
   }
 
-  const version = sccaView.getUint32(4, true);
+  const version = sccaView.getUint32(0, true);
   const SUPPORTED_VERSIONS = new Set([17, 23, 26, 30, 31]);
 
   findings.push({
-    timestamp:    null,
+    timestamp: null,
     artifactType: 'PREFETCH',
-    field:        'Version',
-    value:        `${version}`,
-    offset:       4,
-    length:       4,
+    field: 'Version',
+    value: `${version}`,
+    offset: 0,
+    length: 4,
     significance: getSignificance('PREFETCH', 'Version'),
-    confidence:   SUPPORTED_VERSIONS.has(version) ? 'HIGH' : 'LOW',
+    confidence: SUPPORTED_VERSIONS.has(version) ? 'HIGH' : 'LOW',
   });
 
   if (!SUPPORTED_VERSIONS.has(version)) {
     errors.push({
-      field:  'Version',
+      field: 'Version',
       reason: `Unknown Prefetch version ${version} — struct layout unrecognised. Parsing continues on a best-effort basis.`,
     });
   }
@@ -492,14 +477,14 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
   if (inBounds(16, 60, sccaTotal)) {
     const execName = readUtf16leFixed(sccaView, 16, 60, sccaTotal);
     findings.push({
-      timestamp:    null,
+      timestamp: null,
       artifactType: 'PREFETCH',
-      field:        'ExecutableName',
-      value:        execName || '(empty)',
-      offset:       16,
-      length:       60,
+      field: 'ExecutableName',
+      value: execName || '(empty)',
+      offset: 16,
+      length: 60,
       significance: getSignificance('PREFETCH', 'ExecutableName'),
-      confidence:   'HIGH',
+      confidence: 'HIGH',
     });
   } else {
     errors.push({ field: 'ExecutableName', reason: 'SCCA offset 16 out of bounds — cannot read executable name.' });
@@ -509,14 +494,14 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
   if (inBounds(76, 4, sccaTotal)) {
     const pfHash = sccaView.getUint32(76, true);
     findings.push({
-      timestamp:    null,
+      timestamp: null,
       artifactType: 'PREFETCH',
-      field:        'PrefetchHash',
-      value:        '0x' + pfHash.toString(16).toUpperCase().padStart(8, '0'),
-      offset:       76,
-      length:       4,
+      field: 'PrefetchHash',
+      value: '0x' + pfHash.toString(16).toUpperCase().padStart(8, '0'),
+      offset: 76,
+      length: 4,
       significance: getSignificance('PREFETCH', 'PrefetchHash'),
-      confidence:   'HIGH',
+      confidence: 'HIGH',
     });
   } else {
     errors.push({ field: 'PrefetchHash', reason: 'SCCA offset 76 out of bounds.' });
@@ -524,15 +509,20 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
   // --- FileInformation section offset (SCCA offset 80) ---
   let _filenameStringsOffset = 0;
-  let _filenameStringsSize   = 0;
+  let _filenameStringsSize = 0;
 
-  if (!inBounds(80, 8, sccaTotal)) {
-    errors.push({ field: 'FileInformationOffset', reason: 'SCCA offset 80 out of bounds — cannot locate FileInformation section.' });
+  let fileInfoOffset = 84;
+  if (inBounds(80, 4, sccaTotal)) {
+    const parsedOffset = sccaView.getUint32(80, true);
+    if (parsedOffset >= 84 && parsedOffset < sccaTotal) {
+      fileInfoOffset = parsedOffset;
+    }
+  }
+
+  if (sccaTotal < fileInfoOffset + 40) {
+    errors.push({ field: 'FileInformationOffset', reason: `SCCA buffer too small for FileInformation block at offset ${fileInfoOffset}.` });
     // Fall through to final status block
   } else {
-    const fileInfoOffset = sccaView.getUint32(80, true); // absolute offset into SCCA
-    // fileInfoLength is at offset 84 — useful for bounds-checking the whole section
-    // const fileInfoLength = sccaView.getUint32(84, true); // not used directly
 
     // Resolve version-specific offsets within the FileInformation section.
     // All offsets below are RELATIVE to fileInfoOffset.
@@ -563,7 +553,7 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
     if (inBounds(fi + 16, 8, sccaTotal)) {
       _filenameStringsOffset = sccaView.getUint32(fi + 16, true);
-      _filenameStringsSize   = sccaView.getUint32(fi + 20, true);
+      _filenameStringsSize = sccaView.getUint32(fi + 20, true);
     } else {
       errors.push({ field: 'FilenameStringsOffset', reason: `fileInfo+16 (abs ${fi + 16}) out of bounds.` });
     }
@@ -575,35 +565,35 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
     if (version === 17) {
       lastRunTimeRelOffset = 36;
-      runCountRelOffset    = 52;
-      numRunTimes          = 1;
+      runCountRelOffset = 52;
+      numRunTimes = 1;
     } else if (version === 23) {
       lastRunTimeRelOffset = 44;
-      runCountRelOffset    = 68;
-      numRunTimes          = 1;
+      runCountRelOffset = 68;
+      numRunTimes = 1;
     } else if (version === 26) {
       lastRunTimeRelOffset = 44;
-      runCountRelOffset    = 68;
-      numRunTimes          = 8;
+      runCountRelOffset = 68;
+      numRunTimes = 8;
     } else {
       // v30, v31 — and unknown versions (best-effort)
       lastRunTimeRelOffset = 44;
-      runCountRelOffset    = 116;
-      numRunTimes          = 8;
+      runCountRelOffset = 116;
+      numRunTimes = 8;
     }
 
     // --- RunCount ---
     if (inBounds(fi + runCountRelOffset, 4, sccaTotal)) {
       const runCount = sccaView.getUint32(fi + runCountRelOffset, true);
       findings.push({
-        timestamp:    null,
+        timestamp: null,
         artifactType: 'PREFETCH',
-        field:        'RunCount',
-        value:        String(runCount),
-        offset:       fi + runCountRelOffset,
-        length:       4,
+        field: 'RunCount',
+        value: String(runCount),
+        offset: fi + runCountRelOffset,
+        length: 4,
         significance: getSignificance('PREFETCH', 'RunCount'),
-        confidence:   'HIGH',
+        confidence: 'HIGH',
       });
     } else {
       errors.push({ field: 'RunCount', reason: `RunCount at fileInfo+${runCountRelOffset} (abs ${fi + runCountRelOffset}) out of bounds.` });
@@ -617,22 +607,22 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
       const rtOffset = fi + lastRunTimeRelOffset + (i * 8);
       if (!inBounds(rtOffset, 8, sccaTotal)) break; // remaining slots out of bounds
 
-      const low  = sccaView.getUint32(rtOffset,     true);
+      const low = sccaView.getUint32(rtOffset, true);
       const high = sccaView.getUint32(rtOffset + 4, true);
-      const ts   = filetimeToEpochMs(low, high);
+      const ts = filetimeToEpochMs(low, high);
 
       // Skip zero slots (unfilled entries in the 8-slot array)
       if (ts === null && i > 0) continue;
 
       findings.push({
-        timestamp:    ts,
+        timestamp: ts,
         artifactType: 'PREFETCH',
-        field:        numRunTimes === 1 ? 'LastRunTime' : `LastRunTime_${i}`,
-        value:        ts ? new Date(ts).toISOString() : 'null/unset',
-        offset:       rtOffset,
-        length:       8,
+        field: numRunTimes === 1 ? 'LastRunTime' : `LastRunTime_${i}`,
+        value: ts ? new Date(ts).toISOString() : 'null/unset',
+        offset: rtOffset,
+        length: 8,
         significance: getSignificance('PREFETCH', 'LastRunTime'),
-        confidence:   ts ? 'HIGH' : 'LOW',
+        confidence: ts ? 'HIGH' : 'LOW',
       });
     }
   }
@@ -649,22 +639,22 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
   if (_filenameStringsOffset > 0 && _filenameStringsSize > 0) {
     const fsBase = _filenameStringsOffset;
-    const fsEnd  = fsBase + _filenameStringsSize;
+    const fsEnd = fsBase + _filenameStringsSize;
 
     if (!inBounds(fsBase, _filenameStringsSize, sccaTotal)) {
       errors.push({
-        field:  'ReferencedFiles',
+        field: 'ReferencedFiles',
         reason: `FilenameStrings block at offset ${fsBase} length ${_filenameStringsSize} exceeds buffer (${sccaTotal} bytes).`,
       });
     } else {
-      let pos       = fsBase;
+      let pos = fsBase;
       let fileIndex = 0;
 
       while (pos < fsEnd) {
         // Each string is null-terminated UTF-16LE.
         // Scan forward to find the double-null (0x0000) terminator.
         const strStart = pos;
-        let   strLen   = 0; // chars found
+        let strLen = 0; // chars found
 
         while (pos + 1 < fsEnd) {
           const cp = sccaView.getUint16(pos, true);
@@ -686,14 +676,14 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
 
         if (path.length > 0) {
           findings.push({
-            timestamp:    null,
+            timestamp: null,
             artifactType: 'PREFETCH',
-            field:        'ReferencedFiles',
-            value:        path,
-            offset:       strStart,
-            length:       byteLength,
+            field: 'ReferencedFiles',
+            value: path,
+            offset: strStart,
+            length: byteLength,
             significance: getSignificance('PREFETCH', 'ReferencedFiles'),
-            confidence:   'HIGH',
+            confidence: 'HIGH',
           });
           fileIndex++;
         }
@@ -718,10 +708,10 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
   // PARTIAL — at least one finding AND at least one error (normal on messy/synthetic files)
   // FAILED  — no findings at all, only errors (structural failure)
   const status =
-    errors.length === 0 && findings.length > 0 ? 'OK'      :
-    errors.length > 0  && findings.length > 0  ? 'PARTIAL' :
-    errors.length > 0  && findings.length === 0 ? 'FAILED'  :
-    'PARTIAL'; // edge case: no errors, no findings (e.g., corrupted but valid header)
+    errors.length === 0 && findings.length > 0 ? 'OK' :
+      errors.length > 0 && findings.length > 0 ? 'PARTIAL' :
+        errors.length > 0 && findings.length === 0 ? 'FAILED' :
+          'PARTIAL'; // edge case: no errors, no findings (e.g., corrupted but valid header)
 
   return {
     status,
