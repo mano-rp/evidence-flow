@@ -75,9 +75,9 @@ export async function parseEVTX(buffer, fileName, fileHash) {
     };
   }
 
-  let records;
+  let parsedResult;
   try {
-    records = parser.parse_all();
+    parsedResult = parser.parse_all();
   } catch (err) {
     try {
       parser.free();
@@ -92,13 +92,24 @@ export async function parseEVTX(buffer, fileName, fileHash) {
     };
   }
 
+  // Handle parsing errors returned in the payload
+  if (parsedResult && Array.isArray(parsedResult.errors)) {
+    for (const errVal of parsedResult.errors) {
+      errors.push({
+        field: null,
+        reason: `EVTX parser sub-error: ${typeof errVal === 'object' ? JSON.stringify(errVal) : String(errVal)}`
+      });
+    }
+  }
+
+  const eventRecords = parsedResult?.records || [];
   const TARGET_EVENT_IDS = new Set([4624, 4625, 4688, 4698, 4720, 7045]);
 
   try {
-    for (let i = 0; i < records.length; i++) {
+    for (let i = 0; i < eventRecords.length; i++) {
       let plainRecord;
       try {
-        plainRecord = mapToObj(records[i]);
+        plainRecord = mapToObj(eventRecords[i]);
       } catch (mapErr) {
         errors.push({
           field: `Record[${i}]`,
