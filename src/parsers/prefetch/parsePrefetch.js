@@ -23,9 +23,9 @@
  * @returns {ParseResult}          - Unified contract shape (Section 4)
  */
 
-import { filetimeToEpochMs } from '../../utils/filetimeToEpochMs.js';
 import { getSignificance } from '../../utils/significanceLookup.js';
 import { decompressMAM } from './decompressMAM.js';
+import { parseFileInfo } from './parseFileInfo.js';
 import {
   MAGIC_COMPRESSED,
   MAGIC_RAW,
@@ -242,108 +242,9 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
     errors.push({ field: 'FileInformationOffset', reason: `SCCA buffer too small for FileInformation block at offset ${fileInfoOffset}.` });
     // Fall through to final status block
   } else {
-
-    // Resolve version-specific offsets within the FileInformation section.
-    // All offsets below are RELATIVE to fileInfoOffset.
-    //
-    // fileInfo layout:
-    //   [+00]  FileMetricsOffset        (4)
-    //   [+04]  FileMetricsCount         (4)
-    //   [+08]  TraceChainsOffset        (4)
-    //   [+12]  TraceChainsCount         (4)
-    //   [+16]  FilenameStringsOffset    (4)  ← absolute offset into SCCA
-    //   [+20]  FilenameStringsSize      (4)  ← byte length of strings block
-    //   [+24]  VolumesInfoOffset        (4)
-    //   [+28]  VolumesCount             (4)
-    //
-    // Then version-dependent:
-    //   v17:  LastRunTime  @ +36 (1 × FILETIME = 8 bytes)
-    //         RunCount     @ +52 (4 bytes)
-    //   v23:  LastRunTime  @ +44 (1 × FILETIME = 8 bytes)
-    //         RunCount     @ +68 (4 bytes)
-    //   v26:  LastRunTimes @ +44 (8 × FILETIME = 64 bytes)
-    //         RunCount     @ +68 (4 bytes)
-    //   v30/31: LastRunTimes @ +44 (8 × FILETIME = 64 bytes)
-    //           RunCount     @ +116 (4 bytes)
-
-    const fi = fileInfoOffset; // shorthand
-
-    // --- FilenameStrings pointer (fileInfo+16 and +20) — stored for Step 5 ---
-
-    if (inBounds(fi + 16, 8, sccaTotal)) {
-      _filenameStringsOffset = sccaView.getUint32(fi + 16, true);
-      _filenameStringsSize = sccaView.getUint32(fi + 20, true);
-    } else {
-      errors.push({ field: 'FilenameStringsOffset', reason: `fileInfo+16 (abs ${fi + 16}) out of bounds.` });
-    }
-
-    // --- RunCount and LastRunTime(s) — version-dependent ---
-    let runCountRelOffset;
-    let lastRunTimeRelOffset;
-    let numRunTimes;
-
-    if (version === 17) {
-      lastRunTimeRelOffset = 36;
-      runCountRelOffset = 52;
-      numRunTimes = 1;
-    } else if (version === 23) {
-      lastRunTimeRelOffset = 44;
-      runCountRelOffset = 68;
-      numRunTimes = 1;
-    } else if (version === 26) {
-      lastRunTimeRelOffset = 44;
-      runCountRelOffset = 68;
-      numRunTimes = 8;
-    } else {
-      // v30, v31 — and unknown versions (best-effort)
-      lastRunTimeRelOffset = 44;
-      runCountRelOffset = 116;
-      numRunTimes = 8;
-    }
-
-    // --- RunCount ---
-    if (inBounds(fi + runCountRelOffset, 4, sccaTotal)) {
-      const runCount = sccaView.getUint32(fi + runCountRelOffset, true);
-      findings.push({
-        timestamp: null,
-        artifactType: 'PREFETCH',
-        field: 'RunCount',
-        value: String(runCount),
-        offset: fi + runCountRelOffset,
-        length: 4,
-        significance: getSignificance('PREFETCH', 'RunCount'),
-        confidence: 'HIGH',
-      });
-    } else {
-      errors.push({ field: 'RunCount', reason: `RunCount at fileInfo+${runCountRelOffset} (abs ${fi + runCountRelOffset}) out of bounds.` });
-    }
-
-    // --- LastRunTime(s) ---
-    // Win10/11/8 can store up to 8 run times; v17/23 store only 1.
-    // We emit each valid non-null timestamp as a separate numbered finding so
-    // the findings viewer can display all execution timestamps on the timeline.
-    for (let i = 0; i < numRunTimes; i++) {
-      const rtOffset = fi + lastRunTimeRelOffset + (i * 8);
-      if (!inBounds(rtOffset, 8, sccaTotal)) break; // remaining slots out of bounds
-
-      const low = sccaView.getUint32(rtOffset, true);
-      const high = sccaView.getUint32(rtOffset + 4, true);
-      const ts = filetimeToEpochMs(low, high);
-
-      // Skip zero slots (unfilled entries in the 8-slot array)
-      if (ts === null && i > 0) continue;
-
-      findings.push({
-        timestamp: ts,
-        artifactType: 'PREFETCH',
-        field: numRunTimes === 1 ? 'LastRunTime' : `LastRunTime_${i}`,
-        value: ts ? new Date(ts).toISOString() : 'null/unset',
-        offset: rtOffset,
-        length: 8,
-        significance: getSignificance('PREFETCH', 'LastRunTime'),
-        confidence: ts ? 'HIGH' : 'LOW',
-      });
-    }
+    const parsed = parseFileInfo(version, fileInfoOffset, sccaView, sccaTotal, findings, errors);
+    _filenameStringsOffset = parsed.filenameStringsOffset;
+    _filenameStringsSize = parsed.filenameStringsSize;
   }
 
   // ------------------------------------------------------------------
