@@ -84,7 +84,7 @@ export async function parseEVTX(buffer, fileName, fileHash) {
   } catch (err) {
     try {
       parser.free();
-    } catch (_) {}
+    } catch (_) { }
     return {
       status: 'FAILED',
       fileName,
