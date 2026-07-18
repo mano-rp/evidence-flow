@@ -26,79 +26,14 @@
 import { filetimeToEpochMs } from '../../utils/filetimeToEpochMs.js';
 import { getSignificance } from '../../utils/significanceLookup.js';
 import { decompressMAM } from './decompressMAM.js';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** MAM\x04 magic — first 4 bytes of a Win10+ compressed prefetch */
-const MAGIC_COMPRESSED = 0x4D414D04; // "MAM\x04" big-endian
-
-/** SCCA magic — first 4 bytes of an uncompressed prefetch */
-const MAGIC_RAW = 0x53434341; // "SCCA" big-endian
-
-/** Minimum valid file size — MAM header (8) or SCCA header (84) */
-const MIN_FILE_SIZE = 8;
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Safe bounds check before any DataView read.
- * @param {number} offset
- * @param {number} fieldSize
- * @param {number} totalSize
- * @returns {boolean}
- */
-function inBounds(offset, fieldSize, totalSize) {
-  return offset >= 0 && (offset + fieldSize) <= totalSize;
-}
-
-/**
- * Read a null-terminated UTF-16LE string from a DataView.
- * Used for the ExecutableName field in the SCCA header (60-byte field, null-padded).
- *
- * @param {DataView} view
- * @param {number}   offset    - Byte offset of the first UTF-16LE code unit
- * @param {number}   maxBytes  - Maximum number of bytes to scan (field length)
- * @param {number}   totalSize - buffer.byteLength (for bounds guard)
- * @returns {string}
- */
-function readUtf16leFixed(view, offset, maxBytes, totalSize) {
-  let str = '';
-  const limit = Math.min(offset + maxBytes, totalSize);
-  for (let i = offset; i + 1 < limit; i += 2) {
-    const cp = view.getUint16(i, true);
-    if (cp === 0) break; // null terminator
-    str += String.fromCodePoint(cp);
-  }
-  return str;
-}
-
-// ---------------------------------------------------------------------------
-// STEP 1 — Signature constants and validation helper (used inside parsePrefetch)
-// ---------------------------------------------------------------------------
-
-/**
- * Validate the magic bytes at offset 0.
- * Returns 'COMPRESSED', 'RAW', or null if neither matches.
- *
- * @param {DataView} view
- * @param {number}   total - buffer.byteLength
- * @returns {'COMPRESSED'|'RAW'|null}
- */
-function validateMagic(view, total) {
-  if (inBounds(0, 4, total)) {
-    const magicCompressed = view.getUint32(0, false);
-    if (magicCompressed === MAGIC_COMPRESSED) return 'COMPRESSED';
-  }
-  if (inBounds(4, 4, total)) {
-    const magicRaw = view.getUint32(4, false);
-    if (magicRaw === MAGIC_RAW) return 'RAW';
-  }
-  return null;
-}
+import {
+  MAGIC_COMPRESSED,
+  MAGIC_RAW,
+  MIN_FILE_SIZE,
+  inBounds,
+  readUtf16leFixed,
+  validateMagic
+} from './prefetchUtils.js';
 
 // ---------------------------------------------------------------------------
 // STEP 2 — XPRESS Huffman decompressor ([MS-XCA] §2.2)
