@@ -2,8 +2,6 @@
 
 EvidenceFlow is a browser-native Digital Forensics and Incident Response (DFIR) artifact workbench designed to analyze common Windows artifacts entirely inside the browser or Web Workers. 
 
-The architecture is built defensively around a strict team contract ([contract.md](Docs/contract.md)) to maintain responsive UI threads and guarantee byte-for-byte correct parsing of system files up to 5MB.
-
 ---
 
 ## Architecture Overview
@@ -22,10 +20,12 @@ graph TD
     G --> H[parsePrefetch.js]
     E -->|PREFETCH_RAW| H
     E -->|REGISTRY| I[parseRegistry.js]
+    E -->|EVTX| K[parseEVTX.js]
     
     F --> J[Unified ParseResult Shape]
     H --> J
     I --> J
+    K --> J
 ```
 
 ---
@@ -48,6 +48,7 @@ Each parser is isolated in its own directory under `src/parsers/` and obeys defe
 * **LNK Parser ([src/parsers/lnk/parseLNK.js](src/parsers/lnk/parseLNK.js))**: Decodes the 76-byte fixed shortcut header, tracks target ID lists, extracts LinkInfo properties (like Volume Serial Numbers), and scans ExtraData blocks.
 * **Prefetch Parser ([src/parsers/prefetch/parsePrefetch.js](src/parsers/prefetch/parsePrefetch.js))**: Validates the SCCA header, delegates to helper modules ([decompressMAM.js](src/parsers/prefetch/decompressMAM.js) for decompression and [parseFileInfo.js](src/parsers/prefetch/parseFileInfo.js) for version-dependent layout extraction), and parses loaded DLL pathways from the Filename Strings section.
 * **Registry Parser ([src/parsers/registry/parseRegistry.js](src/parsers/registry/parseRegistry.js))**: Processes Registry hives (`regf` header), recursively traverses key (`nk`) and value (`vk`) cell arrays, and guards against cycles.
+* **EVTX Parser ([src/parsers/evtx/parseEVTX.js](src/parsers/evtx/parseEVTX.js))**: Initializes a WebAssembly-compiled parser (`evtx_wasm.js`) to parse Windows Event Log files (`ElfF` magic bytes). It filters and extracts high-fidelity security events including successful/failed logon attempts, process execution, scheduled tasks, and service creation.
 
 ### 4. Utilities & Normalization Layer
 * **Significance Lookup ([src/utils/significanceLookup.js](src/utils/significanceLookup.js))**: Decouples forensic domain knowledge from structural parsers. Field types are mapped to static analytical descriptions.
@@ -57,7 +58,7 @@ Each parser is isolated in its own directory under `src/parsers/` and obeys defe
 ### 5. Frontend UI Layer (React + Vite + Tailwind CSS)
 The workbench features a responsive, clutter-free browser interface for analyzing artifacts client-side:
 * **Full-Viewport Dropzone**: Drop files anywhere on the page to parse. The background dynamically transitions to a "Release to parse" visual overlay.
-* **Unified Dispatcher Wiring**: Automatically identifies file formats, triggers Web Crypto SHA-256 computation, and routes to LNK/Prefetch/Registry parser modules.
+* **Unified Dispatcher Wiring**: Automatically identifies file formats, triggers Web Crypto SHA-256 computation, and routes to LNK/Prefetch/Registry/EVTX parser modules.
 * **Minimalist JSON Viewer**: Replaces the landing state with formatted JSON output, detailing parsed headers, file hashes, and visual metadata with zero clutter.
 
 ---
@@ -70,7 +71,7 @@ All parsers return a normalized, contract-compliant JSON payload:
   "status": "OK" | "PARTIAL" | "FAILED",
   "fileName": "string",
   "fileHash": "SHA-256 hex string",
-  "artifactType": "LNK" | "PREFETCH" | "REGISTRY",
+  "artifactType": "LNK" | "PREFETCH" | "REGISTRY" | "EVTX",
   "findings": [
     {
       "timestamp": 1721330349000 | null,
