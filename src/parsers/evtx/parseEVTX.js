@@ -24,9 +24,12 @@ async function ensureWasmInitialized() {
     const wasmBytes = fs.readFileSync(wasmPath);
     await init(wasmBytes);
   } else {
-    // In the Browser, Vite will handle new URL(...) asset resolution.
+    // In the Browser, fetch the WASM binary and load it via ArrayBuffer.
+    // This is much more robust against CORS, MIME types, and streaming body consumption issues.
     const wasmUrl = new URL('./pkg/evtx_wasm_bg.wasm', import.meta.url);
-    await init(wasmUrl);
+    const response = await fetch(wasmUrl);
+    const wasmBytes = await response.arrayBuffer();
+    await init(wasmBytes);
   }
   initialized = true;
 }
@@ -107,9 +110,24 @@ export async function parseEVTX(buffer, fileName, fileHash) {
 
   try {
     for (let i = 0; i < eventRecords.length; i++) {
+      const recordMap = eventRecords[i];
+      if (!(recordMap instanceof Map)) continue;
+
+      const eventMap = recordMap.get('Event');
+      if (!(eventMap instanceof Map)) continue;
+
+      const systemMap = eventMap.get('System');
+      if (!(systemMap instanceof Map)) continue;
+
+      const eventIdVal = systemMap.get('EventID');
+      const eventId = eventIdVal !== undefined ? Number(eventIdVal) : null;
+
+      if (eventId === null || !TARGET_EVENT_IDS.has(eventId)) continue;
+
+      // We found a target record! Serialize ONLY this matching record.
       let plainRecord;
       try {
-        plainRecord = mapToObj(eventRecords[i]);
+        plainRecord = mapToObj(recordMap);
       } catch (mapErr) {
         errors.push({
           field: `Record[${i}]`,
@@ -120,9 +138,6 @@ export async function parseEVTX(buffer, fileName, fileHash) {
 
       const system = plainRecord?.Event?.System;
       if (!system) continue;
-
-      const eventId = Number(system.EventID);
-      if (!TARGET_EVENT_IDS.has(eventId)) continue;
 
       const providerName = system.Provider_attributes?.Name || 'Unknown';
       const systemTime = system.TimeCreated_attributes?.SystemTime;
