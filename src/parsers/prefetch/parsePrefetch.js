@@ -25,305 +25,24 @@
 
 import { filetimeToEpochMs } from '../../utils/filetimeToEpochMs.js';
 import { getSignificance } from '../../utils/significanceLookup.js';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/** MAM\x04 magic — first 4 bytes of a Win10+ compressed prefetch */
-const MAGIC_COMPRESSED = 0x4D414D04; // "MAM\x04" big-endian
-
-/** SCCA magic — first 4 bytes of an uncompressed prefetch */
-const MAGIC_RAW = 0x53434341; // "SCCA" big-endian
-
-/** Minimum valid file size — MAM header (8) or SCCA header (84) */
-const MIN_FILE_SIZE = 8;
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Safe bounds check before any DataView read.
- * @param {number} offset
- * @param {number} fieldSize
- * @param {number} totalSize
- * @returns {boolean}
- */
-function inBounds(offset, fieldSize, totalSize) {
-  return offset >= 0 && (offset + fieldSize) <= totalSize;
-}
-
-/**
- * Read a null-terminated UTF-16LE string from a DataView.
- * Used for the ExecutableName field in the SCCA header (60-byte field, null-padded).
- *
- * @param {DataView} view
- * @param {number}   offset    - Byte offset of the first UTF-16LE code unit
- * @param {number}   maxBytes  - Maximum number of bytes to scan (field length)
- * @param {number}   totalSize - buffer.byteLength (for bounds guard)
- * @returns {string}
- */
-function readUtf16leFixed(view, offset, maxBytes, totalSize) {
-  let str = '';
-  const limit = Math.min(offset + maxBytes, totalSize);
-  for (let i = offset; i + 1 < limit; i += 2) {
-    const cp = view.getUint16(i, true);
-    if (cp === 0) break; // null terminator
-    str += String.fromCodePoint(cp);
-  }
-  return str;
-}
-
-// ---------------------------------------------------------------------------
-// STEP 1 — Signature constants and validation helper (used inside parsePrefetch)
-// ---------------------------------------------------------------------------
-
-/**
- * Validate the magic bytes at offset 0.
- * Returns 'COMPRESSED', 'RAW', or null if neither matches.
- *
- * @param {DataView} view
- * @param {number}   total - buffer.byteLength
- * @returns {'COMPRESSED'|'RAW'|null}
- */
-function validateMagic(view, total) {
-  if (inBounds(0, 4, total)) {
-    const magicCompressed = view.getUint32(0, false);
-    if (magicCompressed === MAGIC_COMPRESSED) return 'COMPRESSED';
-  }
-  if (inBounds(4, 4, total)) {
-    const magicRaw = view.getUint32(4, false);
-    if (magicRaw === MAGIC_RAW) return 'RAW';
-  }
-  return null;
-}
+import { decompressMAM } from './decompressMAM.js';
+import {
+  MAGIC_COMPRESSED,
+  MAGIC_RAW,
+  MIN_FILE_SIZE,
+  inBounds,
+  readUtf16leFixed,
+  validateMagic,
+  readUtf16leNullTerminated
+} from './prefetchUtils.js';
 
 // ---------------------------------------------------------------------------
 // STEP 2 — XPRESS Huffman decompressor ([MS-XCA] §2.2)
 // ---------------------------------------------------------------------------
 // Win10+ Prefetch files are wrapped in a MAM header and compressed with
-// XPRESS Huffman. We must decompress them before reading any SCCA fields.
-//
-// MAM header layout (8 bytes total):
-//   [0..3]  MAM\x04  — 4-byte magic
-//   [4..7]  uint32LE — uncompressed size of the payload that follows
-//
-// The compressed payload begins at offset 8 and consists of one or more
-// XPRESS Huffman chunks, each decompressing up to 65,536 bytes.
+// XPRESS Huffman. The implementation has been refactored out to
+// ./decompressMAM.js.
 // ---------------------------------------------------------------------------
-
-/** Size of the MAM wrapper header in bytes */
-const MAM_HEADER_SIZE = 8;
-
-class HuffmanNode {
-  constructor(symbol = null, isLeaf = false) {
-    this.symbol = symbol;
-    this.isLeaf = isLeaf;
-    this.children = [null, null];
-  }
-}
-
-function addLeaf(nodes, idx, mask, bits) {
-  let node = nodes[0];
-  let i = idx + 1;
-
-  while (bits > 1) {
-    bits--;
-    const childidx = (mask >>> bits) & 1;
-    if (node.children[childidx] === null) {
-      node.children[childidx] = nodes[i];
-      nodes[i].isLeaf = false;
-      i++;
-    }
-    node = node.children[childidx];
-  }
-
-  node.children[mask & 1] = nodes[idx];
-  return i;
-}
-
-function buildHuffmanTree(tableData) {
-  const nodes = Array.from({ length: 1024 }, () => new HuffmanNode());
-  const symbols = [];
-
-  for (let i = 0; i < 256; i++) {
-    const c = tableData[i];
-    symbols.push({ length: c & 0x0f, symbol: i * 2 });
-    symbols.push({ length: (c >>> 4) & 0x0f, symbol: i * 2 + 1 });
-  }
-
-  // Sort by length first, then by symbol index
-  symbols.sort((a, b) => {
-    if (a.length !== b.length) {
-      return a.length - b.length;
-    }
-    return a.symbol - b.symbol;
-  });
-
-  let symbolIndexStart = 0;
-  for (let s of symbols) {
-    if (s.length > 0) {
-      break;
-    }
-    symbolIndexStart++;
-  }
-
-  let mask = 0;
-  let bits = 1;
-  const root = nodes[0];
-  let treeIndex = 1;
-
-  for (let symbolIndex = symbolIndexStart; symbolIndex < 512; symbolIndex++) {
-    const s = symbols[symbolIndex];
-    const node = nodes[treeIndex];
-    node.symbol = s.symbol;
-    node.isLeaf = true;
-
-    mask = (mask << (s.length - bits)) >>> 0;
-    bits = s.length;
-
-    treeIndex = addLeaf(nodes, treeIndex, mask, bits);
-    mask++;
-  }
-
-  return root;
-}
-
-class BitString {
-  constructor(src, startOffset) {
-    this.source = src;
-    this.pos = startOffset;
-    this.mask = 0;
-    this.bits = 0;
-  }
-
-  read16() {
-    if (this.pos + 1 < this.source.length) {
-      const lo = this.source[this.pos];
-      const hi = this.source[this.pos + 1];
-      this.pos += 2;
-      return (hi << 8) | lo;
-    } else if (this.pos < this.source.length) {
-      const val = this.source[this.pos];
-      this.pos += 1;
-      return val;
-    }
-    return 0;
-  }
-
-  init() {
-    const w0 = this.read16();
-    const w1 = this.read16();
-    this.mask = ((w0 << 16) | w1) >>> 0;
-    this.bits = 32;
-  }
-
-  readByte() {
-    if (this.pos < this.source.length) {
-      const val = this.source[this.pos];
-      this.pos += 1;
-      return val;
-    }
-    return 0;
-  }
-
-  lookup(n) {
-    if (n === 0) return 0;
-    return this.mask >>> (32 - n);
-  }
-
-  skip(n) {
-    this.mask = (this.mask << n) >>> 0;
-    this.bits -= n;
-    if (this.bits < 16) {
-      const nextWord = this.read16();
-      this.mask = (this.mask + (nextWord << (16 - this.bits))) >>> 0;
-      this.bits += 16;
-    }
-  }
-
-  decode(root) {
-    let node = root;
-    while (!node.isLeaf) {
-      const bit = this.lookup(1);
-      this.skip(1);
-      node = node.children[bit];
-      if (node === null) {
-        throw new Error("XPRESS: Huffman decoding path went to null node");
-      }
-    }
-    return node.symbol;
-  }
-}
-
-function decompressMAM(buffer) {
-  const src = new Uint8Array(buffer);
-  if (src.length < 8) {
-    throw new Error(`MAM header truncated: only ${src.length} bytes available`);
-  }
-  
-  const view = new DataView(buffer);
-  const uncompressedSize = view.getUint32(4, true);
-  const dst = new Uint8Array(uncompressedSize);
-  
-  let srcPos = 8;
-  let dstPos = 0;
-  
-  const bitstring = new BitString(src, srcPos);
-  
-  while (srcPos < src.length && dstPos < uncompressedSize) {
-    if (srcPos + 256 > src.length) {
-      break;
-    }
-    
-    const tableData = src.subarray(srcPos, srcPos + 256);
-    srcPos += 256;
-    
-    const root = buildHuffmanTree(tableData);
-    bitstring.pos = srcPos;
-    bitstring.init();
-    
-    let chunkSize = 0;
-    while (chunkSize < 65536 && dstPos < uncompressedSize) {
-      const symbol = bitstring.decode(root);
-      if (symbol < 256) {
-        dst[dstPos++] = symbol;
-        chunkSize++;
-      } else {
-        let symVal = symbol - 256;
-        let length = symVal & 0x0f;
-        const offsetBits = symVal >>> 4;
-        
-        const offset = (1 << offsetBits) + bitstring.lookup(offsetBits);
-        bitstring.skip(offsetBits);
-        
-        if (length === 15) {
-          length = bitstring.readByte() + 15;
-          if (length === 270) {
-            length = bitstring.read16();
-          }
-        }
-        
-        length += 3;
-        
-        let remaining = length;
-        while (remaining > 0) {
-          const matchSize = Math.min(remaining, offset);
-          let copyFrom = dstPos - offset;
-          for (let i = 0; i < matchSize; i++) {
-            dst[dstPos++] = dst[copyFrom++];
-          }
-          remaining -= matchSize;
-        }
-        chunkSize += length;
-      }
-    }
-    srcPos = bitstring.pos;
-  }
-  
-  return { decompressed: dst.buffer, uncompressedSize };
-}
 
 // ---------------------------------------------------------------------------
 // Main parser function (contract-named: parsePrefetch)
@@ -651,37 +370,18 @@ export function parsePrefetch(buffer, fileName, fileHash, type) {
       let fileIndex = 0;
 
       while (pos < fsEnd) {
-        // Each string is null-terminated UTF-16LE.
-        // Scan forward to find the double-null (0x0000) terminator.
         const strStart = pos;
-        let strLen = 0; // chars found
+        const decoded = readUtf16leNullTerminated(sccaView, pos, fsEnd, sccaTotal);
+        pos = decoded.nextPos;
 
-        while (pos + 1 < fsEnd) {
-          const cp = sccaView.getUint16(pos, true);
-          pos += 2;
-          if (cp === 0x0000) break; // null terminator consumed
-          strLen++;
-        }
-
-        // Reconstruct the string from its start offset
-        let path = '';
-        for (let c = 0; c < strLen; c++) {
-          const cpOffset = strStart + c * 2;
-          if (!inBounds(cpOffset, 2, sccaTotal)) break;
-          path += String.fromCodePoint(sccaView.getUint16(cpOffset, true));
-        }
-
-        // Byte length = (chars × 2) + 2 bytes for null terminator
-        const byteLength = strLen * 2 + 2;
-
-        if (path.length > 0) {
+        if (decoded.path.length > 0) {
           findings.push({
             timestamp: null,
             artifactType: 'PREFETCH',
             field: 'ReferencedFiles',
-            value: path,
+            value: decoded.path,
             offset: strStart,
-            length: byteLength,
+            length: decoded.byteLength,
             significance: getSignificance('PREFETCH', 'ReferencedFiles'),
             confidence: 'HIGH',
           });
