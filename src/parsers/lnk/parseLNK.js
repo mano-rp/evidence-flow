@@ -210,95 +210,138 @@ export function parseLNK(buffer, fileName, fileHash) {
   // STEP 2 — Parse the fixed 76-byte Shell Link Header [MS-SHLLINK 2.1]
   // -------------------------------------------------------------------------
 
-  // --- LinkFlags (offset 0x14 / 20) — gates all conditional sections ---
-  // TODO: Read LinkFlags from offset 20
-  // const linkFlags = view.getUint32(20, true);
-  let linkFlags = 0; // placeholder until you implement
-  /*
-   * IMPLEMENT:
-   *   linkFlags = view.getUint32(20, true);
-   */
+  // --- LinkFlags (offset 0x14 / 20) — MUST be read first; gates ALL optional sections ---
+  let linkFlags = 0;
+  if (inBounds(20, 4, total)) {
+    linkFlags = view.getUint32(20, true);
+  } else {
+    errors.push({ field: 'LinkFlags', reason: 'Offset 20 out of bounds — cannot read LinkFlags.' });
+  }
 
   // --- FileAttributes (offset 0x18 / 24) ---
-  // TODO: Read and push FileAttributes
-  /*
-   * IMPLEMENT:
-   *   if (inBounds(24, 4, total)) {
-   *     const fileAttr = view.getUint32(24, true);
-   *     findings.push({
-   *       timestamp:    null,
-   *       artifactType: 'LNK',
-   *       field:        'FileAttributes',
-   *       value:        '0x' + fileAttr.toString(16).toUpperCase().padStart(8, '0'),
-   *       offset:       24,
-   *       length:       4,
-   *       significance: getSignificance('LNK', 'FileAttributes'),
-   *       confidence:   'HIGH',
-   *     });
-   *   } else {
-   *     errors.push({ field: 'FileAttributes', reason: 'Offset 24 out of bounds.' });
-   *   }
-   */
+  if (inBounds(24, 4, total)) {
+    const fileAttr = view.getUint32(24, true);
+    findings.push({
+      timestamp:    null,
+      artifactType: 'LNK',
+      field:        'FileAttributes',
+      value:        '0x' + fileAttr.toString(16).toUpperCase().padStart(8, '0'),
+      offset:       24,
+      length:       4,
+      significance: getSignificance('LNK', 'FileAttributes'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'FileAttributes', reason: 'Offset 24 out of bounds.' });
+  }
 
-  // --- CreationTime (offset 0x1C / 28) — 8-byte FILETIME ---
-  // TODO: Read CreationTime and convert using filetimeToEpochMs
-  /*
-   * IMPLEMENT:
-   *   if (inBounds(28, 8, total)) {
-   *     const ctLow  = view.getUint32(28, true);
-   *     const ctHigh = view.getUint32(32, true);
-   *     const ctMs   = filetimeToEpochMs(ctLow, ctHigh);
-   *     findings.push({
-   *       timestamp:    ctMs,
-   *       artifactType: 'LNK',
-   *       field:        'CreationTime',
-   *       value:        ctMs ? new Date(ctMs).toISOString() : 'null/unset',
-   *       offset:       28,
-   *       length:       8,
-   *       significance: getSignificance('LNK', 'CreationTime'),
-   *       confidence:   'HIGH',
-   *     });
-   *   } else {
-   *     errors.push({ field: 'CreationTime', reason: 'Offset 28 out of bounds.' });
-   *   }
-   */
+  // --- CreationTime (offset 0x1C / 28) — 8-byte FILETIME, little-endian low/high DWORDs ---
+  if (inBounds(28, 8, total)) {
+    const ctLow  = view.getUint32(28, true);
+    const ctHigh = view.getUint32(32, true);
+    const ctMs   = filetimeToEpochMs(ctLow, ctHigh);
+    findings.push({
+      timestamp:    ctMs,
+      artifactType: 'LNK',
+      field:        'CreationTime',
+      value:        ctMs ? new Date(ctMs).toISOString() : 'null/unset',
+      offset:       28,
+      length:       8,
+      significance: getSignificance('LNK', 'CreationTime'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'CreationTime', reason: 'Offset 28 out of bounds.' });
+  }
 
   // --- AccessTime (offset 0x24 / 36) — 8-byte FILETIME ---
-  // TODO: Read AccessTime — same pattern as CreationTime, offset 36
-  /*
-   * IMPLEMENT: offset 36, field 'AccessTime'
-   */
+  if (inBounds(36, 8, total)) {
+    const atLow  = view.getUint32(36, true);
+    const atHigh = view.getUint32(40, true);
+    const atMs   = filetimeToEpochMs(atLow, atHigh);
+    findings.push({
+      timestamp:    atMs,
+      artifactType: 'LNK',
+      field:        'AccessTime',
+      value:        atMs ? new Date(atMs).toISOString() : 'null/unset',
+      offset:       36,
+      length:       8,
+      significance: getSignificance('LNK', 'AccessTime'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'AccessTime', reason: 'Offset 36 out of bounds.' });
+  }
 
   // --- WriteTime (offset 0x2C / 44) — 8-byte FILETIME ---
-  // TODO: Read WriteTime — same pattern as CreationTime, offset 44
-  /*
-   * IMPLEMENT: offset 44, field 'WriteTime'
-   */
+  if (inBounds(44, 8, total)) {
+    const wtLow  = view.getUint32(44, true);
+    const wtHigh = view.getUint32(48, true);
+    const wtMs   = filetimeToEpochMs(wtLow, wtHigh);
+    findings.push({
+      timestamp:    wtMs,
+      artifactType: 'LNK',
+      field:        'WriteTime',
+      value:        wtMs ? new Date(wtMs).toISOString() : 'null/unset',
+      offset:       44,
+      length:       8,
+      significance: getSignificance('LNK', 'WriteTime'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'WriteTime', reason: 'Offset 44 out of bounds.' });
+  }
 
-  // --- FileSize (offset 0x34 / 52) ---
-  // TODO: Read FileSize
-  /*
-   * IMPLEMENT:
-   *   if (inBounds(52, 4, total)) {
-   *     const fileSize = view.getUint32(52, true);
-   *     findings.push({ ... offset: 52, length: 4, field: 'FileSize', ... });
-   *   }
-   */
+  // --- FileSize (offset 0x34 / 52) — size of the target file when the LNK was created ---
+  if (inBounds(52, 4, total)) {
+    const fileSize = view.getUint32(52, true);
+    findings.push({
+      timestamp:    null,
+      artifactType: 'LNK',
+      field:        'FileSize',
+      value:        `${fileSize} bytes`,
+      offset:       52,
+      length:       4,
+      significance: getSignificance('LNK', 'FileSize'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'FileSize', reason: 'Offset 52 out of bounds.' });
+  }
 
-  // --- IconIndex (offset 0x38 / 56) ---
-  // TODO: Read IconIndex (signed int32)
-  /*
-   * IMPLEMENT: offset 56, length 4, field 'IconIndex'
-   */
+  // --- IconIndex (offset 0x38 / 56) — signed int32 ---
+  if (inBounds(56, 4, total)) {
+    const iconIdx = view.getInt32(56, true);
+    findings.push({
+      timestamp:    null,
+      artifactType: 'LNK',
+      field:        'IconIndex',
+      value:        String(iconIdx),
+      offset:       56,
+      length:       4,
+      significance: getSignificance('LNK', 'IconIndex'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'IconIndex', reason: 'Offset 56 out of bounds.' });
+  }
 
-  // --- ShowCommand (offset 0x3C / 60) ---
-  // TODO: Read ShowCommand and map to human-readable label
-  /*
-   * IMPLEMENT:
-   *   const showCmd = view.getUint32(60, true);
-   *   value: ShowCommands[showCmd] || `Unknown (${showCmd})`,
-   *   offset: 60, length: 4, field: 'ShowCommand'
-   */
+  // --- ShowCommand (offset 0x3C / 60) — window state on launch ---
+  if (inBounds(60, 4, total)) {
+    const showCmd = view.getUint32(60, true);
+    findings.push({
+      timestamp:    null,
+      artifactType: 'LNK',
+      field:        'ShowCommand',
+      value:        ShowCommands[showCmd] || `Unknown (0x${showCmd.toString(16).toUpperCase()})`,
+      offset:       60,
+      length:       4,
+      significance: getSignificance('LNK', 'ShowCommand'),
+      confidence:   'HIGH',
+    });
+  } else {
+    errors.push({ field: 'ShowCommand', reason: 'Offset 60 out of bounds.' });
+  }
 
   // Determine IsUnicode flag for StringData reading later
   const isUnicode = !!(linkFlags & LinkFlags.IsUnicode);
