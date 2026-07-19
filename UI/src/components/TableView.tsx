@@ -90,8 +90,13 @@ export const TableView: React.FC<TableViewProps> = ({ findings }) => {
                 <td className="px-4 py-3 max-w-lg break-words text-[#A9B2C3]">
                   {formatValue(finding.value)}
                 </td>
-                <td className="px-4 py-3 text-[#8E8E93] max-w-xs break-words">
-                  {finding.significance || '-'}
+                <td 
+                  className="px-4 py-3 text-[#8E8E93] max-w-xs cursor-help hover:text-[#E5E5E5] transition-colors"
+                  title={finding.significance || undefined}
+                >
+                  <div className="line-clamp-2 text-ellipsis overflow-hidden">
+                    {finding.significance || '-'}
+                  </div>
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded ${
