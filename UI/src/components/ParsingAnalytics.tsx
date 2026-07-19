@@ -12,7 +12,7 @@ export interface ParseStats {
   errorsCount: number;
 }
 
-interface SidebarProps {
+interface ParsingAnalyticsProps {
   isParsing: boolean;
   parseStats: ParseStats | null;
 }
@@ -35,7 +35,7 @@ function formatDurationMicroseconds(ms: number) {
   return microseconds.toLocaleString() + ' μs';
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ isParsing, parseStats }) => {
+export const ParsingAnalytics: React.FC<ParsingAnalyticsProps> = ({ isParsing, parseStats }) => {
   if (!isParsing && !parseStats) return null;
 
   return (
