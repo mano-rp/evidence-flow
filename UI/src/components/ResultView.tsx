@@ -46,36 +46,25 @@ export const ResultView: React.FC<ResultViewProps> = ({
         <div className="flex items-center space-x-2">
           <button
             onClick={() => setViewMode(viewMode === 'json' ? 'table' : 'json')}
-            className="inline-flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
+            className="inline-flex items-center justify-center p-2 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
             title={viewMode === 'json' ? 'Switch to Table View' : 'Switch to JSON View'}
           >
             {viewMode === 'json' ? (
-              <>
-                <Table className="w-3.5 h-3.5 text-[#8E8E93]" />
-                <span>Table View</span>
-              </>
+              <Table className="w-4 h-4 text-[#8E8E93]" />
             ) : (
-              <>
-                <Braces className="w-3.5 h-3.5 text-[#8E8E93]" />
-                <span>JSON View</span>
-              </>
+              <Braces className="w-4 h-4 text-[#8E8E93]" />
             )}
           </button>
           
           <button
             onClick={onCopy}
-            className="inline-flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
+            className="inline-flex items-center justify-center p-2 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
+            title={copied ? 'Copied to clipboard' : 'Copy JSON'}
           >
             {copied ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[#4ade80]" />
-                <span className="text-[#4ade80]">Copied</span>
-              </>
+              <Check className="w-4 h-4 text-[#4ade80]" />
             ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 text-[#8E8E93]" />
-                <span>Copy JSON</span>
-              </>
+              <Copy className="w-4 h-4 text-[#8E8E93]" />
             )}
           </button>
           
