@@ -55,7 +55,7 @@ export default function App() {
         accept="*"
       />
 
-      <div className="flex-1 flex flex-col lg:flex-row w-full max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-10 gap-6 justify-center items-stretch lg:items-start">
+      <div className="flex-1 flex flex-col lg:flex-row w-full max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-10 gap-6 justify-center items-center">
         {/* Main Content Column */}
         <div className="flex-1 min-w-0 w-full flex flex-col justify-center">
           {isParsing ? (
