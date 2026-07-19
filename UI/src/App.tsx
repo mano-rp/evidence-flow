@@ -56,10 +56,10 @@ export default function App() {
       />
 
       <div 
-        className={`flex-1 flex flex-col lg:flex-row w-full mx-auto gap-6 justify-center ${
+        className={`flex-1 flex flex-col lg:flex-row w-full mx-auto gap-6 justify-center items-center ${
           result 
-            ? 'max-w-full px-4 md:px-10 py-4 md:py-8 items-stretch lg:items-start' 
-            : 'max-w-7xl px-4 md:px-8 py-6 md:py-10 items-center'
+            ? 'max-w-full px-4 md:px-10 py-4 md:py-8' 
+            : 'max-w-7xl px-4 md:px-8 py-6 md:py-10'
         }`}
       >
         {/* Main Content Column */}

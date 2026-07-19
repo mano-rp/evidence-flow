@@ -80,7 +80,7 @@ export const ResultView: React.FC<ResultViewProps> = ({
 
       <div className="w-full">
         {viewMode === 'json' ? (
-          <pre className="font-mono text-[13px] leading-relaxed overflow-auto max-h-[70vh] p-6 bg-[#161616] text-[#A9B2C3] rounded-lg border border-[#222222] whitespace-pre-wrap select-all">
+          <pre className="font-mono text-[13px] leading-relaxed overflow-auto h-[65vh] p-6 bg-[#161616] text-[#A9B2C3] rounded-lg border border-[#222222] whitespace-pre-wrap select-all">
             {JSON.stringify(result, null, 2)}
           </pre>
         ) : (
