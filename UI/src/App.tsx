@@ -56,12 +56,15 @@ export default function App() {
       />
 
       <div 
-        className={`flex-1 flex flex-col lg:flex-row w-full mx-auto gap-6 justify-center items-center ${
+        className={`flex-1 flex flex-col w-full mx-auto ${
           result 
-            ? 'max-w-full px-4 md:px-10 py-4 md:py-8' 
-            : 'max-w-7xl px-4 md:px-8 py-6 md:py-10'
+            ? 'max-w-full p-6 md:p-10 gap-6 md:gap-10 items-stretch' 
+            : 'max-w-7xl px-4 md:px-8 py-6 md:py-10 gap-6 items-center'
         }`}
       >
+        {/* Parsing Session Analytics Box */}
+        <ParsingAnalytics isParsing={isParsing} parseStats={parseStats} />
+
         {/* Main Content Column */}
         <div className="flex-1 min-w-0 w-full flex flex-col justify-center">
           {isParsing ? (
@@ -79,9 +82,6 @@ export default function App() {
             <UploadPrompt />
           )}
         </div>
-
-        {/* Parsing Session Analytics Box */}
-        <ParsingAnalytics isParsing={isParsing} parseStats={parseStats} />
       </div>
 
       <DropOverlay isDragging={isDragging} />
