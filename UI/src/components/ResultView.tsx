@@ -1,5 +1,6 @@
-import React from 'react';
-import { Copy, Check, RefreshCw } from 'lucide-react';
+import React, { useState } from 'react';
+import { Copy, Check, RefreshCw, Table, Braces } from 'lucide-react';
+import { TableView } from './TableView';
 
 interface ResultViewProps {
   result: any;
@@ -14,6 +15,8 @@ export const ResultView: React.FC<ResultViewProps> = ({
   onCopy,
   onReset,
 }) => {
+  const [viewMode, setViewMode] = useState<'json' | 'table'>('json');
+
   return (
     <div className="w-full flex flex-col space-y-6 select-text animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-[#222222] pb-6 space-y-4 md:space-y-0">
@@ -42,6 +45,24 @@ export const ResultView: React.FC<ResultViewProps> = ({
         
         <div className="flex items-center space-x-2">
           <button
+            onClick={() => setViewMode(viewMode === 'json' ? 'table' : 'json')}
+            className="inline-flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
+            title={viewMode === 'json' ? 'Switch to Table View' : 'Switch to JSON View'}
+          >
+            {viewMode === 'json' ? (
+              <>
+                <Table className="w-3.5 h-3.5 text-[#8E8E93]" />
+                <span>Table View</span>
+              </>
+            ) : (
+              <>
+                <Braces className="w-3.5 h-3.5 text-[#8E8E93]" />
+                <span>JSON View</span>
+              </>
+            )}
+          </button>
+          
+          <button
             onClick={onCopy}
             className="inline-flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
           >
@@ -57,6 +78,7 @@ export const ResultView: React.FC<ResultViewProps> = ({
               </>
             )}
           </button>
+          
           <button
             onClick={onReset}
             className="inline-flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
@@ -68,9 +90,13 @@ export const ResultView: React.FC<ResultViewProps> = ({
       </div>
 
       <div className="w-full">
-        <pre className="font-mono text-[13px] leading-relaxed overflow-auto max-h-[70vh] p-6 bg-[#161616] text-[#A9B2C3] rounded-lg border border-[#222222] whitespace-pre-wrap select-all">
-          {JSON.stringify(result, null, 2)}
-        </pre>
+        {viewMode === 'json' ? (
+          <pre className="font-mono text-[13px] leading-relaxed overflow-auto max-h-[70vh] p-6 bg-[#161616] text-[#A9B2C3] rounded-lg border border-[#222222] whitespace-pre-wrap select-all">
+            {JSON.stringify(result, null, 2)}
+          </pre>
+        ) : (
+          <TableView findings={result.findings || []} />
+        )}
       </div>
     </div>
   );
