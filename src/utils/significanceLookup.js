@@ -1,37 +1,4 @@
-/**
- * significanceLookup.js
- * ---------------------
- * Static lookup table mapping artifact fields to their forensic significance.
- *
- * Keys   : "<ARTIFACT_TYPE>.<fieldName>"  e.g. "LNK.CreationTime"
- * Values : Human-readable forensic significance string shown in the Findings Viewer.
- *
- * Contract reference: Section 6 — "Forensic Significance — Static Lookup, Not Per-File Generation"
- *
- * OWNERSHIP:
- *   - LNK section       → [your name] (LNK parser owner)
- *   - PREFETCH section  → [teammate — Prefetch parser owner]
- *   - REGISTRY section  → [teammate — Registry parser owner]
- *
- * HOW TO USE in a parser:
- *   import { getSignificance } from '../utils/significanceLookup.js';
- *   const significance = getSignificance('LNK', 'VolumeSerialNumber');
- *
- * HOW TO ADD NEW FIELDS:
- *   Add a new entry in the relevant section below. Never hardcode significance
- *   text inside a parser file — all text lives here.
- */
-
-// ---------------------------------------------------------------------------
-// The lookup map
-// ---------------------------------------------------------------------------
 const SIGNIFICANCE_MAP = {
-
-  // ==========================================================================
-  // LNK (Windows Shortcut) fields
-  // Owner: LNK parser owner
-  // ==========================================================================
-
   'LNK.CreationTime':
     'Time the target file was created on the originating system — useful for ' +
     'establishing a timeline of file origin, especially on removable media.',
@@ -74,6 +41,9 @@ const SIGNIFICANCE_MAP = {
     'Full local path of the target file — primary indicator of where the file ' +
     'existed on the original system; survives target deletion.',
 
+  'LNK.NameString':
+    'Description or name of the shortcut target — may provide context on the file or tool referenced by the link.',
+
   'LNK.RelativePath':
     'Relative path from the shortcut to its target — useful for reconstructing ' +
     'directory structure when the absolute path is unavailable.',
@@ -101,11 +71,6 @@ const SIGNIFICANCE_MAP = {
   'LNK.LinkTargetIDList':
     'Shell namespace path to the target (ItemID list) — provides a structured ' +
     'path that can survive drive-letter reassignment.',
-
-  // ==========================================================================
-  // PREFETCH fields
-  // Owner: Mano
-  // ==========================================================================
 
   'PREFETCH.Version':
     'Prefetch format version identifies the Windows OS that produced the file ' +
@@ -140,65 +105,38 @@ const SIGNIFICANCE_MAP = {
     'A mismatch between this hash and the current path indicates the file was moved ' +
     'or renamed after prefetch was created, a common anti-forensics indicator.',
 
-  // ==========================================================================
-  // REGISTRY fields
-  // Owner: Registry parser owner — fill in below
-  // ==========================================================================
+  'REGISTRY.KeyLastWriteTime': '',
+  'REGISTRY.KeyName': '',
+  'REGISTRY.ValueName': '',
+  'REGISTRY.ValueData': '',
+  'REGISTRY.ValueType': '',
 
-  'REGISTRY.KeyLastWriteTime':
-    '', // TODO: Registry parser owner — add significance text
+  'EVTX.EventID': 'The specific Windows Event ID associated with the logged event.',
+  'EVTX.Timestamp': 'The date and time when the event was recorded by the operating system.',
+  'EVTX.ProviderName': 'The software/component that generated the log entry.',
+  'EVTX.EventData': 'Detailed parameters and contextual variables specific to this event type.',
 
-  'REGISTRY.KeyName':
-    '', // TODO: Registry parser owner — add significance text
-
-  'REGISTRY.ValueName':
-    '', // TODO: Registry parser owner — add significance text
-
-  'REGISTRY.ValueData':
-    '', // TODO: Registry parser owner — add significance text
-
-  'REGISTRY.ValueType':
-    '', // TODO: Registry parser owner — add significance text
-
+  'EVTX.4624': 'Successful account logon — indicates a user successfully authenticated to the system.',
+  'EVTX.4625': 'Failed account logon — key indicator of potential brute-force or credential guessing attempts.',
+  'EVTX.4688': 'New process creation — logs when a process starts, identifying execution of binaries and commands.',
+  'EVTX.4698': 'Scheduled task created — common persistence mechanism used by attackers to maintain long-term access.',
+  'EVTX.4720': 'User account created — key indicator of local account creation for persistence or backdoor access.',
+  'EVTX.7045': 'Service creation/installation — logs when a new system service is installed, a common persistence or privilege escalation vector.',
 };
 
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
-/**
- * Retrieve the forensic significance string for a given artifact field.
- *
- * @param {string} artifactType - 'LNK' | 'PREFETCH' | 'REGISTRY'
- * @param {string} fieldName    - The field key, e.g. 'VolumeSerialNumber'
- * @returns {string}            - Significance text, or a generic fallback if not found
- */
 export function getSignificance(artifactType, fieldName) {
-  const key    = `${artifactType}.${fieldName}`;
+  const key = `${artifactType}.${fieldName}`;
   const result = SIGNIFICANCE_MAP[key];
 
   if (result === undefined) {
-    // Field not in table yet — return a generic fallback rather than crashing
     return `No significance defined for ${artifactType}.${fieldName} — update significanceLookup.js`;
   }
-
   if (result === '') {
-    // Placeholder slot exists but owner hasn't filled it in
     return `Significance pending — ${artifactType} parser owner must populate this field in significanceLookup.js`;
   }
-
   return result;
 }
 
-/**
- * Check whether a significance entry has been populated (not a placeholder).
- * Useful for test coverage / lint passes.
- *
- * @param {string} artifactType
- * @param {string} fieldName
- * @returns {boolean}
- */
 export function hasSignificance(artifactType, fieldName) {
-  const key = `${artifactType}.${fieldName}`;
-  return !!SIGNIFICANCE_MAP[key];
+  return !!SIGNIFICANCE_MAP[`${artifactType}.${fieldName}`];
 }
