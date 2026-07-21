@@ -476,7 +476,7 @@ export default function App() {
         {!isNotesExpanded && (
           <button 
             onClick={() => setIsNotesExpanded(true)}
-            className="absolute right-0 top-1/4 bg-bg-panel hover:bg-bg-panel/80 border-l border-t border-b border-border-subtle text-text-primary px-1.5 py-4 rounded-l cursor-pointer flex flex-col items-center space-y-2 select-none shadow-lg z-20 group transition-colors"
+            className="absolute right-0 top-1/2 -translate-y-1/2 bg-bg-panel hover:bg-bg-panel/80 border-l border-t border-b border-border-subtle text-text-primary px-1.5 py-4 rounded-l cursor-pointer flex flex-col items-center space-y-2 select-none shadow-lg z-20 group transition-all duration-300"
           >
             <BookOpen className="w-3.5 h-3.5 text-text-muted group-hover:text-text-primary transition-colors" />
             <span className="text-[9px] font-mono tracking-wider font-bold writing-vertical uppercase text-text-muted group-hover:text-text-primary">
