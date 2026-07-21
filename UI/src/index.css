@@ -1,5 +1,38 @@
 @import "tailwindcss";
 
+:root {
+  --bg-base: #111111;
+  --bg-surface: #161616;
+  --bg-panel: #1c1c1c;
+  --border-subtle: #222222;
+  --border-active: #333333;
+  --text-primary: #e5e5e5;
+  --text-secondary: #a9b2c3;
+  --text-muted: #8e8e93;
+}
+
+.light-theme {
+  --bg-base: #f4f4f6;
+  --bg-surface: #ffffff;
+  --bg-panel: #ebebef;
+  --border-subtle: #d8d8df;
+  --border-active: #c5c5cc;
+  --text-primary: #1a1a1c;
+  --text-secondary: #48484a;
+  --text-muted: #6e6e77;
+}
+
+@theme {
+  --color-bg-base: var(--bg-base);
+  --color-bg-surface: var(--bg-surface);
+  --color-bg-panel: var(--bg-panel);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-active: var(--border-active);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+}
+
 @layer utilities {
   @keyframes fadeIn {
     from {
@@ -22,20 +55,26 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #111111;
+  background: var(--bg-base);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #222222;
-  border: 1px solid #2a2a2a;
+  background: var(--border-subtle);
+  border: 1px solid var(--border-active);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #333333;
+  background: var(--border-active);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #222222 #111111;
+  scrollbar-color: var(--border-subtle) var(--bg-base);
 }
+
+.writing-vertical {
+  writing-mode: vertical-rl;
+}
+
+
