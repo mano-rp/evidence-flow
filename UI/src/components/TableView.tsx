@@ -77,16 +77,16 @@ export const TableView: React.FC<TableViewProps> = ({
   return (
     <div className="w-full flex-1 flex flex-col min-h-0 overflow-hidden rounded-lg border border-border-subtle bg-bg-surface">
       <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
-        <table className="w-full table-auto border-collapse text-left text-xs font-sans">
+        <table className="w-full table-fixed border-collapse text-left text-xs font-sans">
           <thead className="sticky top-0 bg-bg-panel border-b border-border-subtle text-text-muted font-mono uppercase tracking-wider text-[10px] z-10">
             <tr>
-              <th className="px-4 py-3 font-semibold">Timestamp</th>
-              {findings[0]?.fileName && <th className="px-4 py-3 font-semibold">Source File</th>}
-              <th className="px-4 py-3 font-semibold">Field</th>
+              <th className="px-4 py-3 font-semibold w-[150px]">Timestamp</th>
+              {findings[0]?.fileName && <th className="px-4 py-3 font-semibold w-[155px]">Source File</th>}
+              <th className="px-4 py-3 font-semibold w-[140px]">Field</th>
               <th className="px-4 py-3 font-semibold">Value</th>
-              <th className="px-4 py-3 font-semibold">Significance</th>
-              <th className="px-4 py-3 font-semibold">Confidence</th>
-              <th className="px-4 py-3 font-semibold">Offset/Len</th>
+              <th className="px-4 py-3 font-semibold w-[200px]">Significance</th>
+              <th className="px-4 py-3 font-semibold w-[90px]">Confidence</th>
+              <th className="px-4 py-3 font-semibold w-[90px]">Offset/Len</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle text-text-primary font-mono">
@@ -103,18 +103,18 @@ export const TableView: React.FC<TableViewProps> = ({
                       : 'hover:bg-bg-panel/40'
                   }`}
                 >
-                  <td className="px-4 py-3 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors">
+                  <td className="px-4 py-3 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors truncate max-w-[150px]" title={formatTimestamp(finding.timestamp)}>
                     {formatTimestamp(finding.timestamp)}
                   </td>
                   {finding.fileName && (
-                    <td className="px-4 py-3 whitespace-nowrap text-text-muted max-w-[150px] truncate" title={finding.fileName}>
+                    <td className="px-4 py-3 whitespace-nowrap text-text-muted max-w-[155px] truncate" title={finding.fileName}>
                       {finding.fileName}
                     </td>
                   )}
-                  <td className="px-4 py-3 font-medium text-text-primary whitespace-nowrap">
+                  <td className="px-4 py-3 font-medium text-text-primary whitespace-nowrap truncate max-w-[140px]" title={finding.field}>
                     {finding.field}
                   </td>
-                  <td className="px-4 py-3 max-w-lg break-words text-text-secondary">
+                  <td className="px-4 py-3 truncate max-w-[400px] text-text-secondary" title={typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}>
                     {formatValue(finding.value)}
                   </td>
                   <td 
