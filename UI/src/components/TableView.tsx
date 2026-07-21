@@ -75,8 +75,8 @@ export const TableView: React.FC<TableViewProps> = ({
   }
 
   return (
-    <div className="w-full overflow-hidden rounded-lg border border-border-subtle bg-bg-surface">
-      <div className="overflow-x-auto overflow-y-auto max-h-[60vh]">
+    <div className="w-full flex-1 flex flex-col min-h-0 overflow-hidden rounded-lg border border-border-subtle bg-bg-surface">
+      <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
         <table className="w-full table-auto border-collapse text-left text-xs font-sans">
           <thead className="sticky top-0 bg-bg-panel border-b border-border-subtle text-text-muted font-mono uppercase tracking-wider text-[10px] z-10">
             <tr>
