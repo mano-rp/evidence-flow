@@ -56,32 +56,65 @@ export const TableView: React.FC<TableViewProps> = ({
   });
 
   const activeResizeCol = useRef<string | null>(null);
+  const nextCol = useRef<string | null>(null);
   const startX = useRef<number>(0);
-  const startWidth = useRef<number>(0);
+  const startWidthA = useRef<number>(0);
+  const startWidthB = useRef<number>(0);
+
+  const getVisibleCols = () => {
+    const cols = ['timestamp'];
+    if (showSourceColumn) {
+      cols.push('sourceFile');
+    }
+    cols.push('field', 'value', 'significance', 'confidence', 'offsetLen');
+    return cols;
+  };
 
   const startResize = (colKey: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    
+    const visibleCols = getVisibleCols();
+    const colIdx = visibleCols.indexOf(colKey);
+    if (colIdx === -1 || colIdx >= visibleCols.length - 1) return; // Can't resize the last column
+    
+    const colBKey = visibleCols[colIdx + 1];
+    
     activeResizeCol.current = colKey;
+    nextCol.current = colBKey;
     startX.current = e.clientX;
-    startWidth.current = colWidths[colKey];
+    startWidthA.current = colWidths[colKey];
+    startWidthB.current = colWidths[colBKey];
     
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
   };
 
   const handleMouseMove = (e: MouseEvent) => {
-    if (!activeResizeCol.current) return;
-    const deltaX = e.clientX - startX.current;
-    const newWidth = Math.max(50, startWidth.current + deltaX);
+    if (!activeResizeCol.current || !nextCol.current) return;
+    
+    let deltaX = e.clientX - startX.current;
+    const minWidth = 50;
+    
+    // Constrain deltaX based on minimum width of 50px for both columns
+    const maxDeltaForB = startWidthB.current - minWidth;
+    const minDeltaForA = minWidth - startWidthA.current;
+    
+    deltaX = Math.max(minDeltaForA, Math.min(maxDeltaForB, deltaX));
+    
+    const colA = activeResizeCol.current;
+    const colB = nextCol.current;
+    
     setColWidths(prev => ({
       ...prev,
-      [activeResizeCol.current!]: newWidth
+      [colA]: startWidthA.current + deltaX,
+      [colB]: startWidthB.current - deltaX
     }));
   };
 
   const handleMouseUp = () => {
     activeResizeCol.current = null;
+    nextCol.current = null;
     document.removeEventListener('mousemove', handleMouseMove);
     document.removeEventListener('mouseup', handleMouseUp);
   };
@@ -101,7 +134,7 @@ export const TableView: React.FC<TableViewProps> = ({
         <table className="w-full table-fixed border-collapse text-left text-xs font-sans">
           <thead className="sticky top-0 bg-bg-panel border-b border-border-subtle text-text-muted font-mono uppercase tracking-wider text-[10px] z-10 select-none">
             <tr>
-              <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.timestamp }}>
+              <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.timestamp }} title="Timestamp">
                 Timestamp
                 <div 
                   onMouseDown={(e) => startResize('timestamp', e)}
@@ -111,7 +144,7 @@ export const TableView: React.FC<TableViewProps> = ({
                 </div>
               </th>
               {showSourceColumn && (
-                <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.sourceFile }}>
+                <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.sourceFile }} title="Source File">
                   Source File
                   <div 
                     onMouseDown={(e) => startResize('sourceFile', e)}
@@ -121,7 +154,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   </div>
                 </th>
               )}
-              <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.field }}>
+              <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.field }} title="Field">
                 Field
                 <div 
                   onMouseDown={(e) => startResize('field', e)}
@@ -130,7 +163,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.value }}>
+              <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.value }} title="Value">
                 Value
                 <div 
                   onMouseDown={(e) => startResize('value', e)}
@@ -139,7 +172,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.significance }}>
+              <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.significance }} title="Significance">
                 Significance
                 <div 
                   onMouseDown={(e) => startResize('significance', e)}
@@ -148,7 +181,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.confidence }}>
+              <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.confidence }} title="Confidence">
                 Confidence
                 <div 
                   onMouseDown={(e) => startResize('confidence', e)}
@@ -157,14 +190,8 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative" style={{ width: colWidths.offsetLen }}>
+              <th className="px-4 py-3 font-semibold relative truncate pr-5 max-w-0" style={{ width: colWidths.offsetLen }} title="Offset/Len">
                 Offset/Len
-                <div 
-                  onMouseDown={(e) => startResize('offsetLen', e)}
-                  className="absolute right-0 top-0 h-full w-2 cursor-col-resize hover:bg-emerald-500/20 active:bg-emerald-500/40 transition-colors z-20 group"
-                >
-                  <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
-                </div>
               </th>
             </tr>
           </thead>
