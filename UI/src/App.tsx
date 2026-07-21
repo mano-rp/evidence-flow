@@ -400,7 +400,7 @@ export default function App() {
                     </div>
 
                     {selectedArtifacts.length > 0 && (
-                      <div className="relative flex items-center flex-1 max-w-2xl">
+                      <div className="relative flex items-center flex-1">
                         <input 
                           type="text"
                           value={filterText}
@@ -725,12 +725,17 @@ export default function App() {
                       return `${ms.toFixed(2)} ms`;
                     };
                     return (
-                      <tr key={art.fileHash} className="hover:bg-bg-panel/40 select-none">
+                      <tr 
+                        key={art.fileHash} 
+                        onClick={() => toggleArtifactSelect(art.fileHash)}
+                        className="hover:bg-bg-panel/40 select-none cursor-pointer"
+                      >
                         <td className="py-2">
                           <input 
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => toggleArtifactSelect(art.fileHash)}
+                            onClick={(e) => e.stopPropagation()}
                             className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
                           />
                         </td>
@@ -756,7 +761,7 @@ export default function App() {
                             {art.status}
                           </span>
                         </td>
-                        <td className="py-2 text-right">
+                        <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
                           <button 
                             onClick={() => removeArtifact(art.fileHash)}
                             className="p-1 hover:bg-neutral-800 rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
