@@ -21,7 +21,6 @@ import {
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
-import { ParsingAnalytics } from './components/ParsingAnalytics';
 
 export default function App() {
   const {
@@ -31,7 +30,6 @@ export default function App() {
     selectedHashes,
     error,
     copied,
-    parseStats,
     fileInputRef,
     handleDragEnter,
     handleDragLeave,
@@ -80,6 +78,19 @@ export default function App() {
       root.classList.remove('light-theme');
     }
   }, [theme]);
+
+  // Listen for Escape key to close the notes panel and reset active selected finding
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsNotesExpanded(false);
+        setSelectedFindingId(null);
+        setActiveFinding(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Aggregate selected artifacts and combined findings
   const selectedArtifacts = artifacts.filter(a => selectedHashes.has(a.fileHash));
@@ -360,9 +371,6 @@ export default function App() {
               ) : (
                 // Loaded Raw Table interface
                 <div className="flex-1 flex flex-col space-y-4 min-h-0">
-                  
-                  {/* Parsing session summary */}
-                  <ParsingAnalytics isParsing={isParsing} parseStats={parseStats} />
 
                   <div className="flex items-center justify-between shrink-0">
                     <div className="text-[10px] font-mono text-text-muted">
@@ -624,6 +632,8 @@ export default function App() {
                     <th className="pb-1.5">Artifact Name</th>
                     <th className="pb-1.5">Format</th>
                     <th className="pb-1.5">File Size</th>
+                    <th className="pb-1.5">Latency</th>
+                    <th className="pb-1.5">Detection</th>
                     <th className="pb-1.5">Findings</th>
                     <th className="pb-1.5">Errors</th>
                     <th className="pb-1.5">Status</th>
@@ -640,6 +650,13 @@ export default function App() {
                       const i = Math.floor(Math.log(bytes) / Math.log(k));
                       return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
                     };
+                    const formatLatency = (ms?: number) => {
+                      if (ms === undefined || ms === null) return '-';
+                      if (ms < 1) {
+                        return `${Math.round(ms * 1000).toLocaleString()} μs`;
+                      }
+                      return `${ms.toFixed(2)} ms`;
+                    };
                     return (
                       <tr key={art.fileHash} className="hover:bg-bg-panel/40 select-none">
                         <td className="py-2">
@@ -655,6 +672,8 @@ export default function App() {
                         </td>
                         <td className="py-2 text-[10px] text-text-muted uppercase">{art.artifactType || 'Unknown'}</td>
                         <td className="py-2 text-text-muted">{formatSize(art.fileSize)}</td>
+                        <td className="py-2 text-text-muted">{formatLatency(art.stats?.durationMs)}</td>
+                        <td className="py-2 text-text-muted text-[10px]">{art.detectionMethod || 'N/A'}</td>
                         <td className="py-2 text-text-secondary">{art.findings?.length || 0}</td>
                         <td className="py-2">
                           <span className={art.errors?.length > 0 ? 'text-red-500' : 'text-text-muted'}>
@@ -675,7 +694,7 @@ export default function App() {
                             onClick={() => removeArtifact(art.fileHash)}
                             className="p-1 hover:bg-neutral-800 rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
