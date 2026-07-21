@@ -86,7 +86,7 @@ export const TableView: React.FC<TableViewProps> = ({
                     onClick={() => onSelectFinding?.(rowKey, finding)}
                     className={`transition-colors cursor-pointer group select-text ${
                       isSelected 
-                        ? 'bg-neutral-800/40 border-l-2 border-amber-500 light-theme:bg-neutral-200/50' 
+                        ? 'bg-bg-selected border-l border-border-selected' 
                         : 'hover:bg-bg-panel/40'
                     }`}
                   >
