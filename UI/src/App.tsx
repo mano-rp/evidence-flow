@@ -557,7 +557,7 @@ export default function App() {
                 <div className="bg-bg-panel border border-border-subtle p-3 rounded space-y-2">
                   <div className="text-[10px] uppercase text-text-muted font-bold">Selected Finding</div>
                   <div className="text-text-primary font-bold truncate">{activeFinding.field}</div>
-                  <div className="text-text-secondary line-clamp-3 text-[11px] leading-relaxed break-all bg-bg-base p-1.5 rounded border border-border-subtle">
+                  <div className="text-text-secondary text-[11px] leading-4 h-[36px] overflow-y-auto break-all bg-bg-base px-2 py-0.5 rounded border border-border-subtle">
                     {typeof activeFinding.value === 'object' ? JSON.stringify(activeFinding.value) : String(activeFinding.value)}
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-text-muted pt-1">
