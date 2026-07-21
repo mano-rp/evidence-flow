@@ -1,11 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { parseArtifact } from '../../../src/dispatcher.js';
 import type { ParseStats } from '../components/ParsingAnalytics';
 
 export function useArtifactParser() {
   const [isDragging, setIsDragging] = useState(false);
-  const [isParsing, setIsParsing] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [parsingCount, setParsingCount] = useState(0);
+  const isParsing = parsingCount > 0;
+  const [artifacts, setArtifacts] = useState<any[]>([]);
+  const [selectedHashes, setSelectedHashes] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [parseStats, setParseStats] = useState<ParseStats | null>(null);
@@ -37,17 +39,16 @@ export function useArtifactParser() {
   };
 
   const processFile = async (file: File) => {
-    setIsParsing(true);
+    setParsingCount(prev => prev + 1);
     setError(null);
-    setResult(null);
     setParseStats(null);
     const startTime = performance.now();
     try {
       const parseResult = await parseArtifact(file);
       const endTime = performance.now();
       const durationMs = endTime - startTime;
-      setResult(parseResult);
-      setParseStats({
+      
+      const stats = {
         durationMs,
         fileSize: file.size,
         fileName: file.name,
@@ -56,10 +57,29 @@ export function useArtifactParser() {
         status: parseResult?.status || 'UNKNOWN',
         findingsCount: parseResult?.findings?.length || 0,
         errorsCount: parseResult?.errors?.length || 0,
+      };
+
+      setParseStats(stats);
+      
+      const resultWithStats = {
+        ...parseResult,
+        stats,
+        fileSize: file.size
+      };
+
+      setArtifacts(prev => {
+        const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
+        return [...filtered, resultWithStats];
+      });
+
+      setSelectedHashes(prev => {
+        const next = new Set(prev);
+        next.add(resultWithStats.fileHash);
+        return next;
       });
     } catch (err: any) {
       const endTime = performance.now();
-      setError(err?.message || 'An unexpected error occurred during parsing.');
+      setError(prev => prev ? `${prev}\nError parsing "${file.name}": ${err.message}` : `Error parsing "${file.name}": ${err.message}`);
       setParseStats({
         durationMs: endTime - startTime,
         fileSize: file.size,
@@ -71,7 +91,7 @@ export function useArtifactParser() {
         errorsCount: 1,
       });
     } finally {
-      setIsParsing(false);
+      setParsingCount(prev => Math.max(0, prev - 1));
     }
   };
 
@@ -82,28 +102,33 @@ export function useArtifactParser() {
     dragCounter.current = 0;
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const file = e.dataTransfer.files[0];
-      await processFile(file);
+      const filesArray = Array.from(e.dataTransfer.files);
+      await Promise.all(filesArray.map(file => processFile(file)));
     }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const file = e.target.files[0];
-      await processFile(file);
+      const filesArray = Array.from(e.target.files);
+      await Promise.all(filesArray.map(file => processFile(file)));
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
   const triggerFileSelect = () => {
-    if (!isParsing && !result) {
+    if (!isParsing) {
       fileInputRef.current?.click();
     }
   };
 
   const handleCopy = async () => {
-    if (!result) return;
+    const selected = artifacts.filter(a => selectedHashes.has(a.fileHash));
+    if (selected.length === 0) return;
     try {
-      await navigator.clipboard.writeText(JSON.stringify(result, null, 2));
+      const payload = selected.length === 1 ? selected[0] : selected;
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
@@ -112,7 +137,8 @@ export function useArtifactParser() {
   };
 
   const handleReset = () => {
-    setResult(null);
+    setArtifacts([]);
+    setSelectedHashes(new Set());
     setError(null);
     setParseStats(null);
     setIsDragging(false);
@@ -121,20 +147,34 @@ export function useArtifactParser() {
     }
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        handleReset();
+  const toggleArtifactSelect = (hash: string) => {
+    setSelectedHashes(prev => {
+      const next = new Set(prev);
+      if (next.has(hash)) {
+        next.delete(hash);
+      } else {
+        next.add(hash);
       }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+      return next;
+    });
+  };
+
+  const removeArtifact = (hash: string) => {
+    setArtifacts(prev => prev.filter(a => a.fileHash !== hash));
+    setSelectedHashes(prev => {
+      const next = new Set(prev);
+      next.delete(hash);
+      return next;
+    });
+  };
+
+
 
   return {
     isDragging,
     isParsing,
-    result,
+    artifacts,
+    selectedHashes,
     error,
     copied,
     parseStats,
@@ -147,5 +187,8 @@ export function useArtifactParser() {
     triggerFileSelect,
     handleCopy,
     handleReset,
+    toggleArtifactSelect,
+    removeArtifact,
   };
 }
+
