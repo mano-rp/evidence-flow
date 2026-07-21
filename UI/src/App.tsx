@@ -61,7 +61,8 @@ export default function App() {
   // View state within Raw Parsed view
   const [rawViewMode, setRawViewMode] = useState<'grid' | 'json'>('grid');
 
-  // MITRE ATT&CK Options
+  // MITRE ATT&CK Options commented out per user request
+  /*
   const availableMitreTags = [
     { code: 'T1204.002', name: 'User Execution: Malicious File' },
     { code: 'T1059.001', name: 'PowerShell Execution' },
@@ -69,6 +70,7 @@ export default function App() {
     { code: 'T1547.001', name: 'Registry Run Keys / Startup Folder' },
     { code: 'T1071.001', name: 'Application Layer Protocol: Web Protocols' }
   ];
+  */
 
   // Sync document class with theme
   useEffect(() => {
@@ -126,6 +128,7 @@ export default function App() {
     }
   };
 
+  /*
   const handleToggleTag = (tagCode: string) => {
     if (!selectedFindingId) return;
     setNotes(prev => {
@@ -139,6 +142,7 @@ export default function App() {
       };
     });
   };
+  */
 
   // Export handlers
   const exportJSON = () => {
@@ -431,7 +435,7 @@ export default function App() {
                       </p>
                     </div>
                   ) : rawViewMode === 'grid' ? (
-                    <div className="flex-1 min-h-0">
+                    <div className="flex-1 min-h-0 flex flex-col">
                       <TableView 
                         findings={combinedFindings} 
                         selectedFindingId={selectedFindingId}
@@ -439,13 +443,20 @@ export default function App() {
                       />
                     </div>
                   ) : (
-                    <div className="flex-1 flex flex-col space-y-3 min-h-0">
-                      <pre className="flex-1 font-mono text-[11px] leading-relaxed overflow-auto p-4 bg-bg-panel text-emerald-400/90 rounded border border-border-subtle select-all whitespace-pre-wrap">
-                        {selectedArtifacts.map(art => {
-                          const { stats, ...rest } = art;
-                          return `${art.fileName}:\n${JSON.stringify(rest, null, 2)}`;
-                        }).join('\n\n')}
-                      </pre>
+                    <div className="flex-1 flex flex-col space-y-4 overflow-y-auto p-4 bg-bg-panel rounded border border-border-subtle min-h-0">
+                      {selectedArtifacts.map(art => {
+                        const { stats, ...rest } = art;
+                        return (
+                          <div key={art.fileHash} className="space-y-1.5 select-text font-mono text-[11px]">
+                            <div className="text-amber-500 font-bold italic border-b border-border-subtle pb-1 text-xs select-none">
+                              {art.fileName}
+                            </div>
+                            <pre className="text-emerald-400/90 whitespace-pre-wrap select-all leading-relaxed pl-2 pb-3">
+                              {JSON.stringify(rest, null, 2)}
+                            </pre>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -524,6 +535,7 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* MITRE ATT&CK Tagging commented out per user request
                 <div className="space-y-2">
                   <label className="text-[10px] uppercase tracking-wider font-bold text-text-muted block">
                     MITRE ATT&CK Tagging
@@ -555,6 +567,7 @@ export default function App() {
                     })}
                   </div>
                 </div>
+                */}
               </div>
             ) : (
               // Empty notes state
@@ -592,6 +605,12 @@ export default function App() {
             <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted text-[9px] font-mono border border-border-subtle">
               {artifacts.length} Files Loaded
             </span>
+            {isParsing && (
+              <span className="flex items-center space-x-1 ml-2 text-[9px] font-mono text-emerald-500 animate-pulse bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                <Loader2 className="w-2.5 h-2.5 animate-spin mr-1 text-emerald-500" />
+                <span>PARSING</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center space-x-3 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
