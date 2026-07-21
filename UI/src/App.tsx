@@ -455,7 +455,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="w-px h-4 bg-border-subtle self-center mx-0.5"></div>
+                        <span className="text-text-muted/40 select-none font-mono text-xs mx-1">|</span>
 
                         {/* Copy JSON */}
                         <div className="relative group">
