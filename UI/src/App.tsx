@@ -247,7 +247,7 @@ export default function App() {
           <nav className="flex space-x-1 bg-bg-base p-0.5 rounded border border-border-subtle">
             <button 
               onClick={() => setActiveView('timeline')}
-              className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
+              className={`px-3 h-6 flex items-center justify-center font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
                 activeView === 'timeline' 
                   ? 'bg-bg-panel text-text-primary border border-border-active' 
                   : 'text-text-muted hover:text-text-primary border border-transparent'
@@ -257,7 +257,7 @@ export default function App() {
             </button>
             <button 
               onClick={() => setActiveView('density')}
-              className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
+              className={`px-3 h-6 flex items-center justify-center font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
                 activeView === 'density' 
                   ? 'bg-bg-panel text-text-primary border border-border-active' 
                   : 'text-text-muted hover:text-text-primary border border-transparent'
@@ -267,7 +267,7 @@ export default function App() {
             </button>
             <button 
               onClick={() => setActiveView('raw')}
-              className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
+              className={`px-3 h-6 flex items-center justify-center font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
                 activeView === 'raw' 
                   ? 'bg-bg-panel text-text-primary border border-border-active' 
                   : 'text-text-muted hover:text-text-primary border border-transparent'
@@ -283,7 +283,7 @@ export default function App() {
           {/* Steg check placeholder */}
           <button 
             disabled 
-            className="px-2 py-1 flex items-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-muted opacity-50 cursor-not-allowed bg-bg-panel"
+            className="px-2 h-7 flex items-center justify-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-muted opacity-50 cursor-not-allowed bg-bg-panel"
             title="Steganography tools will be loaded here in Phase 5"
           >
             <Image className="w-3 h-3 text-text-muted" />
@@ -295,7 +295,7 @@ export default function App() {
             <button 
               onClick={() => setShowExportMenu(!showExportMenu)}
               disabled={selectedArtifacts.length === 0}
-              className={`px-2 py-1 flex items-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-primary bg-bg-panel hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed`}
+              className={`px-2 h-7 flex items-center justify-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-primary bg-bg-panel hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed`}
             >
               <Download className="w-3.5 h-3.5 text-text-muted" />
               <span>Export</span>
@@ -420,7 +420,7 @@ export default function App() {
                     )}
 
                     {selectedArtifacts.length > 0 && (
-                      <div className="flex items-center space-x-1.5 bg-bg-panel border border-border-subtle p-1 rounded shrink-0">
+                      <div className="flex items-center space-x-1 shrink-0">
                         {/* Grid View toggle */}
                         <div className="relative group">
                           <button 
