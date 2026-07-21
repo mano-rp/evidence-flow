@@ -106,6 +106,31 @@ export default function App() {
     }))
   );
 
+  const [filterText, setFilterText] = useState('');
+
+  const filteredFindings = combinedFindings.filter(finding => {
+    if (!filterText) return true;
+    const query = filterText.toLowerCase().trim();
+    
+    const timestampStr = finding.timestamp ? new Date(finding.timestamp).toISOString().toLowerCase() : '';
+    const filenameStr = finding.fileName ? finding.fileName.toLowerCase() : '';
+    const fieldStr = finding.field ? finding.field.toLowerCase() : '';
+    const valueStr = finding.value ? String(typeof finding.value === 'object' ? JSON.stringify(finding.value) : finding.value).toLowerCase() : '';
+    const significanceStr = finding.significance ? finding.significance.toLowerCase() : '';
+    const confidenceStr = finding.confidence ? finding.confidence.toLowerCase() : '';
+    const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
+
+    return (
+      timestampStr.includes(query) ||
+      filenameStr.includes(query) ||
+      fieldStr.includes(query) ||
+      valueStr.includes(query) ||
+      significanceStr.includes(query) ||
+      confidenceStr.includes(query) ||
+      offsetLenStr.includes(query)
+    );
+  });
+
   // JSON viewer sync handled statically by mapping active artifacts
 
   const handleSelectFinding = (id: string, finding: any) => {
@@ -369,10 +394,30 @@ export default function App() {
                 // Loaded Raw Table interface
                 <div className="flex-1 flex flex-col space-y-4 min-h-0">
 
-                  <div className="flex items-center justify-between shrink-0">
-                    <div className="text-[10px] font-mono text-text-muted">
-                      Showing <span className="text-text-primary font-bold">{combinedFindings.length}</span> findings across <span className="text-text-primary font-bold">{selectedArtifacts.length}</span> active files (<span className="text-text-primary font-bold">{artifacts.length}</span> files loaded)
+                  <div className="flex items-center justify-between space-x-4 shrink-0">
+                    <div className="text-[10px] font-mono text-text-muted whitespace-nowrap">
+                      Showing <span className="text-emerald-500 font-bold">{filteredFindings.length}</span> of <span className="text-text-primary font-bold">{combinedFindings.length}</span> findings across <span className="text-text-primary font-bold">{selectedArtifacts.length}</span> active files (<span className="text-text-primary font-bold">{artifacts.length}</span> files loaded)
                     </div>
+
+                    {selectedArtifacts.length > 0 && (
+                      <div className="relative flex items-center flex-1">
+                        <input 
+                          type="text"
+                          value={filterText}
+                          onChange={(e) => setFilterText(e.target.value)}
+                          placeholder="Filter findings (smart search)..."
+                          className="w-full bg-bg-panel border border-border-subtle hover:border-border-active focus:border-emerald-500 text-text-primary text-[11px] px-3 py-1.5 pr-8 rounded font-mono placeholder:text-text-muted/40 focus:outline-none focus:ring-1 focus:ring-emerald-500/20 transition-all h-8"
+                        />
+                        {filterText && (
+                          <button 
+                            onClick={() => setFilterText('')}
+                            className="absolute right-2 text-text-muted hover:text-text-primary cursor-pointer p-0.5"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {selectedArtifacts.length > 0 && (
                       <div className="flex items-center space-x-1.5 bg-bg-panel border border-border-subtle p-1 rounded shrink-0">
@@ -410,7 +455,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="w-px h-4 bg-border-subtle self-center mx-0.5"></div>
+                        <span className="text-text-muted/40 select-none font-mono text-xs mx-1">|</span>
 
                         {/* Copy JSON */}
                         <div className="relative group">
@@ -437,9 +482,10 @@ export default function App() {
                   ) : rawViewMode === 'grid' ? (
                     <div className="flex-1 min-h-0 flex flex-col">
                       <TableView 
-                        findings={combinedFindings} 
+                        findings={filteredFindings} 
                         selectedFindingId={selectedFindingId}
                         onSelectFinding={handleSelectFinding}
+                        showSourceColumn={combinedFindings.some((f: any) => f.fileName)}
                       />
                     </div>
                   ) : (
@@ -476,7 +522,7 @@ export default function App() {
         {!isNotesExpanded && (
           <button 
             onClick={() => setIsNotesExpanded(true)}
-            className="absolute right-0 top-1/4 bg-bg-panel hover:bg-bg-panel/80 border-l border-t border-b border-border-subtle text-text-primary px-1.5 py-4 rounded-l cursor-pointer flex flex-col items-center space-y-2 select-none shadow-lg z-20 group transition-colors"
+            className="absolute right-0 top-1/2 -translate-y-1/2 bg-bg-panel hover:bg-bg-panel/80 border-l border-t border-b border-border-subtle text-text-primary px-1.5 py-4 rounded-l cursor-pointer flex flex-col items-center space-y-2 select-none shadow-lg z-20 group transition-all duration-300"
           >
             <BookOpen className="w-3.5 h-3.5 text-text-muted group-hover:text-text-primary transition-colors" />
             <span className="text-[9px] font-mono tracking-wider font-bold writing-vertical uppercase text-text-muted group-hover:text-text-primary">
@@ -679,13 +725,18 @@ export default function App() {
                       return `${ms.toFixed(2)} ms`;
                     };
                     return (
-                      <tr key={art.fileHash} className="hover:bg-bg-panel/40 select-none">
+                      <tr 
+                        key={art.fileHash} 
+                        onClick={() => toggleArtifactSelect(art.fileHash)}
+                        className="hover:bg-bg-panel/40 select-none cursor-pointer"
+                      >
                         <td className="py-2">
                           <input 
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => toggleArtifactSelect(art.fileHash)}
-                            className="w-3.5 h-3.5 rounded border-border-active bg-bg-panel text-amber-500 cursor-pointer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
                           />
                         </td>
                         <td className="py-2 max-w-[200px] truncate font-medium" title={art.fileName}>
@@ -710,7 +761,7 @@ export default function App() {
                             {art.status}
                           </span>
                         </td>
-                        <td className="py-2 text-right">
+                        <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
                           <button 
                             onClick={() => removeArtifact(art.fileHash)}
                             className="p-1 hover:bg-neutral-800 rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
