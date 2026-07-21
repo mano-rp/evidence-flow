@@ -394,7 +394,7 @@ export default function App() {
                 // Loaded Raw Table interface
                 <div className="flex-1 flex flex-col space-y-4 min-h-0">
 
-                  <div className="flex items-center justify-between space-x-4 shrink-0">
+                  <div className="flex items-center justify-between space-x-4 shrink-0 h-8">
                     <div className="text-[10px] font-mono text-text-muted whitespace-nowrap">
                       Showing <span className="text-emerald-500 font-bold">{filteredFindings.length}</span> of <span className="text-text-primary font-bold">{combinedFindings.length}</span> findings across <span className="text-text-primary font-bold">{selectedArtifacts.length}</span> active files (<span className="text-text-primary font-bold">{artifacts.length}</span> files loaded)
                     </div>
