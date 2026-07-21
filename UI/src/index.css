@@ -83,4 +83,10 @@
   writing-mode: vertical-rl;
 }
 
+/* Global focus-visible keyboard navigation highlight overlay override */
+*:focus-visible {
+  outline: 1.5px solid rgba(16, 185, 129, 0.45) !important;
+  outline-offset: 1px !important;
+}
+
 
