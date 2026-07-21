@@ -16,7 +16,9 @@ import {
   X, 
   Check, 
   Image,
-  Database
+  Table,
+  Braces,
+  Copy
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { DropOverlay } from './components/DropOverlay';
@@ -58,7 +60,6 @@ export default function App() {
 
   // View state within Raw Parsed view
   const [rawViewMode, setRawViewMode] = useState<'grid' | 'json'>('grid');
-  const [activeJsonHash, setActiveJsonHash] = useState<string>('');
 
   // MITRE ATT&CK Options
   const availableMitreTags = [
@@ -103,16 +104,7 @@ export default function App() {
     }))
   );
 
-  // Sync default JSON viewer hash
-  useEffect(() => {
-    if (selectedArtifacts.length > 0) {
-      if (!selectedArtifacts.some(a => a.fileHash === activeJsonHash)) {
-        setActiveJsonHash(selectedArtifacts[0].fileHash);
-      }
-    } else {
-      setActiveJsonHash('');
-    }
-  }, [selectedHashes, selectedArtifacts, activeJsonHash]);
+  // JSON viewer sync handled statically by mapping active artifacts
 
   const handleSelectFinding = (id: string, finding: any) => {
     setSelectedFindingId(id);
@@ -189,11 +181,11 @@ export default function App() {
     setShowExportMenu(false);
   };
 
-  const activeJsonArtifact = artifacts.find(a => a.fileHash === activeJsonHash);
+  // activeJsonArtifact lookup removed as payloads are stacked together
 
   return (
     <div 
-      className="min-h-screen w-full flex flex-col font-sans select-none bg-bg-base text-text-primary transition-colors duration-300"
+      className="h-screen w-full flex flex-col font-sans select-none bg-bg-base text-text-primary transition-colors duration-300 overflow-hidden"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
@@ -209,10 +201,9 @@ export default function App() {
       />
 
       {/* 1. COMMAND BAR */}
-      <header className="h-12 w-full bg-bg-surface border-b border-border-subtle flex items-center justify-between px-4 shrink-0 z-10">
-        {/* Identity & Branding */}
-        <div className="flex items-center space-x-3">
-          <Database className="w-4 h-4 text-emerald-500" />
+      <header className="h-12 w-full bg-bg-surface border-b border-border-subtle grid grid-cols-3 items-center px-4 shrink-0 z-10">
+        {/* Left: Branding */}
+        <div className="flex items-center space-x-2">
           <span className="font-mono text-xs font-bold uppercase tracking-wider text-text-primary">
             EvidenceFlow
           </span>
@@ -222,42 +213,44 @@ export default function App() {
           </span>
         </div>
 
-        {/* View Switcher */}
-        <nav className="flex space-x-1 bg-bg-base p-0.5 rounded border border-border-subtle">
-          <button 
-            onClick={() => setActiveView('timeline')}
-            className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
-              activeView === 'timeline' 
-                ? 'bg-bg-panel text-text-primary border border-border-active' 
-                : 'text-text-muted hover:text-text-primary border border-transparent'
-            }`}
-          >
-            Timeline
-          </button>
-          <button 
-            onClick={() => setActiveView('density')}
-            className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
-              activeView === 'density' 
-                ? 'bg-bg-panel text-text-primary border border-border-active' 
-                : 'text-text-muted hover:text-text-primary border border-transparent'
-            }`}
-          >
-            Activity Density
-          </button>
-          <button 
-            onClick={() => setActiveView('raw')}
-            className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
-              activeView === 'raw' 
-                ? 'bg-bg-panel text-text-primary border border-border-active' 
-                : 'text-text-muted hover:text-text-primary border border-transparent'
-            }`}
-          >
-            Raw Parsed
-          </button>
-        </nav>
+        {/* Center: View Switcher */}
+        <div className="flex justify-center">
+          <nav className="flex space-x-1 bg-bg-base p-0.5 rounded border border-border-subtle">
+            <button 
+              onClick={() => setActiveView('timeline')}
+              className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
+                activeView === 'timeline' 
+                  ? 'bg-bg-panel text-text-primary border border-border-active' 
+                  : 'text-text-muted hover:text-text-primary border border-transparent'
+              }`}
+            >
+              Timeline
+            </button>
+            <button 
+              onClick={() => setActiveView('density')}
+              className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
+                activeView === 'density' 
+                  ? 'bg-bg-panel text-text-primary border border-border-active' 
+                  : 'text-text-muted hover:text-text-primary border border-transparent'
+              }`}
+            >
+              Activity Density
+            </button>
+            <button 
+              onClick={() => setActiveView('raw')}
+              className={`px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
+                activeView === 'raw' 
+                  ? 'bg-bg-panel text-text-primary border border-border-active' 
+                  : 'text-text-muted hover:text-text-primary border border-transparent'
+              }`}
+            >
+              Raw Parsed
+            </button>
+          </nav>
+        </div>
 
-        {/* Top Controls */}
-        <div className="flex items-center space-x-2">
+        {/* Right: Controls */}
+        <div className="flex items-center justify-end space-x-2">
           {/* Steg check placeholder */}
           <button 
             disabled 
@@ -315,7 +308,7 @@ export default function App() {
       <main className="flex-1 flex relative overflow-hidden bg-bg-base">
         
         {/* 3. EVIDENCE VIEWPORT */}
-        <div className="flex-1 overflow-auto flex flex-col p-6 min-w-0">
+        <div className="flex-1 overflow-hidden flex flex-col p-6 min-w-0">
           
           {/* Timeline View Empty State */}
           {activeView === 'timeline' && (
@@ -378,27 +371,55 @@ export default function App() {
                     </div>
 
                     {selectedArtifacts.length > 0 && (
-                      <div className="flex items-center space-x-2 bg-bg-panel border border-border-subtle p-0.5 rounded">
-                        <button 
-                          onClick={() => setRawViewMode('grid')}
-                          className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded transition-all cursor-pointer ${
-                            rawViewMode === 'grid' 
-                              ? 'bg-bg-surface text-text-primary border border-border-active' 
-                              : 'text-text-muted hover:text-text-primary border border-transparent'
-                          }`}
-                        >
-                          Grid View
-                        </button>
-                        <button 
-                          onClick={() => setRawViewMode('json')}
-                          className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded transition-all cursor-pointer ${
-                            rawViewMode === 'json' 
-                              ? 'bg-bg-surface text-text-primary border border-border-active' 
-                              : 'text-text-muted hover:text-text-primary border border-transparent'
-                          }`}
-                        >
-                          JSON payload
-                        </button>
+                      <div className="flex items-center space-x-1.5 bg-bg-panel border border-border-subtle p-1 rounded shrink-0">
+                        {/* Grid View toggle */}
+                        <div className="relative group">
+                          <button 
+                            onClick={() => setRawViewMode('grid')}
+                            className={`p-1.5 rounded transition-all cursor-pointer ${
+                              rawViewMode === 'grid' 
+                                ? 'bg-bg-surface text-text-primary border border-border-active' 
+                                : 'text-text-muted hover:text-text-primary border border-transparent'
+                            }`}
+                          >
+                            <Table className="w-3.5 h-3.5" />
+                          </button>
+                          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-neutral-950 border border-border-subtle text-[9px] font-mono rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 whitespace-nowrap text-text-primary z-50 shadow-md">
+                            Grid View
+                          </div>
+                        </div>
+
+                        {/* JSON View toggle */}
+                        <div className="relative group">
+                          <button 
+                            onClick={() => setRawViewMode('json')}
+                            className={`p-1.5 rounded transition-all cursor-pointer ${
+                              rawViewMode === 'json' 
+                                ? 'bg-bg-surface text-text-primary border border-border-active' 
+                                : 'text-text-muted hover:text-text-primary border border-transparent'
+                            }`}
+                          >
+                            <Braces className="w-3.5 h-3.5" />
+                          </button>
+                          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-neutral-950 border border-border-subtle text-[9px] font-mono rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 whitespace-nowrap text-text-primary z-50 shadow-md">
+                            JSON Payload View
+                          </div>
+                        </div>
+
+                        <div className="w-px h-4 bg-border-subtle self-center mx-0.5"></div>
+
+                        {/* Copy JSON */}
+                        <div className="relative group">
+                          <button 
+                            onClick={handleCopy}
+                            className="p-1.5 rounded border border-transparent text-text-muted hover:text-text-primary hover:bg-bg-surface/50 transition-colors cursor-pointer"
+                          >
+                            {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-neutral-950 border border-border-subtle text-[9px] font-mono rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 whitespace-nowrap text-text-primary z-50 shadow-md">
+                            {copied ? 'Copied!' : 'Copy JSON'}
+                          </div>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -419,30 +440,11 @@ export default function App() {
                     </div>
                   ) : (
                     <div className="flex-1 flex flex-col space-y-3 min-h-0">
-                      <div className="flex items-center space-x-2 shrink-0">
-                        <span className="font-mono text-[10px] text-text-muted">Active File JSON:</span>
-                        <select 
-                          value={activeJsonHash} 
-                          onChange={(e) => setActiveJsonHash(e.target.value)}
-                          className="bg-bg-panel border border-border-subtle text-text-primary font-mono text-[10px] px-2 py-0.5 rounded cursor-pointer max-w-xs focus:outline-none"
-                        >
-                          {selectedArtifacts.map(a => (
-                            <option key={a.fileHash} value={a.fileHash}>{a.fileName}</option>
-                          ))}
-                        </select>
-
-                        <button 
-                          onClick={handleCopy}
-                          className="ml-auto px-2 py-0.5 font-mono text-[9px] border border-border-subtle rounded text-text-primary bg-bg-panel hover:bg-neutral-800 transition-colors cursor-pointer"
-                        >
-                          {copied ? 'Copied' : 'Copy JSON'}
-                        </button>
-                      </div>
                       <pre className="flex-1 font-mono text-[11px] leading-relaxed overflow-auto p-4 bg-bg-panel text-emerald-400/90 rounded border border-border-subtle select-all whitespace-pre-wrap">
-                        {activeJsonArtifact 
-                          ? JSON.stringify(activeJsonArtifact, null, 2)
-                          : 'No active JSON parsed results selected.'
-                        }
+                        {selectedArtifacts.map(art => {
+                          const { stats, ...rest } = art;
+                          return `${art.fileName}:\n${JSON.stringify(rest, null, 2)}`;
+                        }).join('\n\n')}
                       </pre>
                     </div>
                   )}
