@@ -9,6 +9,8 @@
   --text-primary: #e5e5e5;
   --text-secondary: #a9b2c3;
   --text-muted: #8e8e93;
+  --bg-selected: rgba(16, 185, 129, 0.05);
+  --border-selected: rgba(16, 185, 129, 0.4);
 }
 
 .light-theme {
@@ -20,6 +22,8 @@
   --text-primary: #1a1a1c;
   --text-secondary: #3a3a3c;
   --text-muted: #55555a;
+  --bg-selected: rgba(16, 185, 129, 0.04);
+  --border-selected: rgba(16, 185, 129, 0.35);
 }
 
 @theme {
@@ -31,6 +35,8 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+  --color-bg-selected: var(--bg-selected);
+  --color-border-selected: var(--border-selected);
 }
 
 @layer utilities {
@@ -75,6 +81,11 @@
 
 .writing-vertical {
   writing-mode: vertical-rl;
+}
+
+/* Global text selection highlight override */
+::selection {
+  background-color: rgba(16, 185, 129, 0.25);
 }
 
 
