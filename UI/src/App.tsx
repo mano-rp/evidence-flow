@@ -400,7 +400,7 @@ export default function App() {
                     </div>
 
                     {selectedArtifacts.length > 0 && (
-                      <div className="relative flex items-center flex-1 max-w-md">
+                      <div className="relative flex items-center flex-1 max-w-2xl">
                         <input 
                           type="text"
                           value={filterText}
