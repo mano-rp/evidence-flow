@@ -15,11 +15,11 @@
   --bg-base: #f4f4f6;
   --bg-surface: #ffffff;
   --bg-panel: #ebebef;
-  --border-subtle: #d8d8df;
-  --border-active: #c5c5cc;
+  --border-subtle: #b8b8c0;
+  --border-active: #7e7e86;
   --text-primary: #1a1a1c;
-  --text-secondary: #48484a;
-  --text-muted: #6e6e77;
+  --text-secondary: #3a3a3c;
+  --text-muted: #55555a;
 }
 
 @theme {
