@@ -4,7 +4,8 @@ import type { ParseStats } from '../components/ParsingAnalytics';
 
 export function useArtifactParser() {
   const [isDragging, setIsDragging] = useState(false);
-  const [isParsing, setIsParsing] = useState(false);
+  const [parsingCount, setParsingCount] = useState(0);
+  const isParsing = parsingCount > 0;
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [selectedHashes, setSelectedHashes] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function useArtifactParser() {
   };
 
   const processFile = async (file: File) => {
-    setIsParsing(true);
+    setParsingCount(prev => prev + 1);
     setError(null);
     setParseStats(null);
     const startTime = performance.now();
@@ -60,15 +61,13 @@ export function useArtifactParser() {
 
       setParseStats(stats);
       
-      // Conforms to dispatcher result, append custom stats
       const resultWithStats = {
         ...parseResult,
         stats,
-        fileSize: file.size // Keep file size reference
+        fileSize: file.size
       };
 
       setArtifacts(prev => {
-        // Prevent duplicate loads of same file hash
         const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
         return [...filtered, resultWithStats];
       });
@@ -80,7 +79,7 @@ export function useArtifactParser() {
       });
     } catch (err: any) {
       const endTime = performance.now();
-      setError(err?.message || 'An unexpected error occurred during parsing.');
+      setError(prev => prev ? `${prev}\nError parsing "${file.name}": ${err.message}` : `Error parsing "${file.name}": ${err.message}`);
       setParseStats({
         durationMs: endTime - startTime,
         fileSize: file.size,
@@ -92,7 +91,7 @@ export function useArtifactParser() {
         errorsCount: 1,
       });
     } finally {
-      setIsParsing(false);
+      setParsingCount(prev => Math.max(0, prev - 1));
     }
   };
 
@@ -103,19 +102,17 @@ export function useArtifactParser() {
     dragCounter.current = 0;
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      // Process files sequentially
-      for (let i = 0; i < e.dataTransfer.files.length; i++) {
-        const file = e.dataTransfer.files[i];
-        await processFile(file);
-      }
+      const filesArray = Array.from(e.dataTransfer.files);
+      await Promise.all(filesArray.map(file => processFile(file)));
     }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      for (let i = 0; i < e.target.files.length; i++) {
-        const file = e.target.files[i];
-        await processFile(file);
+      const filesArray = Array.from(e.target.files);
+      await Promise.all(filesArray.map(file => processFile(file)));
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
       }
     }
   };
