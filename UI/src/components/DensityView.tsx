@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Activity, 
-  Clock, 
+  Clock,
   FileText, 
   ChevronUp, 
   Sparkles,
@@ -32,7 +32,6 @@ export const DensityView: React.FC<DensityViewProps> = ({
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
   const [selectedBucketId, setSelectedBucketId] = useState<string | null>(null);
-  const [hoveredBucketId, setHoveredBucketId] = useState<string | null>(null);
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
 
   // Derive activity density data
@@ -48,12 +47,6 @@ export const DensityView: React.FC<DensityViewProps> = ({
     if (!selectedBucketId) return densityData.buckets.find(b => b.totalCount > 0) || densityData.buckets[0] || null;
     return densityData.buckets.find(b => b.bucketId === selectedBucketId) || null;
   }, [densityData.buckets, selectedBucketId]);
-
-  // Hovered bucket object
-  const hoveredBucket = useMemo(() => {
-    if (!hoveredBucketId) return null;
-    return densityData.buckets.find(b => b.bucketId === hoveredBucketId) || null;
-  }, [densityData.buckets, hoveredBucketId]);
 
   const getArtifactColor = (type: string) => {
     switch (type) {
@@ -191,15 +184,16 @@ export const DensityView: React.FC<DensityViewProps> = ({
             <div className="h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-auto select-none">
               {densityData.buckets.map((bucket) => {
                 const isSelected = selectedBucket?.bucketId === bucket.bucketId;
-                const isHovered = hoveredBucketId === bucket.bucketId;
                 const hasMitre = bucket.mitreTechniques.length > 0;
+                const tooltipHint = `${bucket.label} — ${bucket.totalCount} finding${bucket.totalCount !== 1 ? 's' : ''}${
+                  hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
+                }`;
 
                 return (
                   <div
                     key={bucket.bucketId}
-                    onMouseEnter={() => setHoveredBucketId(bucket.bucketId)}
-                    onMouseLeave={() => setHoveredBucketId(null)}
                     onClick={() => setSelectedBucketId(bucket.bucketId)}
+                    title={tooltipHint}
                     className="flex-1 min-w-[12px] h-full flex flex-col justify-end items-center group cursor-pointer relative"
                   >
                     {/* MITRE Indicator Icon */}
@@ -215,9 +209,7 @@ export const DensityView: React.FC<DensityViewProps> = ({
                       className={`w-full rounded-t-xs transition-all duration-150 flex flex-col-reverse overflow-hidden ${
                         isSelected
                           ? 'ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/20'
-                          : isHovered
-                          ? 'ring-1 ring-indigo-400 opacity-100'
-                          : 'opacity-85 hover:opacity-100'
+                          : 'opacity-85 hover:opacity-100 hover:ring-1 hover:ring-indigo-400'
                       }`}
                     >
                       {bucket.totalCount === 0 ? (
@@ -230,7 +222,7 @@ export const DensityView: React.FC<DensityViewProps> = ({
                               key={artType}
                               style={{ height: `${segmentHeightPercent}%` }}
                               className={`w-full ${getArtifactColor(artType)} border-t border-bg-base/30`}
-                              title={`${artType}: ${count} findings`}
+                              title={`${artType}: ${count} finding${count !== 1 ? 's' : ''} (${bucket.label})`}
                             />
                           );
                         })
@@ -240,32 +232,6 @@ export const DensityView: React.FC<DensityViewProps> = ({
                 );
               })}
             </div>
-
-            {/* Hover Tooltip Overlay */}
-            {hoveredBucket && (
-              <div className="mt-2 p-2.5 rounded-md bg-bg-surface border border-border-selected shadow-xl font-mono text-xs flex flex-wrap items-center justify-between gap-3 animate-fadeIn">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-3.5 h-3.5 text-indigo-400" />
-                  <span className="font-bold text-text-primary">{hoveredBucket.label}</span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 font-bold border border-indigo-500/30">
-                    {hoveredBucket.totalCount} finding{hoveredBucket.totalCount !== 1 ? 's' : ''}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 text-[11px]">
-                  {Object.entries(hoveredBucket.artifactCounts).map(([type, count]) => (
-                    <span key={type} className={`px-1.5 py-0.5 rounded font-bold border ${getArtifactTextColor(type)}`}>
-                      {type}: {count}
-                    </span>
-                  ))}
-                  {hoveredBucket.mitreTechniques.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 font-bold border border-amber-500/30">
-                      ATT&CK: {hoveredBucket.mitreTechniques.join(', ')}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
