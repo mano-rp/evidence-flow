@@ -23,6 +23,8 @@ import {
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
+import { StegVisualizer } from './components/StegVisualizer';
+import { useRef as useReactRef } from 'react';
 
 export default function App() {
   const {
@@ -51,6 +53,12 @@ export default function App() {
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+
+  // Steg-specific file input ref (filtered to image types)
+  const stegInputRef = useReactRef<HTMLInputElement>(null);
+  const triggerStegSelect = () => {
+    stegInputRef.current?.click();
+  };
 
   // Finding notes & selection states
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
@@ -228,6 +236,14 @@ export default function App() {
         multiple
         accept="*"
       />
+      <input 
+        type="file"
+        ref={stegInputRef}
+        onChange={handleFileChange}
+        className="hidden"
+        multiple
+        accept="image/png,image/jpeg,image/bmp,image/gif,.png,.jpg,.jpeg,.bmp,.gif"
+      />
 
       {/* 1. COMMAND BAR */}
       <header className="h-12 w-full bg-bg-surface border-b border-border-subtle grid grid-cols-3 items-center px-4 shrink-0 z-10">
@@ -280,13 +296,13 @@ export default function App() {
 
         {/* Right: Controls */}
         <div className="flex items-center justify-end space-x-2">
-          {/* Steg check placeholder */}
+          {/* Steg Check — image-filtered file picker */}
           <button 
-            disabled 
-            className="px-2 h-7 flex items-center justify-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-muted opacity-50 cursor-not-allowed bg-bg-panel"
-            title="Steganography tools will be loaded here in Phase 5"
+            onClick={triggerStegSelect}
+            className="px-2 h-7 flex items-center justify-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-emerald-500/30 rounded text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+            title="Upload image files for steganography analysis (PNG, JPEG, BMP, GIF)"
           >
-            <Image className="w-3 h-3 text-text-muted" />
+            <Image className="w-3 h-3 text-emerald-400" />
             <span>Steg Check</span>
           </button>
 
@@ -386,7 +402,7 @@ export default function App() {
                       Drop Forensic Artifacts Here
                     </h2>
                     <p className="text-xs text-text-muted font-light max-w-xs leading-relaxed">
-                      Drag & drop LNK, Prefetch, EVTX log files anywhere or click to browse.
+                      Drag & drop LNK, Prefetch, EVTX, Registry, or image files anywhere or click to browse.
                     </p>
                   </div>
                 </div>
@@ -480,7 +496,18 @@ export default function App() {
                       </p>
                     </div>
                   ) : rawViewMode === 'grid' ? (
-                    <div className="flex-1 min-h-0 flex flex-col">
+                    <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
+                      {/* Steg Visualizer — rendered when any selected artifact is IMAGE_STEG */}
+                      {selectedArtifacts
+                        .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                        .map((a: any) => (
+                          <StegVisualizer
+                            key={a.fileHash}
+                            stegData={a._stegData}
+                            findings={a.findings || []}
+                          />
+                        ))
+                      }
                       <TableView 
                         findings={filteredFindings} 
                         selectedFindingId={selectedFindingId}

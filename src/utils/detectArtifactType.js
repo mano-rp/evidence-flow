@@ -4,6 +4,15 @@ const MAGIC = {
   PREFETCH_RAW:         0x53434341,
   REGISTRY:             0x72656766,
   EVTX:                 0x456c6646,
+  // Image formats (4-byte signatures)
+  IMAGE_PNG:            0x89504E47,  // \x89PNG
+  IMAGE_GIF:            0x47494638,  // GIF8
+};
+
+// 2-byte signatures for formats without clean 4-byte magics
+const MAGIC_2BYTE = {
+  IMAGE_JPEG:           0xFFD8,      // JPEG SOI marker
+  IMAGE_BMP:            0x424D,      // "BM"
 };
 
 const EXTENSION_HINTS = {
@@ -12,6 +21,11 @@ const EXTENSION_HINTS = {
   '.dat':  'REGISTRY',
   '.hiv':  'REGISTRY',
   '.evtx': 'EVTX',
+  '.png':  'IMAGE_PNG',
+  '.jpg':  'IMAGE_JPEG',
+  '.jpeg': 'IMAGE_JPEG',
+  '.bmp':  'IMAGE_BMP',
+  '.gif':  'IMAGE_GIF',
 };
 
 function detectByMagicBytes(buffer) {
@@ -19,6 +33,7 @@ function detectByMagicBytes(buffer) {
   const view = new DataView(buffer);
   const magic4 = view.getUint32(0, false);
 
+  // 4-byte magic checks (existing DFIR formats + PNG/GIF)
   switch (magic4) {
     case MAGIC.LNK:
       return { type: 'LNK', confidence: 'HIGH', method: 'MAGIC_BYTES' };
@@ -30,9 +45,22 @@ function detectByMagicBytes(buffer) {
       return { type: 'REGISTRY', confidence: 'HIGH', method: 'MAGIC_BYTES' };
     case MAGIC.EVTX:
       return { type: 'EVTX', confidence: 'HIGH', method: 'MAGIC_BYTES' };
-    default:
-      return null;
+    case MAGIC.IMAGE_PNG:
+      return { type: 'IMAGE_PNG', confidence: 'HIGH', method: 'MAGIC_BYTES' };
+    case MAGIC.IMAGE_GIF:
+      return { type: 'IMAGE_GIF', confidence: 'HIGH', method: 'MAGIC_BYTES' };
   }
+
+  // 2-byte magic checks (JPEG, BMP — don't have clean 4-byte signatures)
+  const magic2 = view.getUint16(0, false);
+  if (magic2 === MAGIC_2BYTE.IMAGE_JPEG) {
+    return { type: 'IMAGE_JPEG', confidence: 'HIGH', method: 'MAGIC_BYTES' };
+  }
+  if (magic2 === MAGIC_2BYTE.IMAGE_BMP) {
+    return { type: 'IMAGE_BMP', confidence: 'HIGH', method: 'MAGIC_BYTES' };
+  }
+
+  return null;
 }
 
 function detectByExtension(fileName) {
@@ -47,5 +75,3 @@ function detectByExtension(fileName) {
 export function detectArtifactType(buffer, fileName = '') {
   return detectByMagicBytes(buffer) || detectByExtension(fileName) || { type: 'UNKNOWN', confidence: 'LOW', method: 'NONE' };
 }
-
-

@@ -122,6 +122,117 @@ const SIGNIFICANCE_MAP = {
   'EVTX.4698': 'Scheduled task created — common persistence mechanism used by attackers to maintain long-term access.',
   'EVTX.4720': 'User account created — key indicator of local account creation for persistence or backdoor access.',
   'EVTX.7045': 'Service creation/installation — logs when a new system service is installed, a common persistence or privilege escalation vector.',
+
+  // ─── IMAGE_STEG (Steganography Quick-Check) ────────────────────────────
+  'IMAGE_STEG.ImageFormat':
+    'Image file format — determines which steganographic embedding techniques ' +
+    'are applicable and what metadata structures to expect.',
+
+  'IMAGE_STEG.FileSize':
+    'Total file size — unusually large file sizes relative to image dimensions ' +
+    'may indicate appended data or embedded payloads beyond the image payload.',
+
+  'IMAGE_STEG.ImageDimensions':
+    'Image width and height in pixels — very large images provide more LSB ' +
+    'capacity for hidden data. Cross-reference with file size for anomalies.',
+
+  'IMAGE_STEG.ColorDepth':
+    'Bits per pixel / color depth — higher bit depths provide more steganographic ' +
+    'capacity per pixel. 24-bit and 32-bit images are preferred targets for LSB embedding.',
+
+  'IMAGE_STEG.ColorType':
+    'PNG color type (Grayscale, RGB, RGBA, Indexed) — RGB and RGBA provide 3-4 ' +
+    'channels for LSB embedding; indexed color images have limited steg capacity.',
+
+  'IMAGE_STEG.EXIF.CameraMake':
+    'Camera manufacturer from EXIF data — establishes device attribution. ' +
+    'Absence of camera metadata on a "photo" may indicate synthetic/generated image.',
+
+  'IMAGE_STEG.EXIF.CameraModel':
+    'Camera model from EXIF data — specific device identification for attribution. ' +
+    'Can correlate with other evidence to establish device ownership.',
+
+  'IMAGE_STEG.EXIF.Software':
+    'Software used to create or edit the image — steganography tools like steghide, ' +
+    'OpenStego, or SilentEye may leave identifiable software tags. Image editors like ' +
+    'Photoshop or GIMP indicate post-processing that could mask or apply steg techniques.',
+
+  'IMAGE_STEG.EXIF.ModifyDate':
+    'Date the image was last modified — useful for timeline correlation. ' +
+    'A modify date significantly after the original date may indicate tampering.',
+
+  'IMAGE_STEG.EXIF.DateTimeOriginal':
+    'Original capture date/time from camera — primary timestamp for timeline ' +
+    'reconstruction. Discrepancy with file system timestamps may indicate manipulation.',
+
+  'IMAGE_STEG.EXIF.DateTimeDigitized':
+    'Date/time the image was digitized — usually matches DateTimeOriginal for ' +
+    'direct camera captures. Differences may indicate scanning or re-processing.',
+
+  'IMAGE_STEG.EXIF.Orientation':
+    'Image orientation flag — indicates if the image has been rotated or flipped. ' +
+    'May reveal post-processing but limited forensic value in isolation.',
+
+  'IMAGE_STEG.EXIF.FocalLength':
+    'Camera focal length — can help establish shooting conditions and verify ' +
+    'authenticity of claimed photographic evidence.',
+
+  'IMAGE_STEG.EXIF.OwnerName':
+    'Camera owner name stored in EXIF — directly identifies the device owner. ' +
+    'Strong attribution evidence if present.',
+
+  'IMAGE_STEG.EXIF.SerialNumber':
+    'Camera serial number — unique device identifier. Can tie multiple images ' +
+    'to the same physical camera for attribution and correlation.',
+
+  'IMAGE_STEG.EXIF.GPSLatitude':
+    'GPS latitude embedded in the image — establishes the physical location ' +
+    'where the photo was taken. Critical geolocation evidence for placing a ' +
+    'suspect or device at a specific location.',
+
+  'IMAGE_STEG.EXIF.GPSLongitude':
+    'GPS longitude embedded in the image — combined with latitude, pinpoints ' +
+    'the exact location of photo capture. Key evidence for geographic analysis.',
+
+  'IMAGE_STEG.EXIF.GPSAltitude':
+    'GPS altitude from EXIF — elevation data that can corroborate location ' +
+    'claims and provide additional geospatial context.',
+
+  'IMAGE_STEG.LSB.EmbeddingLikelihood':
+    'Combined assessment of steganographic embedding likelihood based on ' +
+    'chi-square distribution analysis, Shannon entropy, and sequential bit ' +
+    'correlation tests across RGB channels. HIGH indicates strong statistical ' +
+    'evidence of hidden data; MODERATE warrants further investigation.',
+
+  'IMAGE_STEG.LSB.ChiSquareScore':
+    'Chi-square statistic comparing pixel value pair distributions (2k, 2k+1) — ' +
+    'natural images have unequal pair frequencies; LSB steganography equalizes them. ' +
+    'A low p-value (< 0.05) indicates suspiciously uniform pair distributions ' +
+    'consistent with embedded data.',
+
+  'IMAGE_STEG.LSB.Randomness':
+    'Shannon entropy of the LSB plane — measures the randomness of least ' +
+    'significant bits across the image. Natural images typically have entropy ' +
+    'below 0.95; steganographic content pushes entropy toward 1.0 (maximum ' +
+    'randomness) as embedded data destroys natural pixel correlations.',
+
+  'IMAGE_STEG.LSB.SequentialBitRatio':
+    'Ratio of consecutive identical LSBs in the pixel stream — natural images ' +
+    'exhibit spatial correlation with ~55-65% sequential identical LSBs. ' +
+    'Random embedded data breaks this correlation, pushing the ratio toward ' +
+    '50%. Values near 50% are suspicious for LSB steganography.',
+
+  'IMAGE_STEG.GIFVersion':
+    'GIF specification version (87a or 89a) — GIF89a supports extensions ' +
+    'like comments and application data blocks that can conceal hidden data.',
+
+  'IMAGE_STEG.BMPFileSize':
+    'BMP file size from header — discrepancy between header-declared size and ' +
+    'actual file size may indicate appended data after the BMP payload.',
+
+  'IMAGE_STEG.BMPDataOffset':
+    'Offset to pixel data in BMP — unusually large offsets may indicate ' +
+    'data hidden between the header and pixel array.',
 };
 
 export function getSignificance(artifactType, fieldName) {
