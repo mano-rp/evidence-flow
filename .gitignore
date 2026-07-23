@@ -5,6 +5,7 @@ test/*
 !test/test-mitre-recommendations.mjs
 !test/test-timeline-derivation.mjs
 !test/test-density-derivation.mjs
+!test/test-lnk-detection.mjs
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md

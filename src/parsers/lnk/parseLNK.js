@@ -91,15 +91,16 @@ export function parseLNK(buffer, fileName, fileHash) {
     };
   }
 
-  const magic = view.getUint32(0, false);
-  if (magic !== LNK_MAGIC) {
+  const magicBE = view.getUint32(0, false);
+  const magicLE = view.getUint32(0, true);
+  if (magicBE !== LNK_MAGIC && magicLE !== HEADER_SIZE && magicLE !== 0x0000004C) {
     return {
       status:       'FAILED',
       fileName,
       fileHash,
       artifactType: 'LNK',
       findings:     [],
-      errors: [{ field: null, reason: `Invalid LNK magic: expected 0x4C000000, got 0x${magic.toString(16).toUpperCase().padStart(8, '0')}.` }],
+      errors: [{ field: null, reason: `Invalid LNK magic: expected 0x4C000000 (HeaderSize 76), got 0x${magicBE.toString(16).toUpperCase().padStart(8, '0')}.` }],
     };
   }
 
