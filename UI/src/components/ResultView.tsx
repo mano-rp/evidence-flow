@@ -10,7 +10,7 @@ interface ResultViewProps {
   onReset?: () => void;
 }
 
-export const ResultView: React.FC<ResultViewProps> = ({
+const ResultViewInner: React.FC<ResultViewProps> = ({
   result,
   artifacts,
   copied = false,
@@ -18,13 +18,17 @@ export const ResultView: React.FC<ResultViewProps> = ({
 }) => {
   const [viewMode, setViewMode] = React.useState<'json' | 'table'>('json');
 
-  const displayData = artifacts && artifacts.length > 0 
-    ? (artifacts.length === 1 ? artifacts[0] : artifacts)
-    : result;
+  const displayData = React.useMemo(() => {
+    return artifacts && artifacts.length > 0 
+      ? (artifacts.length === 1 ? artifacts[0] : artifacts)
+      : result;
+  }, [artifacts, result]);
 
-  const findings = artifacts 
-    ? artifacts.flatMap(a => a.findings || [])
-    : (result?.findings || []);
+  const findings = React.useMemo(() => {
+    return artifacts 
+      ? artifacts.flatMap(a => a.findings || [])
+      : (result?.findings || []);
+  }, [artifacts, result]);
 
   if (!displayData) {
     return (
@@ -92,3 +96,5 @@ export const ResultView: React.FC<ResultViewProps> = ({
     </div>
   );
 };
+
+export const ResultView = React.memo(ResultViewInner);
