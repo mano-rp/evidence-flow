@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { X, Binary, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search } from 'lucide-react';
 
 interface HexViewerModalProps {
@@ -23,14 +23,31 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
   // Search state
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [gotoInput, setGotoInput] = useState<string>('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  // Handle escape key
+  const isTextInputFocused = (e: KeyboardEvent): boolean => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if ((e.target as HTMLElement)?.isContentEditable) return true;
+    return false;
+  };
+
+  // Handle escape key and search shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (!isOpen) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         onClose();
+        return;
+      }
+      const isModK = (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey));
+      const isSlash = (e.key === '/' && !isTextInputFocused(e));
+      if (isModK || isSlash) {
+        e.preventDefault();
+        e.stopPropagation();
+        searchInputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
@@ -164,21 +181,117 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
     return lines;
   }, [buffer, offset]);
 
-  // Check if query matches ascii or hex
-  const matchesSearch = useCallback((bytes: number[], ascii: string[]) => {
-    if (!searchQuery) return false;
+  // Read full buffer for search
+  const [fullBuffer, setFullBuffer] = useState<ArrayBuffer | null>(null);
+  useEffect(() => {
+    if (file) {
+      file.arrayBuffer().then(buf => {
+        setFullBuffer(buf);
+      }).catch(err => {
+        console.error("Failed to read full file buffer for search:", err);
+      });
+    } else {
+      setFullBuffer(null);
+    }
+  }, [file]);
+
+  // Find all absolute byte offsets matching the query in the entire file
+  const globalMatches = useMemo(() => {
+    if (!searchQuery || !fullBuffer) return [];
     const q = searchQuery.toLowerCase().trim();
+    if (!q) return [];
 
-    // Check ASCII match
-    const asciiStr = ascii.join('').toLowerCase();
-    if (asciiStr.includes(q)) return true;
+    const bytes = new Uint8Array(fullBuffer);
+    // latin1 decodes each byte to a single unique char code 0-255 matching byte value
+    const latin1Str = new TextDecoder('latin1').decode(bytes);
+    const latin1StrLower = latin1Str.toLowerCase();
 
-    // Check Hex byte match
-    const hexStr = bytes.map(b => b.toString(16).padStart(2, '0')).join(' ');
-    if (hexStr.includes(q)) return true;
+    const offsetsSet = new Set<number>();
 
-    return false;
-  }, [searchQuery]);
+    // 1. Text search
+    let pos = latin1StrLower.indexOf(q);
+    while (pos !== -1) {
+      offsetsSet.add(pos);
+      pos = latin1StrLower.indexOf(q, pos + 1);
+    }
+
+    // 2. Hex search
+    const hexClean = searchQuery.replace(/\s+/g, '').toLowerCase();
+    if (/^[0-9a-f]+$/.test(hexClean) && hexClean.length % 2 === 0) {
+      let hexLatin1 = '';
+      for (let i = 0; i < hexClean.length; i += 2) {
+        hexLatin1 += String.fromCharCode(parseInt(hexClean.substr(i, 2), 16));
+      }
+      
+      let hexPos = latin1Str.indexOf(hexLatin1);
+      while (hexPos !== -1) {
+        offsetsSet.add(hexPos);
+        hexPos = latin1Str.indexOf(hexLatin1, hexPos + 1);
+      }
+    }
+
+    return Array.from(offsetsSet).sort((a, b) => a - b);
+  }, [searchQuery, fullBuffer]);
+
+  const [activeMatchIdx, setActiveMatchIdx] = useState<number>(0);
+
+  // Track current offset via ref to avoid unnecessary hook triggers
+  const offsetRef = useRef(offset);
+  useEffect(() => {
+    offsetRef.current = offset;
+  }, [offset]);
+
+  // Reset activeMatchIdx when matches change
+  useEffect(() => {
+    if (globalMatches.length > 0) {
+      const firstAtOrAfter = globalMatches.findIndex(m => m >= offsetRef.current);
+      setActiveMatchIdx(firstAtOrAfter >= 0 ? firstAtOrAfter : 0);
+    } else {
+      setActiveMatchIdx(0);
+    }
+  }, [globalMatches]);
+
+  const handleNextMatch = () => {
+    if (globalMatches.length === 0) return;
+    const nextIdx = (activeMatchIdx + 1) % globalMatches.length;
+    setActiveMatchIdx(nextIdx);
+    
+    // Jump page if needed
+    const matchOffset = globalMatches[nextIdx];
+    if (matchOffset < offset || matchOffset >= offset + pageSize) {
+      const pageAlign = Math.max(0, Math.floor(matchOffset / 16) * 16 - 32);
+      const maxOffset = Math.max(0, totalSize - pageSize);
+      setOffset(Math.max(0, Math.min(maxOffset, pageAlign)));
+    }
+  };
+
+  const handlePrevMatch = () => {
+    if (globalMatches.length === 0) return;
+    const prevIdx = (activeMatchIdx - 1 + globalMatches.length) % globalMatches.length;
+    setActiveMatchIdx(prevIdx);
+
+    // Jump page if needed
+    const matchOffset = globalMatches[prevIdx];
+    if (matchOffset < offset || matchOffset >= offset + pageSize) {
+      const pageAlign = Math.max(0, Math.floor(matchOffset / 16) * 16 - 32);
+      const maxOffset = Math.max(0, totalSize - pageSize);
+      setOffset(Math.max(0, Math.min(maxOffset, pageAlign)));
+    }
+  };
+
+  // Scroll active match into view on current page
+  useEffect(() => {
+    if (globalMatches.length > 0 && globalMatches[activeMatchIdx] !== undefined) {
+      const activeMatchOffset = globalMatches[activeMatchIdx];
+      if (activeMatchOffset >= offset && activeMatchOffset < offset + pageSize) {
+        const activeLineIdx = Math.floor((activeMatchOffset - offset) / 16);
+        const el = document.getElementById(`hex-line-${activeLineIdx}`);
+        if (el) {
+          el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+    }
+  }, [activeMatchIdx, offset, globalMatches, pageSize]);
 
   if (!isOpen) return null;
 
@@ -248,23 +361,53 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
           </div>
 
           {/* Local search in page */}
-          <div className="relative flex items-center w-56">
-            <Search className="absolute left-2 w-3.5 h-3.5 text-text-muted pointer-events-none" />
-            <input 
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Find text / hex bytes..."
-              className="w-full pl-7 pr-7 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-indigo-500"
-            />
-            {searchQuery && (
-              <button 
-                type="button" 
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2 text-text-muted hover:text-text-primary"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
+          <div className="flex items-center gap-2">
+            <div className="relative flex items-center w-56">
+              <Search className="absolute left-2 w-3.5 h-3.5 text-text-muted pointer-events-none" />
+              <input 
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Find text / hex bytes..."
+                className="w-full pl-7 pr-7 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-indigo-500"
+              />
+              {searchQuery && (
+                <button 
+                  type="button" 
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 text-text-muted hover:text-text-primary"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {searchQuery && globalMatches.length > 0 && (
+              <div className="flex items-center gap-1 bg-bg-panel border border-border-subtle rounded px-1.5 py-0.5 text-[10px] text-text-muted select-none">
+                <span>
+                  {activeMatchIdx + 1}/{globalMatches.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={handlePrevMatch}
+                  className="p-0.5 hover:text-text-primary rounded cursor-pointer flex items-center justify-center"
+                  title="Previous match"
+                >
+                  <ChevronLeft className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextMatch}
+                  className="p-0.5 hover:text-text-primary rounded cursor-pointer flex items-center justify-center"
+                  title="Next match"
+                >
+                  <ChevronRight className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+            {searchQuery && globalMatches.length === 0 && (
+              <span className="text-[10px] text-red-400 font-bold px-1 select-none">No matches</span>
             )}
           </div>
         </div>
@@ -285,14 +428,26 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
             </div>
           ) : (
             <div className="w-full min-w-[640px] divide-y divide-border-subtle/20">
-              {hexLines.map((line) => {
-                const isHighlight = matchesSearch(line.bytes, line.ascii);
+              {hexLines.map((line, idx) => {
+                const activeMatchOffset = globalMatches[activeMatchIdx];
+                const isActiveMatch = activeMatchOffset !== undefined &&
+                  activeMatchOffset >= line.absoluteOffset &&
+                  activeMatchOffset < line.absoluteOffset + 16;
+                const isMatch = globalMatches.some(m =>
+                  m >= line.absoluteOffset &&
+                  m < line.absoluteOffset + 16
+                );
                 
                 return (
                   <div 
+                    id={`hex-line-${idx}`}
                     key={line.relativeOffset}
                     className={`flex py-0.5 px-2 hover:bg-bg-panel/20 rounded transition-colors ${
-                      isHighlight ? 'bg-indigo-950/20 ring-1 ring-indigo-500/20' : ''
+                      isActiveMatch 
+                        ? 'bg-indigo-500/25 ring-2 ring-indigo-500' 
+                        : isMatch 
+                          ? 'bg-indigo-950/20 ring-1 ring-indigo-500/20' 
+                          : ''
                     }`}
                   >
                     {/* Offset Address Column */}

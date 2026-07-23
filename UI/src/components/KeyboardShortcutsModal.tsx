@@ -3,6 +3,7 @@ import { X, Keyboard, Command } from 'lucide-react';
 import { 
   getShortcutsByCategory, 
   formatShortcutDisplay,
+  getPrimaryModLabel,
   type ShortcutDef 
 } from '../hooks/useKeyboardShortcuts';
 
@@ -16,7 +17,7 @@ const ShortcutRow: React.FC<{ def: ShortcutDef }> = React.memo(({ def }) => {
 
   let display = formatShortcutDisplay(def);
   if (def.id === 'focus-filter') {
-    display = 'Ctrl + K or /';
+    display = `${getPrimaryModLabel()} + K or /`;
   }
 
   const keys = display.split(' + ');

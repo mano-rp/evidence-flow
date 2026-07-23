@@ -48,7 +48,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'toggle-queue',    label: 'Toggle evidence queue panel',   category: 'Evidence', key: 'q' },
 
   // ── Analysis ──
-  { id: 'focus-filter',    label: 'Focus search / filter input',   category: 'Analysis', key: 'k', mod: true },
+  { id: 'focus-filter',    label: 'Focus search / filter input (active view or modal)', category: 'Analysis', key: 'k', mod: true },
   { id: 'focus-filter-alt', label: 'Focus search / filter input (alt)', category: 'Analysis', key: '/' },
   { id: 'toggle-notes',    label: 'Toggle analyst inspector panel', category: 'Analysis', key: 'i' },
   { id: 'close-panel',     label: 'Close panel / deselect finding', category: 'Analysis', key: 'Escape' },
