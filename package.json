@@ -8,7 +8,8 @@
     "test:prefetch": "node test/test-prefetch.mjs",
     "test:mitre": "npx tsx test/test-mitre-recommendations.mjs",
     "fetch:mitre": "node scripts/fetch-mitre-data.mjs",
-    "build:mitre": "node scripts/build-mitre-db.mjs"
+    "build:mitre": "node scripts/build-mitre-db.mjs",
+    "test:steg": "node test/test-steg.mjs"
   },
   "license": "MIT"
 }

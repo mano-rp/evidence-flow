@@ -1,13 +1,34 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { parseArtifact } from '../../../src/dispatcher.js';
+import { parseSteg } from '../../../src/parsers/steg/parseSteg.js';
+import { computeSHA256 } from '../../../src/utils/computeSHA256.js';
 import type { ParseStats } from '../components/ParsingAnalytics';
 
-export function useArtifactParser() {
+function isImageFile(file: File, parseResult?: any): boolean {
+  if (parseResult?.artifactType === 'IMAGE_STEG') return true;
+  if (file.type && file.type.startsWith('image/')) return true;
+  const name = (file.name || '').toLowerCase();
+  return (
+    name.endsWith('.png') ||
+    name.endsWith('.jpg') ||
+    name.endsWith('.jpeg') ||
+    name.endsWith('.bmp') ||
+    name.endsWith('.gif') ||
+    name.endsWith('.webp')
+  );
+}
+
+export function useArtifactParser(onImageDetected?: () => void) {
   const [isDragging, setIsDragging] = useState(false);
   const [parsingCount, setParsingCount] = useState(0);
   const isParsing = parsingCount > 0;
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [selectedHashes, setSelectedHashes] = useState<Set<string>>(new Set());
+  
+  // Dedicated temporal steganography state (bypasses main evidence queue)
+  const [stegArtifacts, setStegArtifacts] = useState<any[]>([]);
+  const [selectedStegHash, setSelectedStegHash] = useState<string | null>(null);
+
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [parseStats, setParseStats] = useState<ParseStats | null>(null);
@@ -74,16 +95,32 @@ export function useArtifactParser() {
         rawFile: file // Store raw File reference for Hex viewing and Reparsing
       };
 
-      setArtifacts(prev => {
-        const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
-        return [...filtered, resultWithStats];
-      });
+      if (isImageFile(file, parseResult)) {
+        if (parseResult.status === 'UNSUPPORTED' || parseResult.artifactType !== 'IMAGE_STEG') {
+          const buffer = await file.arrayBuffer();
+          const fileHash = parseResult.fileHash || await computeSHA256(buffer);
+          const stegResult = await parseSteg(buffer, file.name, fileHash, 'IMAGE_PNG');
+          Object.assign(resultWithStats, stegResult, { stats, fileSize: file.size, rawFile: file });
+        }
 
-      setSelectedHashes(prev => {
-        const next = new Set(prev);
-        next.add(resultWithStats.fileHash);
-        return next;
-      });
+        setStegArtifacts(prev => {
+          const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
+          return [...filtered, resultWithStats];
+        });
+        setSelectedStegHash(resultWithStats.fileHash);
+        onImageDetected?.();
+      } else {
+        setArtifacts(prev => {
+          const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
+          return [...filtered, resultWithStats];
+        });
+
+        setSelectedHashes(prev => {
+          const next = new Set(prev);
+          next.add(resultWithStats.fileHash);
+          return next;
+        });
+      }
     } catch (err: any) {
       const endTime = performance.now();
       setError(prev => prev ? `${prev}\nError parsing "${file.name}": ${err.message}` : `Error parsing "${file.name}": ${err.message}`);
@@ -269,9 +306,21 @@ export function useArtifactParser() {
     }
   }, [artifacts, selectedHashes]);
 
+  const removeStegArtifact = useCallback((hash: string) => {
+    setStegArtifacts(prev => prev.filter(a => a.fileHash !== hash));
+    setSelectedStegHash(prev => prev === hash ? null : prev);
+  }, []);
+
+  const clearStegArtifacts = useCallback(() => {
+    setStegArtifacts([]);
+    setSelectedStegHash(null);
+  }, []);
+
   const handleReset = useCallback(() => {
     setArtifacts([]);
     setSelectedHashes(new Set());
+    setStegArtifacts([]);
+    setSelectedStegHash(null);
     setError(null);
     setParseStats(null);
     setIsDragging(false);
@@ -328,6 +377,12 @@ export function useArtifactParser() {
     isParsing,
     artifacts,
     selectedHashes,
+    stegArtifacts,
+    selectedStegHash,
+    setSelectedStegHash,
+    removeStegArtifact,
+    clearStegArtifacts,
+    processFile,
     error,
     copied,
     parseStats,
