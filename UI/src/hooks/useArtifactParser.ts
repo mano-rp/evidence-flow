@@ -13,7 +13,13 @@ export function useArtifactParser() {
   const [parseStats, setParseStats] = useState<ParseStats | null>(null);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const directoryInputRef = useRef<HTMLInputElement>(null);
   const dragCounter = useRef(0);
+
+  const [isDirModalOpen, setIsDirModalOpen] = useState(false);
+  const [pendingDirHandle, setPendingDirHandle] = useState<any>(null);
+  const [pendingDirName, setPendingDirName] = useState<string>('');
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
 
   const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
@@ -123,6 +129,70 @@ export function useArtifactParser() {
     }
   };
 
+  // Directory Selection & Processing Workflow
+  const triggerDirectorySelect = () => {
+    if (!isParsing) {
+      if (directoryInputRef.current) {
+        directoryInputRef.current.value = '';
+      }
+      directoryInputRef.current?.click();
+    }
+  };
+
+  const handleDirectoryInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const filesArray = Array.from(e.target.files);
+      const firstRel = filesArray[0].webkitRelativePath || '';
+      const rootDirName = firstRel.split(/[/\\]/)[0] || 'Selected Folder';
+      setPendingFiles(filesArray);
+      setPendingDirName(rootDirName);
+      setPendingDirHandle(null);
+      setIsDirModalOpen(true);
+    }
+  };
+
+  const closeDirModal = () => {
+    setIsDirModalOpen(false);
+    setPendingDirHandle(null);
+    setPendingDirName('');
+    setPendingFiles([]);
+    if (directoryInputRef.current) {
+      directoryInputRef.current.value = '';
+    }
+  };
+
+  const handleScanTopLevel = async () => {
+    let filesToProcess: File[] = [];
+    if (pendingDirHandle) {
+      filesToProcess = await collectFilesFromDirHandle(pendingDirHandle, false);
+    } else if (pendingFiles.length > 0) {
+      filesToProcess = pendingFiles.filter(f => {
+        if (!f.webkitRelativePath) return true;
+        const parts = f.webkitRelativePath.split(/[/\\]/);
+        return parts.length <= 2;
+      });
+    }
+
+    closeDirModal();
+    if (filesToProcess.length > 0) {
+      await Promise.all(filesToProcess.map(file => processFile(file)));
+    }
+  };
+
+  const handleScanRecursive = async () => {
+    let filesToProcess: File[] = [];
+    if (pendingDirHandle) {
+      filesToProcess = await collectFilesFromDirHandle(pendingDirHandle, true);
+    } else if (pendingFiles.length > 0) {
+      filesToProcess = pendingFiles;
+    }
+
+    closeDirModal();
+    if (filesToProcess.length > 0) {
+      await Promise.all(filesToProcess.map(file => processFile(file)));
+    }
+  };
+
   const handleCopy = async () => {
     const selected = artifacts.filter(a => selectedHashes.has(a.fileHash));
     if (selected.length === 0) return;
@@ -144,6 +214,9 @@ export function useArtifactParser() {
     setIsDragging(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
+    }
+    if (directoryInputRef.current) {
+      directoryInputRef.current.value = '';
     }
   };
 
@@ -168,8 +241,6 @@ export function useArtifactParser() {
     });
   };
 
-
-
   return {
     isDragging,
     isParsing,
@@ -179,16 +250,55 @@ export function useArtifactParser() {
     copied,
     parseStats,
     fileInputRef,
+    directoryInputRef,
+    isDirModalOpen,
+    pendingDirName,
     handleDragEnter,
     handleDragLeave,
     handleDragOver,
     handleDrop,
     handleFileChange,
+    handleDirectoryInputChange,
     triggerFileSelect,
+    triggerDirectorySelect,
+    closeDirModal,
+    handleScanTopLevel,
+    handleScanRecursive,
     handleCopy,
     handleReset,
     toggleArtifactSelect,
     removeArtifact,
   };
+}
+
+/**
+ * Helper to traverse FileSystemDirectoryHandle
+ */
+async function collectFilesFromDirHandle(dirHandle: any, recursive: boolean): Promise<File[]> {
+  const files: File[] = [];
+
+  async function traverse(handle: any, isRoot: boolean) {
+    try {
+      for await (const entry of handle.values()) {
+        try {
+          if (entry.kind === 'file') {
+            const file = await entry.getFile();
+            files.push(file);
+          } else if (entry.kind === 'directory' && (recursive || !isRoot)) {
+            if (recursive) {
+              await traverse(entry, false);
+            }
+          }
+        } catch {
+          // Skip unreadable files or permission errors gracefully
+        }
+      }
+    } catch {
+      // Skip directory read errors gracefully
+    }
+  }
+
+  await traverse(dirHandle, true);
+  return files;
 }
 
