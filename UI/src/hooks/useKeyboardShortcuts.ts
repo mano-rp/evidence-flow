@@ -45,11 +45,12 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'load-files',      label: 'Load evidence files',           category: 'Evidence', key: 'o', mod: true },
   { id: 'load-directory',  label: 'Load evidence directory',       category: 'Evidence', key: 'o', mod: true, shift: true },
   { id: 'clear-all',       label: 'Clear all evidence & reset',    category: 'Evidence', key: 'Backspace', mod: true, shift: true },
-  { id: 'toggle-queue',    label: 'Toggle evidence queue panel',   category: 'Evidence', key: 'q', mod: true, shift: true },
+  { id: 'toggle-queue',    label: 'Toggle evidence queue panel',   category: 'Evidence', key: 'q' },
 
   // ── Analysis ──
-  { id: 'focus-filter',    label: 'Focus search / filter input',   category: 'Analysis', key: 'f', mod: true },
-  { id: 'toggle-notes',    label: 'Toggle analyst inspector panel', category: 'Analysis', key: 'i', mod: true, shift: true },
+  { id: 'focus-filter',    label: 'Focus search / filter input',   category: 'Analysis', key: 'k', mod: true },
+  { id: 'focus-filter-alt', label: 'Focus search / filter input (alt)', category: 'Analysis', key: '/' },
+  { id: 'toggle-notes',    label: 'Toggle analyst inspector panel', category: 'Analysis', key: 'i' },
   { id: 'close-panel',     label: 'Close panel / deselect finding', category: 'Analysis', key: 'Escape' },
 
   // ── Export ──
@@ -58,7 +59,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'copy-json',       label: 'Copy selected JSON to clipboard', category: 'Export', key: 'c', mod: true, shift: true },
 
   // ── Interface ──
-  { id: 'toggle-theme',    label: 'Toggle light / dark theme',     category: 'Interface', key: 't', mod: true, shift: true },
+  { id: 'toggle-theme',    label: 'Toggle light / dark theme',     category: 'Interface', key: 't' },
   { id: 'show-shortcuts',  label: 'Show keyboard shortcuts',       category: 'Interface', key: '/', mod: true },
 ];
 
