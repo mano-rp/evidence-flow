@@ -20,7 +20,10 @@ import {
   Braces,
   Copy,
   ShieldAlert,
-  Keyboard
+  Keyboard,
+  Info,
+  RotateCw,
+  Binary
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
@@ -36,6 +39,8 @@ import { MitrePickerModal } from './components/MitrePickerModal';
 import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
+import { ForensicInfoModal } from './components/ForensicInfoModal';
+import { HexViewerModal } from './components/HexViewerModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
@@ -66,6 +71,8 @@ export default function App() {
     handleReset: resetArtifacts,
     toggleArtifactSelect,
     removeArtifact,
+    handleReparse,
+    handleReparseAll,
   } = useArtifactParser();
 
   // Analyst Metadata (Notes & MITRE ATT&CK Associations)
@@ -102,6 +109,24 @@ export default function App() {
 
   // Filter input ref for keyboard focus shortcut
   const filterInputRef = useRef<HTMLInputElement>(null);
+
+  // Forensic Info Modal state
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [infoArtifact, setInfoArtifact] = useState<any>(null);
+
+  // Hex Viewer Modal state
+  const [isHexOpen, setIsHexOpen] = useState(false);
+  const [hexArtifact, setHexArtifact] = useState<any>(null);
+
+  const handleOpenInfo = useCallback((art: any) => {
+    setInfoArtifact(art);
+    setIsInfoOpen(true);
+  }, []);
+
+  const handleOpenHex = useCallback((art: any) => {
+    setHexArtifact(art);
+    setIsHexOpen(true);
+  }, []);
 
   // Sync document class with theme
   useEffect(() => {
@@ -709,6 +734,18 @@ export default function App() {
               <span>Load Files</span>
             </button>
 
+            {/* Reparse All control */}
+            {artifacts.length > 0 && (
+              <button 
+                onClick={handleReparseAll}
+                className="flex items-center space-x-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel px-2 py-0.5 border border-border-subtle rounded text-emerald-500"
+                title="Reparse all currently loaded evidence files"
+              >
+                <RotateCw className="w-3 h-3 text-emerald-500" />
+                <span>Reparse All</span>
+              </button>
+            )}
+
             {/* Clear control */}
             {artifacts.length > 0 && (
               <button 
@@ -802,12 +839,43 @@ export default function App() {
                           </span>
                         </td>
                         <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button 
-                            onClick={() => removeArtifact(art.fileHash)}
-                            className="p-1 hover:bg-neutral-800 rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center justify-end space-x-1.5">
+                            {/* Info */}
+                            <button
+                              onClick={() => handleOpenInfo(art)}
+                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
+                              title="Forensic file information"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Reparse */}
+                            <button
+                              onClick={() => handleReparse(art.fileHash)}
+                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 transition-colors cursor-pointer"
+                              title="Reparse file"
+                            >
+                              <RotateCw className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Hex Viewer */}
+                            <button
+                              onClick={() => handleOpenHex(art)}
+                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
+                              title="View raw hex"
+                            >
+                              <Binary className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Delete */}
+                            <button 
+                              onClick={() => removeArtifact(art.fileHash)}
+                              className="p-1 hover:bg-bg-panel rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
+                              title="Delete artifact"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -864,6 +932,25 @@ export default function App() {
           findingField={mitrePickerFindingField}
         />
       )}
+      {/* Forensic Info Modal */}
+      <ForensicInfoModal
+        isOpen={isInfoOpen}
+        onClose={() => {
+          setIsInfoOpen(false);
+          setInfoArtifact(null);
+        }}
+        artifact={infoArtifact}
+      />
+
+      {/* Hex Viewer Modal */}
+      <HexViewerModal
+        isOpen={isHexOpen}
+        onClose={() => {
+          setIsHexOpen(false);
+          setHexArtifact(null);
+        }}
+        artifact={hexArtifact}
+      />
     </div>
   );
 }
