@@ -41,7 +41,6 @@ import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
 import { ForensicInfoModal } from './components/ForensicInfoModal';
 import { HexViewerModal } from './components/HexViewerModal';
-import { saveWorkspace, loadWorkspace, clearWorkspace } from './services/dbService';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
@@ -74,7 +73,6 @@ export default function App() {
     removeArtifact,
     handleReparse,
     handleReparseAll,
-    restoreWorkspace,
   } = useArtifactParser();
 
   // Analyst Metadata (Notes & MITRE ATT&CK Associations)
@@ -85,7 +83,6 @@ export default function App() {
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
-    restoreMetadata,
   } = useAnalystMetadata();
 
   // Workbench view states
@@ -134,46 +131,7 @@ export default function App() {
     setIsHexOpen(true);
   }, []);
 
-  // ── Workspace State Persistence ─────────────────────────────────────────────
-  // Load workspace from IndexedDB on mount
-  useEffect(() => {
-    const initWorkspace = async () => {
-      const saved = await loadWorkspace();
-      if (saved) {
-        restoreWorkspace(saved.artifacts, saved.selectedHashes);
-        restoreMetadata(saved.analystMetadata);
-      }
-    };
-    initWorkspace();
-  }, [restoreWorkspace, restoreMetadata]);
 
-  // Auto-save workspace on state updates
-  useEffect(() => {
-    const saveState = async () => {
-      await saveWorkspace({
-        artifacts,
-        analystMetadata,
-        selectedHashes: Array.from(selectedHashes),
-      });
-    };
-    saveState();
-  }, [artifacts, analystMetadata, selectedHashes]);
-
-  // Intercept force-reload key shortcuts to clear persistent workspace state
-  useEffect(() => {
-    const handleForceReset = async (e: KeyboardEvent) => {
-      const isR = e.key.toLowerCase() === 'r';
-      const isF5 = e.key === 'F5';
-      const hasCtrl = e.ctrlKey || e.metaKey;
-      const hasShift = e.shiftKey;
-      
-      if ((isF5 && (hasCtrl || hasShift)) || (isR && hasCtrl && hasShift)) {
-        await clearWorkspace();
-      }
-    };
-    window.addEventListener('keydown', handleForceReset, true);
-    return () => window.removeEventListener('keydown', handleForceReset, true);
-  }, []);
 
   // Sync document class with theme
   useEffect(() => {
