@@ -25,6 +25,7 @@ import {
   RotateCw,
   Binary,
   Eye,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
@@ -48,11 +49,21 @@ import { getRecommendationsForFinding } from './services/mitreRecommendationEngi
 import { getFindingId } from './utils/findingUtils';
 
 export default function App() {
+  const onImageDetected = useCallback(() => {
+    setActiveView('steganography');
+  }, []);
+
   const {
     isDragging,
     isParsing,
     artifacts,
     selectedHashes,
+    stegArtifacts,
+    selectedStegHash,
+    setSelectedStegHash,
+    removeStegArtifact,
+    clearStegArtifacts,
+    processFile,
     error,
     copied,
     fileInputRef,
@@ -76,7 +87,7 @@ export default function App() {
     removeArtifact,
     handleReparse,
     handleReparseAll,
-  } = useArtifactParser();
+  } = useArtifactParser(onImageDetected);
 
   // Analyst Metadata (Notes & MITRE ATT&CK Associations)
   const {
@@ -94,6 +105,38 @@ export default function App() {
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+
+  // Global Ctrl+V Paste Event Handler (works for both images and forensic files in any view)
+  useEffect(() => {
+    const handlePaste = async (e: ClipboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement;
+      if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)) {
+        return;
+      }
+
+      if (!e.clipboardData) return;
+
+      const items = Array.from(e.clipboardData.items);
+      const filesToProcess: File[] = [];
+
+      for (const item of items) {
+        if (item.kind === 'file') {
+          const file = item.getAsFile();
+          if (file) {
+            filesToProcess.push(file);
+          }
+        }
+      }
+
+      if (filesToProcess.length > 0) {
+        e.preventDefault();
+        await Promise.all(filesToProcess.map(f => processFile(f)));
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [processFile]);
 
   // Steg-specific file input ref (filtered to image types)
   const stegInputRef = useRef<HTMLInputElement>(null);
@@ -401,6 +444,7 @@ export default function App() {
     'view-timeline':  () => setActiveView('timeline'),
     'view-density':   () => setActiveView('density'),
     'view-raw':       () => setActiveView('raw'),
+    'view-steg':      () => setActiveView('steganography'),
     'load-files':     () => triggerFileSelect(),
     'load-directory': () => triggerDirectorySelect(),
     'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
@@ -809,24 +853,72 @@ export default function App() {
                   Steganography Analysis & LSB Bit Plane Inspector
                 </h2>
               </div>
-              <button
-                onClick={triggerStegSelect}
-                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors cursor-pointer flex items-center space-x-1.5"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Load Image Artifact</span>
-              </button>
+              <div className="flex items-center space-x-2">
+                {stegArtifacts.length > 0 && (
+                  <button
+                    onClick={clearStegArtifacts}
+                    className="px-2.5 py-1 text-xs font-mono rounded bg-bg-panel border border-border-subtle hover:border-red-500/40 text-red-400 hover:text-red-300 transition-colors cursor-pointer flex items-center space-x-1"
+                    title="Clear temporal image artifacts"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Clear Images</span>
+                  </button>
+                )}
+                <button
+                  onClick={triggerStegSelect}
+                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors cursor-pointer flex items-center space-x-1.5"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Load Image Artifact</span>
+                </button>
+              </div>
             </div>
 
             {/* Steganography Content */}
-            {selectedArtifacts.filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData).length > 0 ? (
+            {stegArtifacts.length > 0 ? (
               <div className="space-y-6">
-                {selectedArtifacts
-                  .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                {/* Multi-image tab pills if more than 1 temporal image loaded */}
+                {stegArtifacts.length > 1 && (
+                  <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 font-mono text-xs">
+                    {stegArtifacts.map((art) => (
+                      <button
+                        key={art.fileHash}
+                        onClick={() => setSelectedStegHash(art.fileHash)}
+                        className={`px-3 py-1.5 rounded-lg border flex items-center space-x-2 transition-all cursor-pointer whitespace-nowrap ${
+                          (selectedStegHash === art.fileHash || !selectedStegHash)
+                            ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 font-bold'
+                            : 'bg-bg-panel border-border-subtle text-text-muted hover:text-text-primary'
+                        }`}
+                      >
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span>{art.fileName}</span>
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeStegArtifact(art.fileHash);
+                          }}
+                          className="hover:text-red-400 p-0.5 rounded"
+                        >
+                          <X className="w-3 h-3" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {stegArtifacts
+                  .filter((a: any) => !selectedStegHash || a.fileHash === selectedStegHash || stegArtifacts.length === 1)
                   .map((a: any) => (
                     <div key={a.fileHash} className="space-y-2">
-                      <div className="font-mono text-xs font-bold text-emerald-400 border-b border-border-subtle pb-1">
-                        {a.fileName} ({(a.fileSize / 1024).toFixed(1)} KB)
+                      <div className="flex items-center justify-between font-mono text-xs font-bold text-emerald-400 border-b border-border-subtle pb-1">
+                        <span>{a.fileName} ({(a.fileSize / 1024).toFixed(1)} KB)</span>
+                        <button
+                          onClick={() => removeStegArtifact(a.fileHash)}
+                          className="text-text-muted hover:text-red-400 font-mono text-[10px] font-normal cursor-pointer flex items-center space-x-1"
+                        >
+                          <X className="w-3 h-3" />
+                          <span>Remove</span>
+                        </button>
                       </div>
                       <StegVisualizer
                         stegData={a._stegData}
@@ -835,15 +927,6 @@ export default function App() {
                     </div>
                   ))
                 }
-              </div>
-            ) : artifacts.filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData).length > 0 ? (
-              <div className="p-8 text-center font-mono text-xs bg-bg-surface border border-border-subtle rounded-xl space-y-3">
-                <p className="text-text-muted">
-                  Steganography image artifacts are loaded in the queue but not selected.
-                </p>
-                <p className="text-text-secondary">
-                  Please select one or more loaded image artifacts in the Evidence Queue at the bottom to inspect their LSB planes and EXIF metadata.
-                </p>
               </div>
             ) : (
               <div
@@ -855,10 +938,10 @@ export default function App() {
                 </div>
                 <div className="space-y-1 font-mono">
                   <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
-                    No Image Artifact Selected for Steganography Analysis
+                    No Image Loaded for Steganography Analysis
                   </h3>
                   <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                    Load PNG, JPEG, BMP, or GIF image files to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
+                    Drag & drop, browse, or press <kbd className="px-1 py-0.5 rounded bg-bg-base border border-border-subtle text-emerald-400 text-[10px] font-mono mx-1">Ctrl+V</kbd> to paste PNG, JPEG, BMP, or GIF images to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
                   </p>
                 </div>
                 <button
