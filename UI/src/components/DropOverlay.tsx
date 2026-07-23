@@ -5,7 +5,7 @@ interface DropOverlayProps {
   isDragging: boolean;
 }
 
-export const DropOverlay: React.FC<DropOverlayProps> = ({ isDragging }) => {
+const DropOverlayInner: React.FC<DropOverlayProps> = ({ isDragging }) => {
   if (!isDragging) return null;
 
   return (
@@ -20,3 +20,5 @@ export const DropOverlay: React.FC<DropOverlayProps> = ({ isDragging }) => {
     </div>
   );
 };
+
+export const DropOverlay = React.memo(DropOverlayInner);

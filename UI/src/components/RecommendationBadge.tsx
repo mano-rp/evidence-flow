@@ -8,7 +8,7 @@ interface RecommendationBadgeProps {
   size?: 'sm' | 'md';
 }
 
-export const RecommendationBadge: React.FC<RecommendationBadgeProps> = ({
+const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
   recommendation,
   onAccept,
   size = 'md'
@@ -89,3 +89,5 @@ export const RecommendationBadge: React.FC<RecommendationBadgeProps> = ({
     </div>
   );
 };
+
+export const RecommendationBadge = React.memo(RecommendationBadgeInner);

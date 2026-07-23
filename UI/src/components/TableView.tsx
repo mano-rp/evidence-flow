@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ShieldAlert, Plus } from 'lucide-react';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
@@ -29,7 +29,134 @@ interface TableViewProps {
   onDetachTechnique?: (findingId: string, techId: string) => void;
 }
 
-export const TableView: React.FC<TableViewProps> = ({ 
+const formatTimestamp = (ts: number | string | null) => {
+  if (!ts) return '-';
+  if (typeof ts === 'number') {
+    return new Date(ts).toISOString();
+  }
+  return ts;
+};
+
+const formatValue = (val: any) => {
+  if (val === null || val === undefined) return '-';
+  if (typeof val === 'object') return JSON.stringify(val);
+  return String(val);
+};
+
+interface FindingRowProps {
+  finding: Finding;
+  isSelected: boolean;
+  onSelectFinding?: (id: string, finding: Finding) => void;
+  showSourceColumn: boolean;
+  rowKey: string;
+  meta: { noteText: string; mitreTechniques: string[] } | undefined;
+  onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
+  onAttachTechnique?: (findingId: string, techId: string) => void;
+  onDetachTechnique?: (findingId: string, techId: string) => void;
+}
+
+const FindingRowInner: React.FC<FindingRowProps> = ({
+  finding,
+  isSelected,
+  onSelectFinding,
+  showSourceColumn,
+  rowKey,
+  meta,
+  onOpenMitrePicker,
+  onAttachTechnique,
+  onDetachTechnique,
+}) => {
+  const attachedTechs = meta?.mitreTechniques || [];
+  const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+
+  return (
+    <tr 
+      onClick={() => onSelectFinding?.(rowKey, finding)}
+      className={`transition-colors cursor-pointer group select-text ${
+        isSelected 
+          ? 'bg-bg-selected border-l border-border-selected' 
+          : 'hover:bg-bg-panel/40'
+      }`}
+    >
+      <td className="px-3 py-2 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors truncate max-w-0" title={formatTimestamp(finding.timestamp)}>
+        {formatTimestamp(finding.timestamp)}
+      </td>
+      {showSourceColumn && (
+        <td className="px-3 py-2 whitespace-nowrap text-text-muted truncate max-w-0" title={finding.fileName}>
+          {finding.fileName || '-'}
+        </td>
+      )}
+      <td className="px-3 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0" title={finding.field}>
+        {finding.field}
+      </td>
+      <td className="px-3 py-2 truncate text-text-secondary max-w-0" title={typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}>
+        {formatValue(finding.value)}
+      </td>
+
+      {/* MITRE ATT&CK Column */}
+      <td className="px-3 py-2 truncate max-w-0">
+        <div className="flex items-center gap-1 flex-wrap">
+          {attachedTechs.map(techId => (
+            <TechniqueBadge
+              key={techId}
+              techniqueId={techId}
+              size="sm"
+              onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
+            />
+          ))}
+          {recommendations.map(rec => (
+            <RecommendationBadge
+              key={rec.techniqueId}
+              recommendation={rec}
+              size="sm"
+              onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+            />
+          ))}
+          {attachedTechs.length === 0 && recommendations.length === 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectFinding?.(rowKey, finding);
+                onOpenMitrePicker?.(rowKey, finding);
+              }}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100"
+              title="Attach MITRE ATT&CK technique"
+            >
+              <Plus className="w-2.5 h-2.5" />
+              <ShieldAlert className="w-2.5 h-2.5" />
+            </button>
+          )}
+        </div>
+      </td>
+
+      <td 
+        className="px-3 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors"
+        title={finding.significance || undefined}
+      >
+        <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
+          {finding.significance || '-'}
+        </div>
+      </td>
+      <td className="px-3 py-2 whitespace-nowrap">
+        <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded ${
+          finding.confidence === 'HIGH' 
+            ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' 
+            : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+        }`}>
+          {finding.confidence}
+        </span>
+      </td>
+      <td className="px-3 py-2 whitespace-nowrap text-text-muted text-[11px]">
+        {finding.offset} / {finding.length}
+      </td>
+    </tr>
+  );
+};
+
+const FindingRow = React.memo(FindingRowInner);
+
+const TableViewInner: React.FC<TableViewProps> = ({ 
   findings,
   selectedFindingId,
   onSelectFinding,
@@ -39,20 +166,6 @@ export const TableView: React.FC<TableViewProps> = ({
   onAttachTechnique,
   onDetachTechnique,
 }) => {
-  const formatTimestamp = (ts: number | string | null) => {
-    if (!ts) return '-';
-    if (typeof ts === 'number') {
-      return new Date(ts).toISOString();
-    }
-    return ts;
-  };
-
-  const formatValue = (val: any) => {
-    if (val === null || val === undefined) return '-';
-    if (typeof val === 'object') return JSON.stringify(val);
-    return String(val);
-  };
-
   // State to track column widths
   const [colWidths, setColWidths] = useState<Record<string, number>>({
     timestamp: 140,
@@ -70,16 +183,16 @@ export const TableView: React.FC<TableViewProps> = ({
   const startWidthB = useRef<number>(0);
   const [activeResize, setActiveResize] = useState<{ colA: string; colB: string } | null>(null);
 
-  const getVisibleCols = () => {
+  const getVisibleCols = useCallback(() => {
     const cols = ['timestamp'];
     if (showSourceColumn) {
       cols.push('sourceFile');
     }
     cols.push('field', 'value', 'mitre', 'significance', 'confidence', 'offsetLen');
     return cols;
-  };
+  }, [showSourceColumn]);
 
-  const startResize = (colKey: string, e: React.MouseEvent) => {
+  const startResize = useCallback((colKey: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
@@ -94,7 +207,7 @@ export const TableView: React.FC<TableViewProps> = ({
     startWidthB.current = colWidths[colBKey];
     
     setActiveResize({ colA: colKey, colB: colBKey });
-  };
+  }, [getVisibleCols, colWidths]);
 
   useEffect(() => {
     if (!activeResize) return;
@@ -208,96 +321,22 @@ export const TableView: React.FC<TableViewProps> = ({
           </thead>
           {hasFindings && (
             <tbody className="divide-y divide-border-subtle text-text-primary font-mono">
-              {findings.map((finding, idx) => {
+              {findings.map((finding) => {
                 const rowKey = getFindingId(finding);
                 const isSelected = selectedFindingId === rowKey;
-                const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
-                const attachedTechs = meta.mitreTechniques || [];
-                const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
-
                 return (
-                  <tr 
-                    key={idx} 
-                    onClick={() => onSelectFinding?.(rowKey, finding)}
-                    className={`transition-colors cursor-pointer group select-text ${
-                      isSelected 
-                        ? 'bg-bg-selected border-l border-border-selected' 
-                        : 'hover:bg-bg-panel/40'
-                    }`}
-                  >
-                    <td className="px-3 py-2 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors truncate max-w-0" title={formatTimestamp(finding.timestamp)}>
-                      {formatTimestamp(finding.timestamp)}
-                    </td>
-                    {showSourceColumn && (
-                      <td className="px-3 py-2 whitespace-nowrap text-text-muted truncate max-w-0" title={finding.fileName}>
-                        {finding.fileName || '-'}
-                      </td>
-                    )}
-                    <td className="px-3 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0" title={finding.field}>
-                      {finding.field}
-                    </td>
-                    <td className="px-3 py-2 truncate text-text-secondary max-w-0" title={typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}>
-                      {formatValue(finding.value)}
-                    </td>
-
-                    {/* MITRE ATT&CK Column */}
-                    <td className="px-3 py-2 truncate max-w-0">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        {attachedTechs.map(techId => (
-                          <TechniqueBadge
-                            key={techId}
-                            techniqueId={techId}
-                            size="sm"
-                            onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
-                          />
-                        ))}
-                        {recommendations.map(rec => (
-                          <RecommendationBadge
-                            key={rec.techniqueId}
-                            recommendation={rec}
-                            size="sm"
-                            onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
-                          />
-                        ))}
-                        {attachedTechs.length === 0 && recommendations.length === 0 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectFinding?.(rowKey, finding);
-                              onOpenMitrePicker?.(rowKey, finding);
-                            }}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100"
-                            title="Attach MITRE ATT&CK technique"
-                          >
-                            <Plus className="w-2.5 h-2.5" />
-                            <ShieldAlert className="w-2.5 h-2.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-
-                    <td 
-                      className="px-3 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors"
-                      title={finding.significance || undefined}
-                    >
-                      <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
-                        {finding.significance || '-'}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded ${
-                        finding.confidence === 'HIGH' 
-                          ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' 
-                          : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                      }`}>
-                        {finding.confidence}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap text-text-muted text-[11px]">
-                      {finding.offset} / {finding.length}
-                    </td>
-                  </tr>
+                  <FindingRow 
+                    key={rowKey}
+                    finding={finding}
+                    isSelected={isSelected}
+                    onSelectFinding={onSelectFinding}
+                    showSourceColumn={showSourceColumn}
+                    rowKey={rowKey}
+                    meta={analystMetadata[rowKey]}
+                    onOpenMitrePicker={onOpenMitrePicker}
+                    onAttachTechnique={onAttachTechnique}
+                    onDetachTechnique={onDetachTechnique}
+                  />
                 );
               })}
             </tbody>
@@ -313,3 +352,5 @@ export const TableView: React.FC<TableViewProps> = ({
     </div>
   );
 };
+
+export const TableView = React.memo(TableViewInner);

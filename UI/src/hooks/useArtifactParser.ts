@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { parseArtifact } from '../../../src/dispatcher.js';
 import type { ParseStats } from '../components/ParsingAnalytics';
 
@@ -123,21 +123,21 @@ export function useArtifactParser() {
     }
   };
 
-  const triggerFileSelect = () => {
+  const triggerFileSelect = useCallback(() => {
     if (!isParsing) {
       fileInputRef.current?.click();
     }
-  };
+  }, [isParsing]);
 
   // Directory Selection & Processing Workflow
-  const triggerDirectorySelect = () => {
+  const triggerDirectorySelect = useCallback(() => {
     if (!isParsing) {
       if (directoryInputRef.current) {
         directoryInputRef.current.value = '';
       }
       directoryInputRef.current?.click();
     }
-  };
+  }, [isParsing]);
 
   const handleDirectoryInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -193,7 +193,7 @@ export function useArtifactParser() {
     }
   };
 
-  const handleCopy = async () => {
+  const handleCopy = useCallback(async () => {
     const selected = artifacts.filter(a => selectedHashes.has(a.fileHash));
     if (selected.length === 0) return;
     try {
@@ -204,9 +204,9 @@ export function useArtifactParser() {
     } catch (err) {
       console.error('Failed to copy to clipboard', err);
     }
-  };
+  }, [artifacts, selectedHashes]);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setArtifacts([]);
     setSelectedHashes(new Set());
     setError(null);
@@ -218,9 +218,9 @@ export function useArtifactParser() {
     if (directoryInputRef.current) {
       directoryInputRef.current.value = '';
     }
-  };
+  }, []);
 
-  const toggleArtifactSelect = (hash: string) => {
+  const toggleArtifactSelect = useCallback((hash: string) => {
     setSelectedHashes(prev => {
       const next = new Set(prev);
       if (next.has(hash)) {
@@ -230,16 +230,16 @@ export function useArtifactParser() {
       }
       return next;
     });
-  };
+  }, []);
 
-  const removeArtifact = (hash: string) => {
+  const removeArtifact = useCallback((hash: string) => {
     setArtifacts(prev => prev.filter(a => a.fileHash !== hash));
     setSelectedHashes(prev => {
       const next = new Set(prev);
       next.delete(hash);
       return next;
     });
-  };
+  }, []);
 
   return {
     isDragging,

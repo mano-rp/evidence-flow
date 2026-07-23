@@ -15,7 +15,7 @@ interface MitrePickerModalProps {
   findingField?: string;
 }
 
-export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
+const MitrePickerModalInner: React.FC<MitrePickerModalProps> = ({
   isOpen,
   onClose,
   attachedTechniqueIds,
@@ -253,3 +253,5 @@ export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
     </div>
   );
 };
+
+export const MitrePickerModal = React.memo(MitrePickerModalInner);

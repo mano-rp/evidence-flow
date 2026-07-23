@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   Activity, 
   Loader2, 
@@ -19,10 +19,12 @@ import {
   Table,
   Braces,
   Copy,
-  ShieldAlert
+  ShieldAlert,
+  Keyboard
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
+import { useKeyboardShortcuts, type ShortcutHandlerMap } from './hooks/useKeyboardShortcuts';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
@@ -32,6 +34,8 @@ import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
 import { DirectoryScanModal } from './components/DirectoryScanModal';
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { useDebouncedValue } from './hooks/useDebouncedValue';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
@@ -93,6 +97,12 @@ export default function App() {
   // View state within Raw Parsed view
   const [rawViewMode, setRawViewMode] = useState<'grid' | 'json'>('grid');
 
+  // Keyboard shortcuts help modal state
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+
+  // Filter input ref for keyboard focus shortcut
+  const filterInputRef = useRef<HTMLInputElement>(null);
+
   // Sync document class with theme
   useEffect(() => {
     const root = window.document.documentElement;
@@ -103,44 +113,32 @@ export default function App() {
     }
   }, [theme]);
 
-  // Listen for Escape key to close the notes panel and reset active selected finding
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isMitrePickerOpen) {
-        setIsNotesExpanded(false);
-        setSelectedFindingId(null);
-        setActiveFinding(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMitrePickerOpen]);
-
   // Reset workspace
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     resetArtifacts();
     resetAllMetadata();
     setSelectedFindingId(null);
     setActiveFinding(null);
     setIsNotesExpanded(false);
-  };
+  }, [resetArtifacts, resetAllMetadata]);
 
   // Aggregate selected artifacts and combined findings
-  const selectedArtifacts = artifacts.filter(a => selectedHashes.has(a.fileHash));
+  const selectedArtifacts = useMemo(() => artifacts.filter(a => selectedHashes.has(a.fileHash)), [artifacts, selectedHashes]);
   
-  const combinedFindings = selectedArtifacts.flatMap(art => 
+  const combinedFindings = useMemo(() => selectedArtifacts.flatMap(art => 
     (art.findings || []).map((f: any) => ({
       ...f,
       fileHash: art.fileHash,
       fileName: art.fileName
     }))
-  );
+  ), [selectedArtifacts]);
 
   const [filterText, setFilterText] = useState('');
+  const debouncedFilterText = useDebouncedValue(filterText, 150);
 
-  const filteredFindings = combinedFindings.filter((finding) => {
-    if (!filterText) return true;
-    const query = filterText.toLowerCase().trim();
+  const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
+    if (!debouncedFilterText) return true;
+    const query = debouncedFilterText.toLowerCase().trim();
     
     const timestampStr = finding.timestamp ? new Date(finding.timestamp).toISOString().toLowerCase() : '';
     const filenameStr = finding.fileName ? finding.fileName.toLowerCase() : '';
@@ -185,15 +183,15 @@ export default function App() {
       offsetLenStr.includes(query) ||
       mitreMatch
     );
-  });
+  }), [combinedFindings, debouncedFilterText, analystMetadata]);
 
-  const handleSelectFinding = (id: string, finding: any) => {
+  const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
     setIsNotesExpanded(true); // Automatically expand the sidebar when clicked
-  };
+  }, []);
 
-  const handleOpenMitrePicker = (id?: string, finding?: any) => {
+  const handleOpenMitrePicker = useCallback((id?: string, finding?: any) => {
     const targetId = id || selectedFindingId;
     const targetFinding = finding || activeFinding;
     if (targetId) {
@@ -201,10 +199,10 @@ export default function App() {
       setMitrePickerFindingField(targetFinding?.field || '');
       setIsMitrePickerOpen(true);
     }
-  };
+  }, [selectedFindingId, activeFinding]);
 
   // Export handlers
-  const exportJSON = () => {
+  const exportJSON = useCallback(() => {
     if (selectedArtifacts.length === 0) return;
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(selectedArtifacts, null, 2));
     const downloadAnchor = document.createElement('a');
@@ -214,9 +212,9 @@ export default function App() {
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  };
+  }, [selectedArtifacts]);
 
-  const exportCSV = () => {
+  const exportCSV = useCallback(() => {
     if (selectedArtifacts.length === 0) return;
     const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length'];
     const csvRows = [
@@ -249,9 +247,36 @@ export default function App() {
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  };
+  }, [selectedArtifacts, combinedFindings, analystMetadata]);
 
-  const currentFindingMeta = selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] };
+  // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
+  const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
+    'view-timeline':  () => setActiveView('timeline'),
+    'view-density':   () => setActiveView('density'),
+    'view-raw':       () => setActiveView('raw'),
+    'load-files':     () => triggerFileSelect(),
+    'load-directory': () => triggerDirectorySelect(),
+    'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
+    'toggle-queue':   () => setIsQueueExpanded(prev => !prev),
+    'focus-filter':   () => filterInputRef.current?.focus(),
+    'toggle-notes':   () => setIsNotesExpanded(prev => !prev),
+    'close-panel':    () => {
+      if (isMitrePickerOpen) return; // Let MitrePicker handle its own Escape
+      if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
+      setIsNotesExpanded(false);
+      setSelectedFindingId(null);
+      setActiveFinding(null);
+    },
+    'export-json':    () => exportJSON(),
+    'export-csv':     () => exportCSV(),
+    'copy-json':      () => handleCopy(),
+    'toggle-theme':   () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
+    'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
+  }), [isMitrePickerOpen, isShortcutsOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, exportJSON, exportCSV, handleCopy]);
+
+  useKeyboardShortcuts(shortcutHandlers);
+
+  const currentFindingMeta = useMemo(() => selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] }, [selectedFindingId, getMetadata]);
 
   return (
     <div 
@@ -271,19 +296,19 @@ export default function App() {
       />
 
       {/* 1. TOP NAVBAR / HEADER */}
-      <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20">
+      <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
         {/* Brand */}
-        <div className="flex items-center space-x-2.5 my-auto">
+        <div className="flex items-center space-x-2.5">
           <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
             <Activity className="w-4.5 h-4.5 text-emerald-500" />
           </div>
-          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary flex items-center my-auto leading-none">
+          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary">
             EvidenceFlow
           </h1>
         </div>
 
         {/* Center: View Switcher */}
-        <div className="flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
+        <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
           <button 
             onClick={() => setActiveView('timeline')}
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
@@ -326,11 +351,10 @@ export default function App() {
           {/* Directory Intake Button */}
           <button 
             onClick={triggerDirectorySelect}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-medium transition-colors shadow-xs cursor-pointer"
-            title="Load directory and scan for forensic evidence"
+            className="p-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-xs cursor-pointer"
+            title="Load Directory"
           >
-            <FolderUp className="w-3.5 h-3.5" />
-            <span>Load Directory</span>
+            <FolderUp className="w-4 h-4" />
           </button>
 
           {/* Export Dropdown */}
@@ -338,14 +362,14 @@ export default function App() {
             <button 
               onClick={() => setShowExportMenu(!showExportMenu)}
               disabled={selectedArtifacts.length === 0}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors cursor-pointer ${
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                 selectedArtifacts.length > 0 
                   ? 'bg-bg-panel border-border-subtle text-text-primary hover:border-border-active' 
                   : 'bg-bg-base border-border-subtle text-text-muted opacity-50 cursor-not-allowed'
               }`}
+              title="Export selected findings"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export</span>
+              <Download className="w-4 h-4" />
             </button>
 
             {showExportMenu && (
@@ -367,6 +391,15 @@ export default function App() {
               </div>
             )}
           </div>
+
+          {/* Keyboard Shortcuts Button */}
+          <button 
+            onClick={() => setIsShortcutsOpen(true)}
+            className="p-2 rounded-lg bg-bg-panel border border-border-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            title="Keyboard shortcuts (Ctrl+/)"
+          >
+            <Keyboard className="w-4 h-4" />
+          </button>
 
           {/* Theme Toggle */}
           <button 
@@ -421,6 +454,7 @@ export default function App() {
               {/* Search / Filter Input */}
               <div className="flex items-center space-x-2">
                 <input 
+                  ref={filterInputRef}
                   type="text"
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
@@ -431,11 +465,10 @@ export default function App() {
                 {selectedArtifacts.length > 0 && (
                   <button
                     onClick={handleCopy}
-                    className="flex items-center space-x-1 px-2.5 py-1 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-xs text-text-primary transition-colors cursor-pointer"
-                    title="Copy selected JSON payload"
+                    className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
+                    title="copy json"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
-                    <span>{copied ? 'Copied' : 'Copy JSON'}</span>
                   </button>
                 )}
               </div>
@@ -814,6 +847,12 @@ export default function App() {
         onClose={closeDirModal}
         onScanTopLevel={handleScanTopLevel}
         onScanRecursive={handleScanRecursive}
+      />
+
+      {/* Keyboard Shortcuts Help Modal */}
+      <KeyboardShortcutsModal
+        isOpen={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
       />
 
       {/* MITRE ATT&CK Technique Picker Modal */}
