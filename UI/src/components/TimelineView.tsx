@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   Clock, 
   Calendar, 
@@ -26,6 +26,7 @@ interface TimelineViewProps {
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
+  onFilteredFindingsChange?: (findings: Finding[]) => void;
 }
 
 const TimelineViewInner: React.FC<TimelineViewProps> = ({
@@ -36,6 +37,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
+  onFilteredFindingsChange,
 }) => {
   const [filterText, setFilterText] = useState('');
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
@@ -114,6 +116,17 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
 
     return list;
   }, [derivedData.undatedFindings, selectedArtifactFilter, filterText]);
+
+  const currentFilteredFindings = useMemo(() => {
+    const dated = filteredEvents.map(e => e.rawFinding);
+    return [...dated, ...filteredUndated];
+  }, [filteredEvents, filteredUndated]);
+
+  useEffect(() => {
+    if (onFilteredFindingsChange) {
+      onFilteredFindingsChange(currentFilteredFindings);
+    }
+  }, [currentFilteredFindings, onFilteredFindingsChange]);
 
   // Group events by YYYY-MM-DD Date headers
   const groupedEvents = useMemo(() => {
