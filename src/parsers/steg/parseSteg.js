@@ -24,16 +24,25 @@ const IMAGE_FORMAT_LABELS = {
   IMAGE_GIF:  'GIF',
 };
 
+const MIME_TYPES = {
+  IMAGE_PNG:  'image/png',
+  IMAGE_JPEG: 'image/jpeg',
+  IMAGE_BMP:  'image/bmp',
+  IMAGE_GIF:  'image/gif',
+};
+
 /**
  * Decode an image buffer into pixel data using Canvas API.
  * Works in both main thread (HTMLCanvasElement) and worker (OffscreenCanvas).
  *
  * @param {ArrayBuffer} buffer
+ * @param {string} imageType
  * @returns {Promise<{ width: number, height: number, rgbaData: Uint8ClampedArray } | null>}
  */
-async function decodeImagePixels(buffer) {
+async function decodeImagePixels(buffer, imageType) {
   try {
-    const blob = new Blob([buffer]);
+    const mimeType = MIME_TYPES[imageType] || 'image/png';
+    const blob = new Blob([buffer], { type: mimeType });
     const bitmap = await createImageBitmap(blob);
     const { width, height } = bitmap;
 
@@ -136,7 +145,7 @@ export async function parseSteg(buffer, fileName, fileHash, imageType) {
   // 3. Decode image pixels for LSB analysis
   let pixelData = null;
   try {
-    pixelData = await decodeImagePixels(buffer);
+    pixelData = await decodeImagePixels(buffer, imageType);
     if (!pixelData) {
       result.errors.push({
         field: 'LSB',
@@ -244,7 +253,7 @@ export async function parseSteg(buffer, fileName, fileHash, imageType) {
           blue: lsbPlaneBlue,
         },
         // Store the original image blob URL for preview
-        imageBlob: new Blob([buffer]),
+        imageBlob: new Blob([buffer], { type: MIME_TYPES[imageType] || 'image/png' }),
       };
 
     } catch (lsbError) {
