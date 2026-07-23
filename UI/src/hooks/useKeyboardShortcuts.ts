@@ -37,9 +37,9 @@ export interface ShortcutDef {
  */
 export const SHORTCUTS: ShortcutDef[] = [
   // ── Navigation ──
-  { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '1', mod: true, shift: true },
-  { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '2', mod: true, shift: true },
-  { id: 'view-raw',        label: 'Switch to Raw Parsed view',      category: 'Navigation', key: '3', mod: true, shift: true },
+  { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '1' },
+  { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '2' },
+  { id: 'view-raw',        label: 'Switch to Raw Parsed view',      category: 'Navigation', key: '3' },
 
   // ── Evidence ──
   { id: 'load-files',      label: 'Load evidence files',           category: 'Evidence', key: 'o', mod: true },
