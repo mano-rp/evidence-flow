@@ -1,10 +1,9 @@
-Docs/*
-!Docs/project_architecture.md
-Docs/contract.md
+Docs/
 test/*
 !test/test-lnk.mjs
 !test/test-prefetch.mjs
 !test/test-mitre-recommendations.mjs
+!test/test-timeline-derivation.mjs
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md
