@@ -26,8 +26,10 @@ import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
 import { TechniqueBadge } from './components/TechniqueBadge';
+import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
 import { getTechniqueById } from './services/mitreService';
+import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
 
 export default function App() {
@@ -454,6 +456,7 @@ export default function App() {
                   showSourceColumn={selectedHashes.size > 1}
                   analystMetadata={analystMetadata}
                   onOpenMitrePicker={handleOpenMitrePicker}
+                  onAttachTechnique={attachTechnique}
                   onDetachTechnique={detachTechnique}
                 />
               ) : (
@@ -533,11 +536,11 @@ export default function App() {
                 </div>
 
                 {/* MITRE ATT&CK Techniques Section */}
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <label className="text-[10px] uppercase tracking-wider font-bold text-indigo-400 flex items-center gap-1.5">
                       <ShieldAlert className="w-3.5 h-3.5" />
-                      MITRE ATT&CK Techniques
+                      Attached ATT&CK Techniques
                     </label>
                     <button
                       type="button"
@@ -550,7 +553,7 @@ export default function App() {
                   </div>
 
                   {currentFindingMeta.mitreTechniques.length === 0 ? (
-                    <div className="p-3 border border-dashed border-border-subtle rounded-lg bg-bg-panel/40 text-center text-text-muted text-[11px] font-mono">
+                    <div className="p-2.5 border border-dashed border-border-subtle rounded-lg bg-bg-panel/40 text-center text-text-muted text-[11px] font-mono">
                       No ATT&CK techniques attached yet.
                     </div>
                   ) : (
@@ -564,6 +567,35 @@ export default function App() {
                       ))}
                     </div>
                   )}
+
+                  {/* Candidate Recommendations */}
+                  {activeFinding && selectedFindingId && (() => {
+                    const recs = getRecommendationsForFinding(
+                      activeFinding,
+                      selectedFindingId,
+                      currentFindingMeta.mitreTechniques
+                    );
+
+                    if (recs.length === 0) return null;
+
+                    return (
+                      <div className="space-y-2 pt-2 border-t border-border-subtle">
+                        <label className="text-[10px] uppercase tracking-wider font-bold text-amber-400 flex items-center gap-1.5">
+                          <span>⚡</span>
+                          <span>Candidate Recommendations ({recs.length})</span>
+                        </label>
+                        <div className="space-y-2">
+                          {recs.map(rec => (
+                            <RecommendationBadge
+                              key={rec.techniqueId}
+                              recommendation={rec}
+                              onAccept={(techId) => attachTechnique(selectedFindingId, techId)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Forensic Notes Section */}

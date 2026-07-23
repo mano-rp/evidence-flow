@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ShieldAlert, Plus } from 'lucide-react';
 import { TechniqueBadge } from './TechniqueBadge';
+import { RecommendationBadge } from './RecommendationBadge';
 import { getFindingId } from '../utils/findingUtils';
+import { getRecommendationsForFinding } from '../services/mitreRecommendationEngine';
 
 export interface Finding {
   timestamp: number | string | null;
@@ -23,6 +25,7 @@ interface TableViewProps {
   showSourceColumn?: boolean;
   analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
+  onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
 }
 
@@ -33,6 +36,7 @@ export const TableView: React.FC<TableViewProps> = ({
   showSourceColumn = false,
   analystMetadata = {},
   onOpenMitrePicker,
+  onAttachTechnique,
   onDetachTechnique,
 }) => {
   const formatTimestamp = (ts: number | string | null) => {
@@ -209,6 +213,7 @@ export const TableView: React.FC<TableViewProps> = ({
                 const isSelected = selectedFindingId === rowKey;
                 const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
                 const attachedTechs = meta.mitreTechniques || [];
+                const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
 
                 return (
                   <tr 
@@ -238,16 +243,23 @@ export const TableView: React.FC<TableViewProps> = ({
                     {/* MITRE ATT&CK Column */}
                     <td className="px-3 py-2 truncate max-w-0">
                       <div className="flex items-center gap-1 flex-wrap">
-                        {attachedTechs.length > 0 ? (
-                          attachedTechs.map(techId => (
-                            <TechniqueBadge
-                              key={techId}
-                              techniqueId={techId}
-                              size="sm"
-                              onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
-                            />
-                          ))
-                        ) : (
+                        {attachedTechs.map(techId => (
+                          <TechniqueBadge
+                            key={techId}
+                            techniqueId={techId}
+                            size="sm"
+                            onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
+                          />
+                        ))}
+                        {recommendations.map(rec => (
+                          <RecommendationBadge
+                            key={rec.techniqueId}
+                            recommendation={rec}
+                            size="sm"
+                            onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+                          />
+                        ))}
+                        {attachedTechs.length === 0 && recommendations.length === 0 && (
                           <button
                             type="button"
                             onClick={(e) => {
