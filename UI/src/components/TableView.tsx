@@ -1,5 +1,14 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ShieldAlert, Plus } from 'lucide-react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { 
+  ShieldAlert, 
+  Plus, 
+  ChevronDown, 
+  ChevronRight, 
+  ChevronUp, 
+  Copy, 
+  Check, 
+  FileCode 
+} from 'lucide-react';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
 import { getFindingId } from '../utils/findingUtils';
@@ -29,22 +38,320 @@ interface TableViewProps {
   onDetachTechnique?: (findingId: string, techId: string) => void;
 }
 
-const formatTimestamp = (ts: number | string | null) => {
+const ESTIMATED_ROW_HEIGHT = 44; // Estimated height of each table row in px
+const BUFFER_ROWS = 8; // Buffer rows rendered above and below viewport
+
+const formatTimestampRaw = (ts: number | string | null): string => {
   if (!ts) return '-';
-  if (typeof ts === 'number') {
-    return new Date(ts).toISOString();
-  }
-  return ts;
+  if (typeof ts === 'number') return new Date(ts).toISOString();
+  return String(ts);
 };
 
-const formatValue = (val: any) => {
+const formatValueRaw = (val: any): string => {
   if (val === null || val === undefined) return '-';
   if (typeof val === 'object') return JSON.stringify(val);
   return String(val);
 };
 
+const formatValueTruncated = (val: any): string => {
+  const raw = formatValueRaw(val);
+  if (raw.length > 55) {
+    return raw.slice(0, 52) + '...';
+  }
+  return raw;
+};
+
+// Map confidence levels to dot colors & tooltips
+const getConfidenceDot = (confidence?: string | null) => {
+  const conf = (confidence || 'HIGH').toUpperCase();
+  if (conf === 'HIGH') {
+    return {
+      colorClass: 'bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.7)]',
+      label: 'High Confidence',
+    };
+  }
+  if (conf === 'MEDIUM') {
+    return {
+      colorClass: 'bg-amber-400 shadow-[0_0_5px_rgba(251,191,36,0.7)]',
+      label: 'Medium Confidence',
+    };
+  }
+  if (conf === 'LOW') {
+    return {
+      colorClass: 'bg-rose-500 shadow-[0_0_5px_rgba(244,63,94,0.7)]',
+      label: 'Low Confidence',
+    };
+  }
+  return {
+    colorClass: 'bg-gray-400',
+    label: `Confidence: ${confidence || 'Unknown'}`,
+  };
+};
+
+// Forensics-optimized multi-line Timestamp Cell
+const TimestampCell: React.FC<{ timestamp: number | string | null }> = React.memo(({ timestamp }) => {
+  if (!timestamp) return <span className="text-text-muted/60 font-mono text-[11px]">-</span>;
+
+  let dateObj: Date | null = null;
+  let rawStr = '';
+
+  if (typeof timestamp === 'number') {
+    dateObj = new Date(timestamp);
+  } else {
+    rawStr = String(timestamp).trim();
+    const parsed = Date.parse(rawStr);
+    if (!isNaN(parsed)) {
+      dateObj = new Date(parsed);
+    }
+  }
+
+  if (dateObj && !isNaN(dateObj.getTime())) {
+    const iso = dateObj.toISOString(); // e.g. "2026-04-11T02:38:30.405Z"
+    const datePart = iso.slice(0, 10); // "2026-04-11"
+    const timePart = iso.slice(11, 19); // "02:38:30"
+    const msPart = iso.slice(19, 23);  // ".405"
+    const tzPart = iso.slice(23) || 'Z'; // "Z"
+
+    return (
+      <div className="flex flex-col leading-tight font-mono py-0.5 select-text">
+        <div className="flex items-center gap-1">
+          <span className="text-text-primary font-bold text-[11px] tracking-tight">{timePart}</span>
+          <span className="text-emerald-400 font-extrabold text-[10px]">{msPart}</span>
+          <span className="text-text-muted text-[9px] opacity-70 ml-0.5">{tzPart}</span>
+        </div>
+        <div className="text-text-muted text-[10px] font-medium tracking-tight">
+          {datePart}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="text-text-secondary font-mono text-[11px] truncate" title={rawStr}>
+      {rawStr}
+    </div>
+  );
+});
+
+// Single-Click Quick Copy Wrapper for Table Cells
+const CellWithCopy: React.FC<{
+  valueToCopy: string;
+  className?: string;
+  title?: string;
+  children: React.ReactNode;
+}> = React.memo(({ valueToCopy, className = '', title, children }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!valueToCopy || valueToCopy === '-') return;
+    navigator.clipboard.writeText(valueToCopy);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className={`group/cell relative flex items-center justify-between gap-1.5 w-full overflow-hidden ${className}`} title={title}>
+      <div className="truncate flex-1">
+        {children}
+      </div>
+      {valueToCopy && valueToCopy !== '-' && (
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="opacity-0 group-hover/cell:opacity-100 transition-opacity p-0.5 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 shrink-0 cursor-pointer"
+          title="Copy cell value"
+        >
+          {copied ? (
+            <span className="flex items-center gap-0.5 text-[9px] font-mono text-emerald-400 font-bold bg-emerald-500/20 px-1 py-0.2 rounded">
+              <Check className="w-2.5 h-2.5" />
+            </span>
+          ) : (
+            <Copy className="w-3 h-3" />
+          )}
+        </button>
+      )}
+    </div>
+  );
+});
+
+// Interactive Collapsible Syntax-Highlighted JSON Tree Node
+interface JsonTreeNodeProps {
+  name?: string;
+  value: any;
+  isLast?: boolean;
+  depth?: number;
+}
+
+const JsonTreeNode: React.FC<JsonTreeNodeProps> = React.memo(({ name, value, isLast = true, depth = 0 }) => {
+  const [isCollapsed, setIsCollapsed] = useState(depth > 1);
+
+  const isObject = value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isArray = Array.isArray(value);
+  const isComplex = isObject || isArray;
+
+  if (isComplex) {
+    const keys = isObject ? Object.keys(value) : [];
+    const length = isArray ? value.length : keys.length;
+    const openChar = isObject ? '{' : '[';
+    const closeChar = isObject ? '}' : ']';
+
+    return (
+      <div className="font-mono text-xs leading-relaxed select-text">
+        <div 
+          onClick={(e) => { e.stopPropagation(); setIsCollapsed(!isCollapsed); }}
+          className="inline-flex items-center gap-1 cursor-pointer hover:bg-bg-panel/60 px-1 py-0.5 rounded transition-colors group/json select-none"
+        >
+          <span className="text-text-muted group-hover/json:text-text-primary">
+            {isCollapsed ? <ChevronRight className="w-3 h-3 text-indigo-400" /> : <ChevronDown className="w-3 h-3 text-indigo-400" />}
+          </span>
+          {name && <span className="text-indigo-300 font-semibold">{name}: </span>}
+          <span className="text-text-secondary font-bold">{openChar}</span>
+          {isCollapsed && (
+            <span className="text-text-muted text-[10px] italic px-1.5 py-0.2 bg-bg-base/80 rounded border border-border-subtle/40 mx-1">
+              {length} {isArray ? 'items' : 'keys'}
+            </span>
+          )}
+          {isCollapsed && <span className="text-text-secondary font-bold">{closeChar}{!isLast && ','}</span>}
+        </div>
+
+        {!isCollapsed && (
+          <div className="ml-3 pl-2.5 border-l border-border-subtle/30 space-y-0.5 my-0.5">
+            {isArray
+              ? value.map((item: any, idx: number) => (
+                  <JsonTreeNode 
+                    key={idx} 
+                    value={item} 
+                    isLast={idx === value.length - 1} 
+                    depth={depth + 1} 
+                  />
+                ))
+              : keys.map((key: string, idx: number) => (
+                  <JsonTreeNode 
+                    key={key} 
+                    name={key} 
+                    value={value[key]} 
+                    isLast={idx === keys.length - 1} 
+                    depth={depth + 1} 
+                  />
+                ))}
+          </div>
+        )}
+
+        {!isCollapsed && (
+          <div className="text-text-secondary font-bold pl-4 select-none">
+            {closeChar}{!isLast && ','}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Primitive value rendering
+  let valueElement: React.ReactNode = null;
+  if (typeof value === 'string') {
+    valueElement = <span className="text-emerald-300 break-all">"{value}"</span>;
+  } else if (typeof value === 'number') {
+    valueElement = <span className="text-amber-400 font-bold">{value}</span>;
+  } else if (typeof value === 'boolean') {
+    valueElement = <span className="text-purple-400 font-bold">{String(value)}</span>;
+  } else if (value === null || value === undefined) {
+    valueElement = <span className="text-text-muted italic">null</span>;
+  } else {
+    valueElement = <span className="text-text-secondary">{String(value)}</span>;
+  }
+
+  return (
+    <div className="font-mono text-xs leading-relaxed py-0.5 select-text hover:bg-bg-panel/30 px-1 rounded transition-colors flex items-start gap-1">
+      {name && <span className="text-indigo-300 font-semibold shrink-0">{name}: </span>}
+      <span className="flex-1">{valueElement}{!isLast && <span className="text-text-muted font-bold">,</span>}</span>
+    </div>
+  );
+});
+
+// Lazy-Mounted Expanded Row Accordion Drawer
+const ExpandedRowDrawer: React.FC<{
+  finding: Finding;
+  meta: { noteText: string; mitreTechniques: string[] } | undefined;
+  colSpan: number;
+  onClose: () => void;
+}> = React.memo(({ finding, meta, colSpan, onClose }) => {
+  const [copied, setCopied] = useState(false);
+
+  const fullJsonString = useMemo(() => {
+    return JSON.stringify({
+      ...finding,
+      analystNotes: meta?.noteText || undefined,
+      mitreTechniques: meta?.mitreTechniques || undefined,
+    }, null, 2);
+  }, [finding, meta]);
+
+  const handleCopyJson = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(fullJsonString);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <tr className="bg-bg-panel/60 border-b border-border-subtle/80 animate-in fade-in duration-150">
+      <td colSpan={colSpan} className="p-3.5 select-text">
+        <div className="bg-bg-base border border-border-subtle rounded-lg p-3 space-y-3 shadow-inner">
+          {/* Drawer Header Toolbar */}
+          <div className="flex items-center justify-between border-b border-border-subtle/60 pb-2 font-mono text-xs">
+            <div className="flex items-center gap-2 flex-wrap">
+              <FileCode className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="font-bold text-text-primary text-xs uppercase tracking-wider">
+                Full Record Payload
+              </span>
+              <span className="px-2 py-0.5 rounded bg-bg-panel text-indigo-300 text-[10px] border border-border-subtle">
+                {finding.field}
+              </span>
+              {finding.fileName && (
+                <span className="px-2 py-0.5 rounded bg-bg-panel text-text-muted text-[10px] border border-border-subtle truncate max-w-[220px]">
+                  {finding.fileName}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleCopyJson}
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono rounded bg-bg-panel border border-border-subtle text-text-primary hover:border-emerald-500/50 hover:text-emerald-400 transition-colors cursor-pointer"
+                title="Copy formatted JSON to clipboard"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
+                <span>{copied ? 'Copied Full JSON' : 'Copy JSON'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClose();
+                }}
+                className="p-1 rounded bg-bg-panel border border-border-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                title="Collapse row details"
+              >
+                <ChevronUp className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Collapsible Syntax-Highlighted JSON Tree */}
+          <div className="max-h-80 overflow-y-auto p-2.5 bg-bg-surface/80 rounded border border-border-subtle/50 font-mono text-xs">
+            <JsonTreeNode value={finding} />
+          </div>
+        </div>
+      </td>
+    </tr>
+  );
+});
+
 interface FindingRowProps {
   finding: Finding;
+  index: number;
   isSelected: boolean;
   onSelectFinding?: (id: string, finding: Finding) => void;
   showSourceColumn: boolean;
@@ -53,10 +360,12 @@ interface FindingRowProps {
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
+  colSpan: number;
 }
 
 const FindingRowInner: React.FC<FindingRowProps> = ({
   finding,
+  index,
   isSelected,
   onSelectFinding,
   showSourceColumn,
@@ -65,92 +374,142 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
+  colSpan,
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   const attachedTechs = meta?.mitreTechniques || [];
   const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+  const confDot = getConfidenceDot(finding.confidence);
+
+  const toggleExpand = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsExpanded(prev => !prev);
+  };
 
   return (
-    <tr 
-      onClick={() => onSelectFinding?.(rowKey, finding)}
-      className={`transition-colors cursor-pointer group select-text ${
-        isSelected 
-          ? 'bg-bg-selected border-l border-border-selected' 
-          : 'hover:bg-bg-panel/40'
-      }`}
-    >
-      <td className="px-3 py-2 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors truncate max-w-0" title={formatTimestamp(finding.timestamp)}>
-        {formatTimestamp(finding.timestamp)}
-      </td>
-      {showSourceColumn && (
-        <td className="px-3 py-2 whitespace-nowrap text-text-muted truncate max-w-0" title={finding.fileName}>
-          {finding.fileName || '-'}
-        </td>
-      )}
-      <td className="px-3 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0" title={finding.field}>
-        {finding.field}
-      </td>
-      <td className="px-3 py-2 truncate text-text-secondary max-w-0" title={typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}>
-        {formatValue(finding.value)}
-      </td>
-
-      {/* MITRE ATT&CK Column */}
-      <td className="px-3 py-2 truncate max-w-0">
-        <div className="flex items-center gap-1 flex-wrap">
-          {attachedTechs.map(techId => (
-            <TechniqueBadge
-              key={techId}
-              techniqueId={techId}
-              size="sm"
-              onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
-            />
-          ))}
-          {recommendations.map(rec => (
-            <RecommendationBadge
-              key={rec.techniqueId}
-              recommendation={rec}
-              size="sm"
-              onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
-            />
-          ))}
-          {attachedTechs.length === 0 && recommendations.length === 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectFinding?.(rowKey, finding);
-                onOpenMitrePicker?.(rowKey, finding);
-              }}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100"
-              title="Attach MITRE ATT&CK technique"
-            >
-              <Plus className="w-2.5 h-2.5" />
-              <ShieldAlert className="w-2.5 h-2.5" />
-            </button>
-          )}
-        </div>
-      </td>
-
-      <td 
-        className="px-3 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors"
-        title={finding.significance || undefined}
+    <>
+      <tr 
+        onClick={() => onSelectFinding?.(rowKey, finding)}
+        className={`transition-colors cursor-pointer group select-text ${
+          isSelected 
+            ? 'bg-bg-selected border-l border-border-selected' 
+            : 'hover:bg-bg-panel/40'
+        }`}
       >
-        <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
-          {finding.significance || '-'}
-        </div>
-      </td>
-      <td className="px-3 py-2 whitespace-nowrap">
-        <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded ${
-          finding.confidence === 'HIGH' 
-            ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' 
-            : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-        }`}>
-          {finding.confidence}
-        </span>
-      </td>
-      <td className="px-3 py-2 whitespace-nowrap text-text-muted text-[11px]">
-        {finding.offset} / {finding.length}
-      </td>
-    </tr>
+        {/* Expand/Collapse Chevron Button Column */}
+        <td className="px-1 py-2 w-6 text-center text-text-muted hover:text-text-primary align-middle select-none" onClick={toggleExpand}>
+          <button 
+            type="button" 
+            className="p-0.5 rounded hover:bg-bg-panel transition-colors cursor-pointer inline-flex items-center justify-center"
+            title={isExpanded ? "Collapse row details" : "Expand row details"}
+          >
+            {isExpanded ? <ChevronDown className="w-3.5 h-3.5 text-emerald-400" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
+          </button>
+        </td>
+
+        {/* Serial Number & Vertically Centered Confidence Dot Column */}
+        <td className="px-1 py-2 whitespace-nowrap text-text-muted font-mono text-[11px] align-middle select-none">
+          <div className="flex items-center justify-end gap-1.5 h-full w-full my-auto" title={confDot.label}>
+            <span className="text-text-muted/80 font-medium leading-none">{index + 1}</span>
+            <span className={`inline-block w-1.5 h-1.5 rounded-full ${confDot.colorClass} shrink-0 self-center`} />
+          </div>
+        </td>
+
+        {/* Forensic Timestamp Column */}
+        <td className="px-2.5 py-2 whitespace-nowrap align-middle">
+          <CellWithCopy valueToCopy={formatTimestampRaw(finding.timestamp)}>
+            <TimestampCell timestamp={finding.timestamp} />
+          </CellWithCopy>
+        </td>
+
+        {/* Source File Column */}
+        {showSourceColumn && (
+          <td className="px-2.5 py-2 whitespace-nowrap text-text-muted truncate max-w-0 align-middle">
+            <CellWithCopy valueToCopy={finding.fileName || ''} title={finding.fileName}>
+              {finding.fileName || '-'}
+            </CellWithCopy>
+          </td>
+        )}
+
+        {/* Field Column */}
+        <td className="px-2.5 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0 align-middle">
+          <CellWithCopy valueToCopy={finding.field} title={finding.field}>
+            {finding.field}
+          </CellWithCopy>
+        </td>
+
+        {/* Truncated Value Column */}
+        <td className="px-2.5 py-2 truncate text-text-secondary max-w-0 align-middle">
+          <CellWithCopy valueToCopy={formatValueRaw(finding.value)} title={formatValueRaw(finding.value)}>
+            <span className="font-mono text-xs">{formatValueTruncated(finding.value)}</span>
+          </CellWithCopy>
+        </td>
+
+        {/* MITRE ATT&CK Column (Narrow) */}
+        <td className="px-2 py-2 truncate max-w-0 align-middle">
+          <div className="flex items-center gap-1 flex-wrap">
+            {attachedTechs.map(techId => (
+              <TechniqueBadge
+                key={techId}
+                techniqueId={techId}
+                size="sm"
+                onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
+              />
+            ))}
+            {recommendations.map(rec => (
+              <RecommendationBadge
+                key={rec.techniqueId}
+                recommendation={rec}
+                size="sm"
+                onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+              />
+            ))}
+            {attachedTechs.length === 0 && recommendations.length === 0 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectFinding?.(rowKey, finding);
+                  onOpenMitrePicker?.(rowKey, finding);
+                }}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100"
+                title="Attach MITRE ATT&CK technique"
+              >
+                <Plus className="w-2.5 h-2.5" />
+                <ShieldAlert className="w-2.5 h-2.5" />
+              </button>
+            )}
+          </div>
+        </td>
+
+        {/* Significance Column */}
+        <td className="px-2.5 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors align-middle">
+          <CellWithCopy valueToCopy={finding.significance || ''} title={finding.significance || undefined}>
+            <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
+              {finding.significance || '-'}
+            </div>
+          </CellWithCopy>
+        </td>
+
+        {/* Offset / Length Column */}
+        <td className="px-2.5 py-2 whitespace-nowrap text-text-muted text-[11px] align-middle">
+          <CellWithCopy valueToCopy={`${finding.offset} / ${finding.length}`}>
+            {finding.offset} / {finding.length}
+          </CellWithCopy>
+        </td>
+      </tr>
+
+      {/* LAZY MOUNTING: Render drawer payload ONLY when row is expanded */}
+      {isExpanded && (
+        <ExpandedRowDrawer 
+          finding={finding} 
+          meta={meta} 
+          colSpan={colSpan} 
+          onClose={() => setIsExpanded(false)} 
+        />
+      )}
+    </>
   );
 };
 
@@ -166,16 +525,70 @@ const TableViewInner: React.FC<TableViewProps> = ({
   onAttachTechnique,
   onDetachTechnique,
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [containerHeight, setContainerHeight] = useState(600);
+
+  // Measure scroll container height on mount and resize
+  useEffect(() => {
+    const updateHeight = () => {
+      if (scrollContainerRef.current) {
+        setContainerHeight(scrollContainerRef.current.clientHeight);
+      }
+    };
+    updateHeight();
+    window.addEventListener('resize', updateHeight);
+    return () => window.removeEventListener('resize', updateHeight);
+  }, []);
+
+  // Track scroll position for virtual windowing
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    setScrollTop(e.currentTarget.scrollTop);
+  }, []);
+
+  // Reset scroll to top when findings array changes
+  useEffect(() => {
+    setScrollTop(0);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [findings]);
+
+  // True Virtual Windowing: calculate exact slice range and spacer heights to unmount off-screen rows
+  const { startIndex, endIndex, paddingTop, paddingBottom } = useMemo(() => {
+    if (!findings || findings.length === 0) {
+      return { startIndex: 0, endIndex: 0, paddingTop: 0, paddingBottom: 0 };
+    }
+
+    const start = Math.max(0, Math.floor(scrollTop / ESTIMATED_ROW_HEIGHT) - BUFFER_ROWS);
+    const end = Math.min(findings.length, Math.ceil((scrollTop + containerHeight) / ESTIMATED_ROW_HEIGHT) + BUFFER_ROWS);
+
+    const topPad = start * ESTIMATED_ROW_HEIGHT;
+    const bottomPad = Math.max(0, (findings.length - end) * ESTIMATED_ROW_HEIGHT);
+
+    return {
+      startIndex: start,
+      endIndex: end,
+      paddingTop: topPad,
+      paddingBottom: bottomPad,
+    };
+  }, [findings, scrollTop, containerHeight]);
+
+  const visibleFindings = useMemo(() => {
+    return findings.slice(startIndex, endIndex);
+  }, [findings, startIndex, endIndex]);
+
   // State to track column widths
   const [colWidths, setColWidths] = useState<Record<string, number>>({
-    timestamp: 140,
-    sourceFile: 140,
-    field: 130,
-    value: 260,
-    mitre: 160,
-    significance: 180,
-    confidence: 85,
-    offsetLen: 85
+    expand: 24,
+    serial: 42,
+    timestamp: 130,
+    sourceFile: 125,
+    field: 120,
+    value: 220,
+    mitre: 95,
+    significance: 170,
+    offsetLen: 80
   });
 
   const startX = useRef<number>(0);
@@ -184,13 +597,15 @@ const TableViewInner: React.FC<TableViewProps> = ({
   const [activeResize, setActiveResize] = useState<{ colA: string; colB: string } | null>(null);
 
   const getVisibleCols = useCallback(() => {
-    const cols = ['timestamp'];
+    const cols = ['expand', 'serial', 'timestamp'];
     if (showSourceColumn) {
       cols.push('sourceFile');
     }
-    cols.push('field', 'value', 'mitre', 'significance', 'confidence', 'offsetLen');
+    cols.push('field', 'value', 'mitre', 'significance', 'offsetLen');
     return cols;
   }, [showSourceColumn]);
+
+  const totalColsCount = showSourceColumn ? 9 : 8;
 
   const startResize = useCallback((colKey: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -214,7 +629,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
 
     const handleMouseMove = (e: MouseEvent) => {
       let deltaX = e.clientX - startX.current;
-      const minWidth = 45;
+      const minWidth = 35;
       
       const maxDeltaForB = startWidthB.current - minWidth;
       const minDeltaForA = minWidth - startWidthA.current;
@@ -244,12 +659,26 @@ const TableViewInner: React.FC<TableViewProps> = ({
   const hasFindings = findings && findings.length > 0;
 
   return (
-    <div className="w-full flex-1 flex flex-col min-h-0 overflow-hidden rounded-lg border border-border-subtle bg-bg-surface">
-      <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0 relative">
+    <div className="w-full flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden rounded-lg border border-border-subtle bg-bg-surface">
+      <div 
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="overflow-x-auto overflow-y-auto flex-1 min-h-0 min-w-0 relative"
+      >
         <table className="w-full table-fixed border-collapse text-left text-xs font-sans">
           <thead className="sticky top-0 bg-bg-panel border-b border-border-subtle text-text-muted font-mono uppercase tracking-wider text-[10px] z-10 select-none">
             <tr>
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.timestamp}px` }} title="Timestamp">
+              <th className="w-6 px-1 py-2.5 font-semibold text-center" style={{ width: `${colWidths.expand}px` }}></th>
+              <th className="px-1 py-2.5 font-semibold relative truncate text-right pr-2" style={{ width: `${colWidths.serial}px` }} title="Serial Number & Confidence">
+                #
+                <div 
+                  onMouseDown={(e) => startResize('serial', e)}
+                  className="absolute right-0 top-0 h-full w-2 cursor-col-resize hover:bg-emerald-500/20 active:bg-emerald-500/40 transition-colors z-20 group"
+                >
+                  <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
+                </div>
+              </th>
+              <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.timestamp}px` }} title="Timestamp">
                 Timestamp
                 <div 
                   onMouseDown={(e) => startResize('timestamp', e)}
@@ -259,7 +688,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
                 </div>
               </th>
               {showSourceColumn && (
-                <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.sourceFile}px` }} title="Source File">
+                <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.sourceFile}px` }} title="Source File">
                   Source File
                   <div 
                     onMouseDown={(e) => startResize('sourceFile', e)}
@@ -269,7 +698,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
                   </div>
                 </th>
               )}
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.field}px` }} title="Field">
+              <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.field}px` }} title="Field">
                 Field
                 <div 
                   onMouseDown={(e) => startResize('field', e)}
@@ -278,7 +707,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.value}px` }} title="Value">
+              <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.value}px` }} title="Value">
                 Value
                 <div 
                   onMouseDown={(e) => startResize('value', e)}
@@ -287,8 +716,8 @@ const TableViewInner: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.mitre}px` }} title="MITRE ATT&CK">
-                MITRE ATT&CK
+              <th className="px-2 py-2.5 font-semibold relative truncate pr-2" style={{ width: `${colWidths.mitre}px` }} title="MITRE ATT&CK">
+                MITRE
                 <div 
                   onMouseDown={(e) => startResize('mitre', e)}
                   className="absolute right-0 top-0 h-full w-2 cursor-col-resize hover:bg-emerald-500/20 active:bg-emerald-500/40 transition-colors z-20 group"
@@ -296,7 +725,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.significance}px` }} title="Significance">
+              <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.significance}px` }} title="Significance">
                 Significance
                 <div 
                   onMouseDown={(e) => startResize('significance', e)}
@@ -305,29 +734,27 @@ const TableViewInner: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.confidence}px` }} title="Confidence">
-                Confidence
-                <div 
-                  onMouseDown={(e) => startResize('confidence', e)}
-                  className="absolute right-0 top-0 h-full w-2 cursor-col-resize hover:bg-emerald-500/20 active:bg-emerald-500/40 transition-colors z-20 group"
-                >
-                  <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
-                </div>
-              </th>
-              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.offsetLen}px` }} title="Offset/Len">
+              <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.offsetLen}px` }} title="Offset/Len">
                 Offset/Len
               </th>
             </tr>
           </thead>
           {hasFindings && (
             <tbody className="divide-y divide-border-subtle text-text-primary font-mono">
-              {findings.map((finding) => {
+              {paddingTop > 0 && (
+                <tr>
+                  <td colSpan={totalColsCount} style={{ height: `${paddingTop}px` }} className="p-0 border-none" />
+                </tr>
+              )}
+              {visibleFindings.map((finding, idx) => {
+                const actualIndex = startIndex + idx;
                 const rowKey = getFindingId(finding);
                 const isSelected = selectedFindingId === rowKey;
                 return (
                   <FindingRow 
                     key={rowKey}
                     finding={finding}
+                    index={actualIndex}
                     isSelected={isSelected}
                     onSelectFinding={onSelectFinding}
                     showSourceColumn={showSourceColumn}
@@ -336,9 +763,15 @@ const TableViewInner: React.FC<TableViewProps> = ({
                     onOpenMitrePicker={onOpenMitrePicker}
                     onAttachTechnique={onAttachTechnique}
                     onDetachTechnique={onDetachTechnique}
+                    colSpan={totalColsCount}
                   />
                 );
               })}
+              {paddingBottom > 0 && (
+                <tr>
+                  <td colSpan={totalColsCount} style={{ height: `${paddingBottom}px` }} className="p-0 border-none" />
+                </tr>
+              )}
             </tbody>
           )}
         </table>

@@ -616,7 +616,7 @@ export default function App() {
         
         {/* VIEW 1: RAW PARSED VIEW */}
         {activeView === 'raw' && (
-          <div className="flex-1 flex flex-col min-h-0 p-4 space-y-3 overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden">
             {/* View Sub-header / Filter Toolbar */}
             <div className="flex items-center justify-between shrink-0 font-mono">
               <div className="flex items-center space-x-3">
@@ -674,7 +674,7 @@ export default function App() {
             </div>
 
             {/* Content Area */}
-            <div className="flex-1 flex min-h-0 overflow-hidden">
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
               {artifacts.length === 0 ? (
                 <div className="w-full flex flex-col items-center justify-center p-8 border border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4">
                   <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
@@ -713,31 +713,35 @@ export default function App() {
 
         {/* VIEW 2: TIMELINE VIEW */}
         {activeView === 'timeline' && (
-          <TimelineView 
-            findings={combinedFindings}
-            selectedFindingId={selectedFindingId}
-            onSelectFinding={handleSelectFinding}
-            analystMetadata={analystMetadata}
-            onOpenMitrePicker={handleOpenMitrePicker}
-            onAttachTechnique={attachTechnique}
-            onDetachTechnique={detachTechnique}
-            onFilteredFindingsChange={setTimelineFilteredFindings}
-          />
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
+            <TimelineView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              onOpenMitrePicker={handleOpenMitrePicker}
+              onAttachTechnique={attachTechnique}
+              onDetachTechnique={detachTechnique}
+              onFilteredFindingsChange={setTimelineFilteredFindings}
+            />
+          </div>
         )}
 
         {/* VIEW 3: DENSITY VIEW */}
         {activeView === 'density' && (
-          <DensityView 
-            findings={combinedFindings}
-            selectedFindingId={selectedFindingId}
-            onSelectFinding={handleSelectFinding}
-            analystMetadata={analystMetadata}
-            onFilteredFindingsChange={setDensityFilteredFindings}
-          />
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
+            <DensityView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              onFilteredFindingsChange={setDensityFilteredFindings}
+            />
+          </div>
         )}
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
-        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-all duration-300 ease-in-out ${
+        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-all duration-300 ease-in-out will-change-[width] ${
           isNotesExpanded ? 'w-80 border-border-subtle' : 'w-0 border-transparent overflow-hidden'
         }`}>
           <div className="w-80 h-full flex flex-col overflow-hidden shrink-0">
