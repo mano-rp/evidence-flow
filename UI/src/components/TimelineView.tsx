@@ -28,7 +28,7 @@ interface TimelineViewProps {
   onDetachTechnique?: (findingId: string, techId: string) => void;
 }
 
-export const TimelineView: React.FC<TimelineViewProps> = ({
+const TimelineViewInner: React.FC<TimelineViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
@@ -530,3 +530,5 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     </div>
   );
 };
+
+export const TimelineView = React.memo(TimelineViewInner);
