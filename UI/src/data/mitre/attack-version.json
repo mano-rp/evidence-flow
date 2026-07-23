@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-07-23T12:51:01.161Z",
+  "stixObjectCount": 25843,
+  "techniqueCount": 697,
+  "parentTechniqueCount": 222,
+  "subTechniqueCount": 475,
+  "tacticCount": 15,
+  "fetchedAt": "2026-07-23T12:50:18.939Z",
+  "attackVersion": "STIX-2.1",
+  "datasetSizeBytes": 488297
+}
