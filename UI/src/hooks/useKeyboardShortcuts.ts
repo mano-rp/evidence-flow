@@ -37,19 +37,20 @@ export interface ShortcutDef {
  */
 export const SHORTCUTS: ShortcutDef[] = [
   // ── Navigation ──
-  { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '1', mod: true, shift: true },
-  { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '2', mod: true, shift: true },
-  { id: 'view-raw',        label: 'Switch to Raw Parsed view',      category: 'Navigation', key: '3', mod: true, shift: true },
+  { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '1' },
+  { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '2' },
+  { id: 'view-raw',        label: 'Switch to Raw Parsed view',      category: 'Navigation', key: '3' },
 
   // ── Evidence ──
   { id: 'load-files',      label: 'Load evidence files',           category: 'Evidence', key: 'o', mod: true },
   { id: 'load-directory',  label: 'Load evidence directory',       category: 'Evidence', key: 'o', mod: true, shift: true },
   { id: 'clear-all',       label: 'Clear all evidence & reset',    category: 'Evidence', key: 'Backspace', mod: true, shift: true },
-  { id: 'toggle-queue',    label: 'Toggle evidence queue panel',   category: 'Evidence', key: 'q', mod: true, shift: true },
+  { id: 'toggle-queue',    label: 'Toggle evidence queue panel',   category: 'Evidence', key: 'q' },
 
   // ── Analysis ──
-  { id: 'focus-filter',    label: 'Focus search / filter input',   category: 'Analysis', key: 'f', mod: true },
-  { id: 'toggle-notes',    label: 'Toggle analyst inspector panel', category: 'Analysis', key: 'i', mod: true, shift: true },
+  { id: 'focus-filter',    label: 'Focus search / filter input (active view or modal)', category: 'Analysis', key: 'k', mod: true },
+  { id: 'focus-filter-alt', label: 'Focus search / filter input (alt)', category: 'Analysis', key: '/' },
+  { id: 'toggle-notes',    label: 'Toggle analyst inspector panel', category: 'Analysis', key: 'i' },
   { id: 'close-panel',     label: 'Close panel / deselect finding', category: 'Analysis', key: 'Escape' },
 
   // ── Export ──
@@ -58,7 +59,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'copy-json',       label: 'Copy selected JSON to clipboard', category: 'Export', key: 'c', mod: true, shift: true },
 
   // ── Interface ──
-  { id: 'toggle-theme',    label: 'Toggle light / dark theme',     category: 'Interface', key: 't', mod: true, shift: true },
+  { id: 'toggle-theme',    label: 'Toggle light / dark theme',     category: 'Interface', key: 't' },
   { id: 'show-shortcuts',  label: 'Show keyboard shortcuts',       category: 'Interface', key: '/', mod: true },
 ];
 
@@ -159,8 +160,16 @@ export function useKeyboardShortcuts(
       const handler = handlersRef.current[def.id];
       if (!handler) continue;
 
+      // If user is focused on a text input / search box and presses Escape, defocus (blur) it first
+      if (def.key === 'Escape' && isTextInputFocused(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        (e.target as HTMLElement)?.blur();
+        (document.activeElement as HTMLElement)?.blur();
+        return;
+      }
+
       // For shortcuts that don't use a modifier, skip if user is typing in a text field
-      // Exception: Escape should always work
       if (!def.mod && def.key !== 'Escape' && isTextInputFocused(e)) continue;
 
       // For Ctrl+F (focus-filter), we want to override browser find

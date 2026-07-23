@@ -3,6 +3,7 @@ import { X, Keyboard, Command } from 'lucide-react';
 import { 
   getShortcutsByCategory, 
   formatShortcutDisplay,
+  getPrimaryModLabel,
   type ShortcutDef 
 } from '../hooks/useKeyboardShortcuts';
 
@@ -11,15 +12,31 @@ interface KeyboardShortcutsModalProps {
   onClose: () => void;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
-  'Navigation': '🧭',
-  'Evidence': '📁',
-  'Analysis': '🔍',
-  'Export': '📤',
-  'Interface': '🎨',
-};
-
 const ShortcutRow: React.FC<{ def: ShortcutDef }> = React.memo(({ def }) => {
+  if (def.id === 'focus-filter-alt') return null;
+
+  if (def.id === 'focus-filter') {
+    const modLabel = getPrimaryModLabel();
+    return (
+      <div className="flex items-center justify-between py-2 px-1 group">
+        <span className="text-xs text-text-primary font-sans">{def.label}</span>
+        <div className="flex items-center gap-1 font-mono">
+          <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium rounded bg-bg-base border border-border-subtle text-text-primary shadow-xs select-none">
+            {modLabel}
+          </kbd>
+          <span className="text-text-muted text-[10px] mx-0.5">+</span>
+          <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium rounded bg-bg-base border border-border-subtle text-text-primary shadow-xs select-none">
+            K
+          </kbd>
+          <span className="text-text-muted text-[11px] font-sans mx-1.5">or</span>
+          <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium rounded bg-bg-base border border-border-subtle text-text-primary shadow-xs select-none">
+            /
+          </kbd>
+        </div>
+      </div>
+    );
+  }
+
   const display = formatShortcutDisplay(def);
   const keys = display.split(' + ');
 
@@ -100,7 +117,6 @@ const KeyboardShortcutsModalInner: React.FC<KeyboardShortcutsModalProps> = ({
               <div key={category} className="space-y-1">
                 {/* Category Header */}
                 <div className="flex items-center gap-2 pb-1.5 mb-1 border-b border-border-subtle">
-                  <span className="text-sm">{CATEGORY_ICONS[category] || '⌨'}</span>
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-text-muted">
                     {category}
                   </span>
