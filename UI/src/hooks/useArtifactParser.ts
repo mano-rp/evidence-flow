@@ -1,6 +1,22 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { parseArtifact } from '../../../src/dispatcher.js';
+import { parseSteg } from '../../../src/parsers/steg/parseSteg.js';
+import { computeSHA256 } from '../../../src/utils/computeSHA256.js';
 import type { ParseStats } from '../components/ParsingAnalytics';
+
+function isImageFile(file: File, parseResult?: any): boolean {
+  if (parseResult?.artifactType === 'IMAGE_STEG') return true;
+  if (file.type && file.type.startsWith('image/')) return true;
+  const name = (file.name || '').toLowerCase();
+  return (
+    name.endsWith('.png') ||
+    name.endsWith('.jpg') ||
+    name.endsWith('.jpeg') ||
+    name.endsWith('.bmp') ||
+    name.endsWith('.gif') ||
+    name.endsWith('.webp')
+  );
+}
 
 export function useArtifactParser(onImageDetected?: () => void) {
   const [isDragging, setIsDragging] = useState(false);
@@ -79,7 +95,14 @@ export function useArtifactParser(onImageDetected?: () => void) {
         rawFile: file // Store raw File reference for Hex viewing and Reparsing
       };
 
-      if (resultWithStats.artifactType === 'IMAGE_STEG') {
+      if (isImageFile(file, parseResult)) {
+        if (parseResult.status === 'UNSUPPORTED' || parseResult.artifactType !== 'IMAGE_STEG') {
+          const buffer = await file.arrayBuffer();
+          const fileHash = parseResult.fileHash || await computeSHA256(buffer);
+          const stegResult = await parseSteg(buffer, file.name, fileHash, 'IMAGE_PNG');
+          Object.assign(resultWithStats, stegResult, { stats, fileSize: file.size, rawFile: file });
+        }
+
         setStegArtifacts(prev => {
           const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
           return [...filtered, resultWithStats];
