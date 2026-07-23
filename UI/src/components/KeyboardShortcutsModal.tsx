@@ -12,7 +12,13 @@ interface KeyboardShortcutsModalProps {
 }
 
 const ShortcutRow: React.FC<{ def: ShortcutDef }> = React.memo(({ def }) => {
-  const display = formatShortcutDisplay(def);
+  if (def.id === 'focus-filter-alt') return null;
+
+  let display = formatShortcutDisplay(def);
+  if (def.id === 'focus-filter') {
+    display = 'Ctrl + K or /';
+  }
+
   const keys = display.split(' + ');
 
   return (
