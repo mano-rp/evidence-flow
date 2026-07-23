@@ -108,9 +108,71 @@ export function useArtifactParser() {
     setIsDragging(false);
     dragCounter.current = 0;
 
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const filesArray = Array.from(e.dataTransfer.files);
-      await Promise.all(filesArray.map(file => processFile(file)));
+    if (e.dataTransfer.items && e.dataTransfer.items.length > 0) {
+      const items = Array.from(e.dataTransfer.items);
+      const entries = items.map(item => (item as any).webkitGetAsEntry()).filter(Boolean);
+      
+      const hasDirectory = entries.some(entry => entry.isDirectory);
+      
+      if (hasDirectory) {
+        setParsingCount(prev => prev + 1); // show loading state while reading entries
+        const files: File[] = [];
+        let rootDirName: string | null = null;
+
+        const traverseEntry = async (entry: any, pathPrefix: string = '') => {
+          if (entry.isFile) {
+            const file = await new Promise<File>((resolve, reject) => {
+              entry.file(resolve, reject);
+            });
+            const relPath = pathPrefix ? `${pathPrefix}/${file.name}` : file.name;
+            Object.defineProperty(file, 'webkitRelativePath', {
+              value: relPath,
+              writable: true,
+              configurable: true
+            });
+            files.push(file);
+          } else if (entry.isDirectory) {
+            if (!rootDirName) {
+              rootDirName = entry.name;
+            }
+            const newPrefix = pathPrefix ? `${pathPrefix}/${entry.name}` : entry.name;
+            const dirReader = entry.createReader();
+            
+            const readBatch = (): Promise<any[]> => {
+              return new Promise((resolve) => {
+                dirReader.readEntries(resolve, () => resolve([]));
+              });
+            };
+            
+            let batch = await readBatch();
+            while (batch.length > 0) {
+              for (const child of batch) {
+                await traverseEntry(child, newPrefix);
+              }
+              batch = await readBatch();
+            }
+          }
+        };
+
+        for (const entry of entries) {
+          await traverseEntry(entry);
+        }
+
+        setParsingCount(prev => Math.max(0, prev - 1));
+        
+        if (files.length > 0) {
+          setPendingFiles(files);
+          setPendingDirName(rootDirName || 'Dropped Folder');
+          setPendingDirHandle(null);
+          setIsDirModalOpen(true);
+        }
+      } else {
+        // Just files, parse immediately
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          const filesArray = Array.from(e.dataTransfer.files);
+          await Promise.all(filesArray.map(file => processFile(file)));
+        }
+      }
     }
   };
 
