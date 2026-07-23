@@ -26,6 +26,7 @@ import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
 import { TimelineView } from './components/TimelineView';
+import { DensityView } from './components/DensityView';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
@@ -480,17 +481,14 @@ export default function App() {
           />
         )}
 
-        {/* VIEW 3: DENSITY GRAPH PLACEHOLDER */}
+        {/* VIEW 3: DENSITY VIEW */}
         {activeView === 'density' && (
-          <div className="flex-1 p-6 flex flex-col items-center justify-center text-center font-mono text-xs space-y-3">
-            <Activity className="w-10 h-10 text-text-muted/40 stroke-[1.25]" />
-            <div className="space-y-1">
-              <h3 className="text-xs font-bold text-text-primary uppercase">Activity Density Graph</h3>
-              <p className="text-text-muted max-w-md text-[11px] leading-relaxed">
-                Analyzing event frequency distribution across execution timestamps.
-              </p>
-            </div>
-          </div>
+          <DensityView 
+            findings={combinedFindings}
+            selectedFindingId={selectedFindingId}
+            onSelectFinding={handleSelectFinding}
+            analystMetadata={analystMetadata}
+          />
         )}
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
