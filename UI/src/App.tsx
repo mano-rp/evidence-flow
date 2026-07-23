@@ -296,19 +296,19 @@ export default function App() {
       />
 
       {/* 1. TOP NAVBAR / HEADER */}
-      <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20">
+      <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
         {/* Brand */}
-        <div className="flex items-center space-x-2.5 my-auto">
+        <div className="flex items-center space-x-2.5">
           <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
             <Activity className="w-4.5 h-4.5 text-emerald-500" />
           </div>
-          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary flex items-center my-auto leading-none">
+          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary">
             EvidenceFlow
           </h1>
         </div>
 
         {/* Center: View Switcher */}
-        <div className="flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
+        <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
           <button 
             onClick={() => setActiveView('timeline')}
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
@@ -351,11 +351,10 @@ export default function App() {
           {/* Directory Intake Button */}
           <button 
             onClick={triggerDirectorySelect}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-medium transition-colors shadow-xs cursor-pointer"
-            title="Load directory and scan for forensic evidence"
+            className="p-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shadow-xs cursor-pointer"
+            title="Load Directory"
           >
-            <FolderUp className="w-3.5 h-3.5" />
-            <span>Load Directory</span>
+            <FolderUp className="w-4 h-4" />
           </button>
 
           {/* Export Dropdown */}
@@ -363,14 +362,14 @@ export default function App() {
             <button 
               onClick={() => setShowExportMenu(!showExportMenu)}
               disabled={selectedArtifacts.length === 0}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors cursor-pointer ${
+              className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                 selectedArtifacts.length > 0 
                   ? 'bg-bg-panel border-border-subtle text-text-primary hover:border-border-active' 
                   : 'bg-bg-base border-border-subtle text-text-muted opacity-50 cursor-not-allowed'
               }`}
+              title="Export selected findings"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export</span>
+              <Download className="w-4 h-4" />
             </button>
 
             {showExportMenu && (
@@ -466,11 +465,10 @@ export default function App() {
                 {selectedArtifacts.length > 0 && (
                   <button
                     onClick={handleCopy}
-                    className="flex items-center space-x-1 px-2.5 py-1 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-xs text-text-primary transition-colors cursor-pointer"
-                    title="Copy selected JSON payload"
+                    className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
+                    title="copy json"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
-                    <span>{copied ? 'Copied' : 'Copy JSON'}</span>
                   </button>
                 )}
               </div>
