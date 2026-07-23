@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Search, X, Plus, Check, ExternalLink, ShieldAlert, Filter } from 'lucide-react';
+import { Search, X, Plus, Check, ExternalLink, ShieldAlert, Filter, ChevronDown } from 'lucide-react';
 import { 
   searchTechniques, 
   getAllTactics, 
@@ -89,7 +89,7 @@ export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by ID (e.g. T1204), Name, Keyword..."
-              className="w-full pl-9 pr-8 py-2 bg-bg-dark border border-border-subtle rounded-lg text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-indigo-500 transition-colors font-mono"
+              className="w-full pl-9 pr-8 py-2 bg-bg-panel border border-border-subtle rounded-lg text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-indigo-500 transition-colors font-mono"
               autoFocus
             />
             {searchQuery && (
@@ -103,21 +103,28 @@ export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
             )}
           </div>
 
-          {/* Tactic Filter */}
-          <div className="relative flex items-center">
-            <Filter className="absolute left-3 w-3.5 h-3.5 text-text-muted pointer-events-none" />
+          {/* Tactic Filter Dropdown */}
+          <div className="relative flex items-center min-w-[180px]">
+            <Filter className="absolute left-3 w-3.5 h-3.5 text-text-muted pointer-events-none z-10" />
             <select
               value={selectedTactic}
               onChange={(e) => setSelectedTactic(e.target.value)}
-              className="pl-8 pr-8 py-2 bg-bg-dark border border-border-subtle rounded-lg text-xs text-text-primary focus:outline-none focus:border-indigo-500 cursor-pointer appearance-none font-mono"
+              className="w-full pl-8 pr-8 py-2 bg-bg-panel text-text-primary border border-border-subtle rounded-lg text-xs focus:outline-none focus:border-indigo-500 cursor-pointer appearance-none font-mono transition-colors"
             >
-              <option value="">All Tactics ({tactics.length})</option>
+              <option value="" className="bg-bg-panel text-text-primary font-mono">
+                All Tactics ({tactics.length})
+              </option>
               {tactics.map(t => (
-                <option key={t.shortName} value={t.shortName}>
+                <option 
+                  key={t.shortName} 
+                  value={t.shortName}
+                  className="bg-bg-panel text-text-primary font-mono"
+                >
                   {t.name}
                 </option>
               ))}
             </select>
+            <ChevronDown className="absolute right-2.5 w-3.5 h-3.5 text-text-muted pointer-events-none z-10" />
           </div>
         </div>
 
@@ -150,7 +157,7 @@ export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
                           {tech.fullName}
                         </span>
                         {tech.isSubtechnique && (
-                          <span className="text-[10px] font-mono text-text-muted bg-bg-dark px-1.5 py-0.5 rounded border border-border-subtle">
+                          <span className="text-[10px] font-mono text-text-muted bg-bg-base px-1.5 py-0.5 rounded border border-border-subtle">
                             Sub-technique of {tech.parentId}
                           </span>
                         )}
@@ -159,7 +166,7 @@ export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
                       {/* Tactics & Platforms */}
                       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                         {tech.tacticNames.map(tName => (
-                          <span key={tName} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-dark text-text-secondary border border-border-subtle">
+                          <span key={tName} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-bg-base text-text-secondary border border-border-subtle">
                             {tName}
                           </span>
                         ))}
@@ -237,7 +244,7 @@ export const MitrePickerModal: React.FC<MitrePickerModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded-lg bg-bg-dark border border-border-subtle text-text-primary hover:bg-bg-surface transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-bg-panel border border-border-subtle text-text-primary hover:bg-bg-surface transition-colors"
           >
             Done
           </button>

@@ -237,7 +237,7 @@ export default function App() {
           </div>
           <div>
             <h1 className="text-xs font-bold font-mono uppercase tracking-wider text-text-primary flex items-center gap-2">
-              DILE Workbench
+              EvidenceFlow
               <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-normal">
                 MITRE ATT&CK Integrated
               </span>
