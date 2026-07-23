@@ -11,14 +11,6 @@ interface KeyboardShortcutsModalProps {
   onClose: () => void;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
-  'Navigation': '🧭',
-  'Evidence': '📁',
-  'Analysis': '🔍',
-  'Export': '📤',
-  'Interface': '🎨',
-};
-
 const ShortcutRow: React.FC<{ def: ShortcutDef }> = React.memo(({ def }) => {
   const display = formatShortcutDisplay(def);
   const keys = display.split(' + ');
@@ -100,7 +92,6 @@ const KeyboardShortcutsModalInner: React.FC<KeyboardShortcutsModalProps> = ({
               <div key={category} className="space-y-1">
                 {/* Category Header */}
                 <div className="flex items-center gap-2 pb-1.5 mb-1 border-b border-border-subtle">
-                  <span className="text-sm">{CATEGORY_ICONS[category] || '⌨'}</span>
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-text-muted">
                     {category}
                   </span>
