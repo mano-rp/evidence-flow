@@ -230,6 +230,20 @@ export default function App() {
     );
   }), [combinedFindings, debouncedFilterText, analystMetadata]);
 
+  // View-scoped filtered findings state
+  const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
+  const [densityFilteredFindings, setDensityFilteredFindings] = useState<any[] | null>(null);
+
+  const currentViewFilteredFindings = useMemo(() => {
+    if (activeView === 'timeline' && timelineFilteredFindings !== null) {
+      return timelineFilteredFindings;
+    }
+    if (activeView === 'density' && densityFilteredFindings !== null) {
+      return densityFilteredFindings;
+    }
+    return filteredFindings;
+  }, [activeView, timelineFilteredFindings, densityFilteredFindings, filteredFindings]);
+
   const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
@@ -368,12 +382,12 @@ export default function App() {
       }
     } else if (scope === 'filtered') {
       if (format === 'json') {
-        downloadFindingsJSON(filteredFindings, `evidenceflow_filtered_export_${timestamp}.json`);
+        downloadFindingsJSON(currentViewFilteredFindings, `evidenceflow_filtered_export_${timestamp}.json`);
       } else {
-        downloadCSV(filteredFindings, `evidenceflow_filtered_export_${timestamp}.csv`);
+        downloadCSV(currentViewFilteredFindings, `evidenceflow_filtered_export_${timestamp}.csv`);
       }
     }
-  }, [selectedArtifacts, combinedFindings, artifacts, filteredFindings, downloadJSON, downloadFindingsJSON, downloadCSV]);
+  }, [selectedArtifacts, combinedFindings, artifacts, currentViewFilteredFindings, downloadJSON, downloadFindingsJSON, downloadCSV]);
 
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
   const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
@@ -554,11 +568,11 @@ export default function App() {
                 {/* Section 3: Current Filtered Results */}
                 <div className="py-1">
                   <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
-                    Current Filtered ({filteredFindings.length})
+                    Current Filtered ({currentViewFilteredFindings.length})
                   </div>
                   <button
                     onClick={() => handleExport('filtered', 'json')}
-                    disabled={filteredFindings.length === 0}
+                    disabled={currentViewFilteredFindings.length === 0}
                     className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
                   >
                     <Braces className="w-3.5 h-3.5 text-amber-500" />
@@ -566,7 +580,7 @@ export default function App() {
                   </button>
                   <button
                     onClick={() => handleExport('filtered', 'csv')}
-                    disabled={filteredFindings.length === 0}
+                    disabled={currentViewFilteredFindings.length === 0}
                     className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
                   >
                     <Table className="w-3.5 h-3.5 text-amber-500" />
@@ -707,6 +721,7 @@ export default function App() {
             onOpenMitrePicker={handleOpenMitrePicker}
             onAttachTechnique={attachTechnique}
             onDetachTechnique={detachTechnique}
+            onFilteredFindingsChange={setTimelineFilteredFindings}
           />
         )}
 
@@ -717,6 +732,7 @@ export default function App() {
             selectedFindingId={selectedFindingId}
             onSelectFinding={handleSelectFinding}
             analystMetadata={analystMetadata}
+            onFilteredFindingsChange={setDensityFilteredFindings}
           />
         )}
 
