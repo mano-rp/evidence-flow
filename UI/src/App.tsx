@@ -113,6 +113,9 @@ export default function App() {
   // Filter input ref for keyboard focus shortcut
   const filterInputRef = useRef<HTMLInputElement>(null);
 
+  // Export menu ref for click outside detection
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
   // Forensic Info Modal state
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [infoArtifact, setInfoArtifact] = useState<any>(null);
@@ -181,6 +184,21 @@ export default function App() {
       root.classList.remove('light-theme');
     }
   }, [theme]);
+
+  // Click outside listener for export menu
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setShowExportMenu(false);
+      }
+    };
+    if (showExportMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showExportMenu]);
 
   // Reset workspace
   const handleReset = useCallback(() => {
@@ -270,28 +288,77 @@ export default function App() {
     }
   }, [selectedFindingId, activeFinding]);
 
-  // Export handlers
-  const exportJSON = useCallback(() => {
-    if (selectedArtifacts.length === 0) return;
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(selectedArtifacts, null, 2));
+  // Helper for JSON download
+  const downloadJSON = useCallback((artifactsList: any[], filename: string) => {
+    const enrichedArtifacts = artifactsList.map(art => {
+      const enrichedFindings = art.findings.map((f: any) => {
+        const rowKey = getFindingId({
+          fileHash: art.fileHash,
+          artifactType: art.artifactType,
+          field: f.field,
+          offset: f.offset
+        });
+        const meta = analystMetadata[rowKey];
+        if (meta) {
+          return {
+            ...f,
+            analystNote: meta.noteText || '',
+            mitreTechniques: meta.mitreTechniques || []
+          };
+        }
+        return f;
+      });
+      return {
+        ...art,
+        findings: enrichedFindings
+      };
+    });
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(enrichedArtifacts, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `evidenceflow_export_${Date.now()}.json`);
+    downloadAnchor.setAttribute("download", filename);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  }, [selectedArtifacts]);
+  }, [analystMetadata]);
 
-  const exportCSV = useCallback(() => {
-    if (selectedArtifacts.length === 0) return;
-    const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length'];
+  // Helper for flat findings JSON download
+  const downloadFindingsJSON = useCallback((findingsList: any[], filename: string) => {
+    const enrichedFindings = findingsList.map(f => {
+      const rowKey = getFindingId(f);
+      const meta = analystMetadata[rowKey];
+      if (meta) {
+        return {
+          ...f,
+          analystNote: meta.noteText || '',
+          mitreTechniques: meta.mitreTechniques || []
+        };
+      }
+      return f;
+    });
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(enrichedFindings, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", filename);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    setShowExportMenu(false);
+  }, [analystMetadata]);
+
+  // Helper for CSV download
+  const downloadCSV = useCallback((findingsList: any[], filename: string) => {
+    const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length', 'Analyst Note'];
     const csvRows = [
       headers.join(','),
-      ...combinedFindings.map((row) => {
+      ...findingsList.map((row) => {
         const rowKey = getFindingId(row);
         const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
         const mitreStr = (meta.mitreTechniques || []).join('; ');
+        const noteStr = meta.noteText || '';
 
         return [
           `"${row.timestamp ? new Date(row.timestamp).toISOString() : ''}"`,
@@ -303,7 +370,8 @@ export default function App() {
           `"${row.significance.replace(/"/g, '""')}"`,
           `"${row.confidence}"`,
           row.offset,
-          row.length
+          row.length,
+          `"${noteStr.replace(/"/g, '""')}"`
         ].join(',');
       })
     ];
@@ -311,12 +379,43 @@ export default function App() {
     const dataStr = "data:text/csv;charset=utf-8," + encodeURIComponent(csvRows.join('\n'));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `evidenceflow_export_${Date.now()}.csv`);
+    downloadAnchor.setAttribute("download", filename);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  }, [selectedArtifacts, combinedFindings, analystMetadata]);
+  }, [analystMetadata]);
+
+  // Advanced export options handler
+  const handleExport = useCallback((scope: 'active' | 'all' | 'filtered', format: 'json' | 'csv') => {
+    const timestamp = Date.now();
+    if (scope === 'active') {
+      if (format === 'json') {
+        downloadJSON(selectedArtifacts, `evidenceflow_active_export_${timestamp}.json`);
+      } else {
+        downloadCSV(combinedFindings, `evidenceflow_active_export_${timestamp}.csv`);
+      }
+    } else if (scope === 'all') {
+      if (format === 'json') {
+        downloadJSON(artifacts, `evidenceflow_all_export_${timestamp}.json`);
+      } else {
+        const allFindingsList = artifacts.flatMap(art =>
+          art.findings.map((f: any) => ({
+            ...f,
+            fileHash: art.fileHash,
+            fileName: art.fileName
+          }))
+        );
+        downloadCSV(allFindingsList, `evidenceflow_all_export_${timestamp}.csv`);
+      }
+    } else if (scope === 'filtered') {
+      if (format === 'json') {
+        downloadFindingsJSON(filteredFindings, `evidenceflow_filtered_export_${timestamp}.json`);
+      } else {
+        downloadCSV(filteredFindings, `evidenceflow_filtered_export_${timestamp}.csv`);
+      }
+    }
+  }, [selectedArtifacts, combinedFindings, artifacts, filteredFindings, downloadJSON, downloadFindingsJSON, downloadCSV]);
 
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
   const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
@@ -327,7 +426,14 @@ export default function App() {
     'load-directory': () => triggerDirectorySelect(),
     'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
     'toggle-queue':   () => setIsQueueExpanded(prev => !prev),
-    'focus-filter':   () => filterInputRef.current?.focus(),
+    'focus-filter':   () => {
+      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      filterInputRef.current?.focus();
+    },
+    'focus-filter-alt': () => {
+      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      filterInputRef.current?.focus();
+    },
     'toggle-notes':   () => setIsNotesExpanded(prev => !prev),
     'close-panel':    () => {
       if (isMitrePickerOpen) return; // Let MitrePicker handle its own Escape
@@ -336,12 +442,12 @@ export default function App() {
       setSelectedFindingId(null);
       setActiveFinding(null);
     },
-    'export-json':    () => exportJSON(),
-    'export-csv':     () => exportCSV(),
+    'export-json':    () => handleExport('active', 'json'),
+    'export-csv':     () => handleExport('active', 'csv'),
     'copy-json':      () => handleCopy(),
     'toggle-theme':   () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
     'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
-  }), [isMitrePickerOpen, isShortcutsOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, exportJSON, exportCSV, handleCopy]);
+  }), [isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
 
   useKeyboardShortcuts(shortcutHandlers);
 
@@ -427,36 +533,88 @@ export default function App() {
           </button>
 
           {/* Export Dropdown */}
-          <div className="relative">
+          <div className="relative" ref={exportMenuRef}>
             <button 
               onClick={() => setShowExportMenu(!showExportMenu)}
-              disabled={selectedArtifacts.length === 0}
+              disabled={artifacts.length === 0}
               className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                selectedArtifacts.length > 0 
+                artifacts.length > 0 
                   ? 'bg-bg-panel border-border-subtle text-text-primary hover:border-border-active' 
                   : 'bg-bg-base border-border-subtle text-text-muted opacity-50 cursor-not-allowed'
               }`}
-              title="Export selected findings"
+              title="Export forensic findings"
             >
               <Download className="w-4 h-4" />
             </button>
 
             {showExportMenu && (
-              <div className="absolute right-0 mt-1 w-44 bg-bg-surface border border-border-subtle rounded-lg shadow-xl py-1 z-30 font-mono text-xs">
-                <button
-                  onClick={exportJSON}
-                  className="w-full text-left px-3 py-2 text-text-primary hover:bg-bg-panel flex items-center space-x-2"
-                >
-                  <Braces className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Export JSON</span>
-                </button>
-                <button
-                  onClick={exportCSV}
-                  className="w-full text-left px-3 py-2 text-text-primary hover:bg-bg-panel flex items-center space-x-2"
-                >
-                  <Table className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Export CSV</span>
-                </button>
+              <div className="absolute right-0 mt-1 w-56 bg-bg-surface border border-border-subtle rounded-lg shadow-xl py-1.5 z-30 font-mono text-xs text-text-primary divide-y divide-border-subtle">
+                {/* Section 1: Active Queue Items */}
+                <div className="py-1">
+                  <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
+                    Active Queue ({selectedArtifacts.length})
+                  </div>
+                  <button
+                    onClick={() => handleExport('active', 'json')}
+                    disabled={selectedArtifacts.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Braces className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Export JSON</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('active', 'csv')}
+                    disabled={selectedArtifacts.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Table className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+
+                {/* Section 2: All Loaded Artifacts */}
+                <div className="py-1">
+                  <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
+                    All Ingested ({artifacts.length})
+                  </div>
+                  <button
+                    onClick={() => handleExport('all', 'json')}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2"
+                  >
+                    <Braces className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Export All JSON</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('all', 'csv')}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2"
+                  >
+                    <Table className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Export All CSV</span>
+                  </button>
+                </div>
+
+                {/* Section 3: Current Filtered Results */}
+                <div className="py-1">
+                  <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
+                    Current Filtered ({filteredFindings.length})
+                  </div>
+                  <button
+                    onClick={() => handleExport('filtered', 'json')}
+                    disabled={filteredFindings.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Braces className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Export Filtered JSON</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('filtered', 'csv')}
+                    disabled={filteredFindings.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Table className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Export Filtered CSV</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -605,10 +763,11 @@ export default function App() {
         )}
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
-        <div className={`border-l border-border-subtle bg-bg-surface flex flex-col z-10 shrink-0 ${
-          isNotesExpanded ? 'w-80' : 'w-0 overflow-hidden'
+        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-all duration-300 ease-in-out ${
+          isNotesExpanded ? 'w-80 border-border-subtle' : 'w-0 border-transparent overflow-hidden'
         }`}>
-          {/* Panel Header */}
+          <div className="w-80 h-full flex flex-col overflow-hidden shrink-0">
+            {/* Panel Header */}
           <div className="h-10 px-4 border-b border-border-subtle bg-bg-panel flex items-center justify-between font-mono text-xs shrink-0 select-none">
             <div className="flex items-center space-x-2">
               <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
@@ -738,7 +897,8 @@ export default function App() {
             )}
           </div>
         </div>
-      </main>
+      </div>
+    </main>
 
       {/* 4. EVIDENCE QUEUE (COLLAPSIBLE BOTTOM AREA) */}
       <footer className="border-t border-border-subtle bg-bg-surface flex flex-col shrink-0 z-10 select-none">
