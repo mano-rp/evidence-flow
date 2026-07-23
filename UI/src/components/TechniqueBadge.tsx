@@ -9,7 +9,7 @@ interface TechniqueBadgeProps {
   size?: 'sm' | 'md';
 }
 
-export const TechniqueBadge: React.FC<TechniqueBadgeProps> = ({
+const TechniqueBadgeInner: React.FC<TechniqueBadgeProps> = ({
   techniqueId,
   onRemove,
   size = 'md'
@@ -85,3 +85,5 @@ export const TechniqueBadge: React.FC<TechniqueBadgeProps> = ({
     </div>
   );
 };
+
+export const TechniqueBadge = React.memo(TechniqueBadgeInner);

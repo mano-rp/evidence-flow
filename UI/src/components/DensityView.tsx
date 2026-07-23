@@ -23,7 +23,7 @@ interface DensityViewProps {
   analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
 }
 
-export const DensityView: React.FC<DensityViewProps> = ({
+const DensityViewInner: React.FC<DensityViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
@@ -390,3 +390,5 @@ export const DensityView: React.FC<DensityViewProps> = ({
     </div>
   );
 };
+
+export const DensityView = React.memo(DensityViewInner);

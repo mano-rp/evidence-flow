@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   Activity, 
   Loader2, 
@@ -19,10 +19,12 @@ import {
   Table,
   Braces,
   Copy,
-  ShieldAlert
+  ShieldAlert,
+  Keyboard
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
+import { useKeyboardShortcuts, type ShortcutHandlerMap } from './hooks/useKeyboardShortcuts';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
@@ -32,6 +34,8 @@ import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
 import { DirectoryScanModal } from './components/DirectoryScanModal';
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { useDebouncedValue } from './hooks/useDebouncedValue';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
@@ -93,6 +97,12 @@ export default function App() {
   // View state within Raw Parsed view
   const [rawViewMode, setRawViewMode] = useState<'grid' | 'json'>('grid');
 
+  // Keyboard shortcuts help modal state
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+
+  // Filter input ref for keyboard focus shortcut
+  const filterInputRef = useRef<HTMLInputElement>(null);
+
   // Sync document class with theme
   useEffect(() => {
     const root = window.document.documentElement;
@@ -103,44 +113,32 @@ export default function App() {
     }
   }, [theme]);
 
-  // Listen for Escape key to close the notes panel and reset active selected finding
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isMitrePickerOpen) {
-        setIsNotesExpanded(false);
-        setSelectedFindingId(null);
-        setActiveFinding(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMitrePickerOpen]);
-
   // Reset workspace
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     resetArtifacts();
     resetAllMetadata();
     setSelectedFindingId(null);
     setActiveFinding(null);
     setIsNotesExpanded(false);
-  };
+  }, [resetArtifacts, resetAllMetadata]);
 
   // Aggregate selected artifacts and combined findings
-  const selectedArtifacts = artifacts.filter(a => selectedHashes.has(a.fileHash));
+  const selectedArtifacts = useMemo(() => artifacts.filter(a => selectedHashes.has(a.fileHash)), [artifacts, selectedHashes]);
   
-  const combinedFindings = selectedArtifacts.flatMap(art => 
+  const combinedFindings = useMemo(() => selectedArtifacts.flatMap(art => 
     (art.findings || []).map((f: any) => ({
       ...f,
       fileHash: art.fileHash,
       fileName: art.fileName
     }))
-  );
+  ), [selectedArtifacts]);
 
   const [filterText, setFilterText] = useState('');
+  const debouncedFilterText = useDebouncedValue(filterText, 150);
 
-  const filteredFindings = combinedFindings.filter((finding) => {
-    if (!filterText) return true;
-    const query = filterText.toLowerCase().trim();
+  const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
+    if (!debouncedFilterText) return true;
+    const query = debouncedFilterText.toLowerCase().trim();
     
     const timestampStr = finding.timestamp ? new Date(finding.timestamp).toISOString().toLowerCase() : '';
     const filenameStr = finding.fileName ? finding.fileName.toLowerCase() : '';
@@ -185,15 +183,15 @@ export default function App() {
       offsetLenStr.includes(query) ||
       mitreMatch
     );
-  });
+  }), [combinedFindings, debouncedFilterText, analystMetadata]);
 
-  const handleSelectFinding = (id: string, finding: any) => {
+  const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
     setIsNotesExpanded(true); // Automatically expand the sidebar when clicked
-  };
+  }, []);
 
-  const handleOpenMitrePicker = (id?: string, finding?: any) => {
+  const handleOpenMitrePicker = useCallback((id?: string, finding?: any) => {
     const targetId = id || selectedFindingId;
     const targetFinding = finding || activeFinding;
     if (targetId) {
@@ -201,10 +199,10 @@ export default function App() {
       setMitrePickerFindingField(targetFinding?.field || '');
       setIsMitrePickerOpen(true);
     }
-  };
+  }, [selectedFindingId, activeFinding]);
 
   // Export handlers
-  const exportJSON = () => {
+  const exportJSON = useCallback(() => {
     if (selectedArtifacts.length === 0) return;
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(selectedArtifacts, null, 2));
     const downloadAnchor = document.createElement('a');
@@ -214,9 +212,9 @@ export default function App() {
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  };
+  }, [selectedArtifacts]);
 
-  const exportCSV = () => {
+  const exportCSV = useCallback(() => {
     if (selectedArtifacts.length === 0) return;
     const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length'];
     const csvRows = [
@@ -249,9 +247,36 @@ export default function App() {
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  };
+  }, [selectedArtifacts, combinedFindings, analystMetadata]);
 
-  const currentFindingMeta = selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] };
+  // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
+  const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
+    'view-timeline':  () => setActiveView('timeline'),
+    'view-density':   () => setActiveView('density'),
+    'view-raw':       () => setActiveView('raw'),
+    'load-files':     () => triggerFileSelect(),
+    'load-directory': () => triggerDirectorySelect(),
+    'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
+    'toggle-queue':   () => setIsQueueExpanded(prev => !prev),
+    'focus-filter':   () => filterInputRef.current?.focus(),
+    'toggle-notes':   () => setIsNotesExpanded(prev => !prev),
+    'close-panel':    () => {
+      if (isMitrePickerOpen) return; // Let MitrePicker handle its own Escape
+      if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
+      setIsNotesExpanded(false);
+      setSelectedFindingId(null);
+      setActiveFinding(null);
+    },
+    'export-json':    () => exportJSON(),
+    'export-csv':     () => exportCSV(),
+    'copy-json':      () => handleCopy(),
+    'toggle-theme':   () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
+    'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
+  }), [isMitrePickerOpen, isShortcutsOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, exportJSON, exportCSV, handleCopy]);
+
+  useKeyboardShortcuts(shortcutHandlers);
+
+  const currentFindingMeta = useMemo(() => selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] }, [selectedFindingId, getMetadata]);
 
   return (
     <div 
@@ -368,6 +393,15 @@ export default function App() {
             )}
           </div>
 
+          {/* Keyboard Shortcuts Button */}
+          <button 
+            onClick={() => setIsShortcutsOpen(true)}
+            className="p-2 rounded-lg bg-bg-panel border border-border-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            title="Keyboard shortcuts (Ctrl+/)"
+          >
+            <Keyboard className="w-4 h-4" />
+          </button>
+
           {/* Theme Toggle */}
           <button 
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -421,6 +455,7 @@ export default function App() {
               {/* Search / Filter Input */}
               <div className="flex items-center space-x-2">
                 <input 
+                  ref={filterInputRef}
                   type="text"
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
@@ -814,6 +849,12 @@ export default function App() {
         onClose={closeDirModal}
         onScanTopLevel={handleScanTopLevel}
         onScanRecursive={handleScanRecursive}
+      />
+
+      {/* Keyboard Shortcuts Help Modal */}
+      <KeyboardShortcutsModal
+        isOpen={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
       />
 
       {/* MITRE ATT&CK Technique Picker Modal */}

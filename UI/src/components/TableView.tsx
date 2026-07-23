@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ShieldAlert, Plus } from 'lucide-react';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
@@ -29,7 +29,7 @@ interface TableViewProps {
   onDetachTechnique?: (findingId: string, techId: string) => void;
 }
 
-export const TableView: React.FC<TableViewProps> = ({ 
+const TableViewInner: React.FC<TableViewProps> = ({ 
   findings,
   selectedFindingId,
   onSelectFinding,
@@ -39,19 +39,19 @@ export const TableView: React.FC<TableViewProps> = ({
   onAttachTechnique,
   onDetachTechnique,
 }) => {
-  const formatTimestamp = (ts: number | string | null) => {
+  const formatTimestamp = useCallback((ts: number | string | null) => {
     if (!ts) return '-';
     if (typeof ts === 'number') {
       return new Date(ts).toISOString();
     }
     return ts;
-  };
+  }, []);
 
-  const formatValue = (val: any) => {
+  const formatValue = useCallback((val: any) => {
     if (val === null || val === undefined) return '-';
     if (typeof val === 'object') return JSON.stringify(val);
     return String(val);
-  };
+  }, []);
 
   // State to track column widths
   const [colWidths, setColWidths] = useState<Record<string, number>>({
@@ -70,16 +70,16 @@ export const TableView: React.FC<TableViewProps> = ({
   const startWidthB = useRef<number>(0);
   const [activeResize, setActiveResize] = useState<{ colA: string; colB: string } | null>(null);
 
-  const getVisibleCols = () => {
+  const getVisibleCols = useCallback(() => {
     const cols = ['timestamp'];
     if (showSourceColumn) {
       cols.push('sourceFile');
     }
     cols.push('field', 'value', 'mitre', 'significance', 'confidence', 'offsetLen');
     return cols;
-  };
+  }, [showSourceColumn]);
 
-  const startResize = (colKey: string, e: React.MouseEvent) => {
+  const startResize = useCallback((colKey: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
@@ -94,7 +94,7 @@ export const TableView: React.FC<TableViewProps> = ({
     startWidthB.current = colWidths[colBKey];
     
     setActiveResize({ colA: colKey, colB: colBKey });
-  };
+  }, [getVisibleCols, colWidths]);
 
   useEffect(() => {
     if (!activeResize) return;
@@ -313,3 +313,5 @@ export const TableView: React.FC<TableViewProps> = ({
     </div>
   );
 };
+
+export const TableView = React.memo(TableViewInner);

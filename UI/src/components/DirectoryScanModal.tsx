@@ -1,3 +1,4 @@
+import React from 'react';
 import { Folder, FolderTree, X, ArrowRight } from 'lucide-react';
 
 interface DirectoryScanModalProps {
@@ -8,7 +9,7 @@ interface DirectoryScanModalProps {
   onScanRecursive: () => void;
 }
 
-export const DirectoryScanModal: React.FC<DirectoryScanModalProps> = ({
+const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
   isOpen,
   dirName,
   onClose,
@@ -121,3 +122,5 @@ export const DirectoryScanModal: React.FC<DirectoryScanModalProps> = ({
     </div>
   );
 };
+
+export const DirectoryScanModal = React.memo(DirectoryScanModalInner);
