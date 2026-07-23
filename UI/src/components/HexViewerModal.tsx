@@ -37,6 +37,13 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
       if (e.key === 'Escape') {
+        if (isTextInputFocused(e)) {
+          (e.target as HTMLElement)?.blur();
+          (document.activeElement as HTMLElement)?.blur();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onClose();

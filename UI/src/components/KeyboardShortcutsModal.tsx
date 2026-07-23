@@ -15,11 +15,29 @@ interface KeyboardShortcutsModalProps {
 const ShortcutRow: React.FC<{ def: ShortcutDef }> = React.memo(({ def }) => {
   if (def.id === 'focus-filter-alt') return null;
 
-  let display = formatShortcutDisplay(def);
   if (def.id === 'focus-filter') {
-    display = `${getPrimaryModLabel()} + K or /`;
+    const modLabel = getPrimaryModLabel();
+    return (
+      <div className="flex items-center justify-between py-2 px-1 group">
+        <span className="text-xs text-text-primary font-sans">{def.label}</span>
+        <div className="flex items-center gap-1 font-mono">
+          <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium rounded bg-bg-base border border-border-subtle text-text-primary shadow-xs select-none">
+            {modLabel}
+          </kbd>
+          <span className="text-text-muted text-[10px] mx-0.5">+</span>
+          <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium rounded bg-bg-base border border-border-subtle text-text-primary shadow-xs select-none">
+            K
+          </kbd>
+          <span className="text-text-muted text-[11px] font-sans mx-1.5">or</span>
+          <kbd className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[11px] font-mono font-medium rounded bg-bg-base border border-border-subtle text-text-primary shadow-xs select-none">
+            /
+          </kbd>
+        </div>
+      </div>
+    );
   }
 
+  const display = formatShortcutDisplay(def);
   const keys = display.split(' + ');
 
   return (

@@ -160,8 +160,16 @@ export function useKeyboardShortcuts(
       const handler = handlersRef.current[def.id];
       if (!handler) continue;
 
+      // If user is focused on a text input / search box and presses Escape, defocus (blur) it first
+      if (def.key === 'Escape' && isTextInputFocused(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        (e.target as HTMLElement)?.blur();
+        (document.activeElement as HTMLElement)?.blur();
+        return;
+      }
+
       // For shortcuts that don't use a modifier, skip if user is typing in a text field
-      // Exception: Escape should always work
       if (!def.mod && def.key !== 'Escape' && isTextInputFocused(e)) continue;
 
       // For Ctrl+F (focus-filter), we want to override browser find
