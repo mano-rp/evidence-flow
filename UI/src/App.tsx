@@ -27,6 +27,7 @@ import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
+import { getTechniqueById } from './services/mitreService';
 
 export default function App() {
   const {
@@ -122,7 +123,7 @@ export default function App() {
 
   const [filterText, setFilterText] = useState('');
 
-  const filteredFindings = combinedFindings.filter(finding => {
+  const filteredFindings = combinedFindings.filter((finding, idx) => {
     if (!filterText) return true;
     const query = filterText.toLowerCase().trim();
     
@@ -134,6 +135,31 @@ export default function App() {
     const confidenceStr = finding.confidence ? finding.confidence.toLowerCase() : '';
     const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
 
+    // MITRE ATT&CK Attached Tag Filtering
+    const rowKey = `${finding.fileHash || finding.artifactType}-${finding.field}-${finding.offset}-${idx}`;
+    const meta = analystMetadata[rowKey];
+    let mitreMatch = false;
+
+    if (meta && meta.mitreTechniques && meta.mitreTechniques.length > 0) {
+      for (const techId of meta.mitreTechniques) {
+        if (techId.toLowerCase().includes(query)) {
+          mitreMatch = true;
+          break;
+        }
+        const tech = getTechniqueById(techId);
+        if (tech) {
+          if (
+            tech.name.toLowerCase().includes(query) ||
+            tech.fullName.toLowerCase().includes(query) ||
+            tech.tacticNames.some(t => t.toLowerCase().includes(query))
+          ) {
+            mitreMatch = true;
+            break;
+          }
+        }
+      }
+    }
+
     return (
       timestampStr.includes(query) ||
       filenameStr.includes(query) ||
@@ -141,7 +167,8 @@ export default function App() {
       valueStr.includes(query) ||
       significanceStr.includes(query) ||
       confidenceStr.includes(query) ||
-      offsetLenStr.includes(query)
+      offsetLenStr.includes(query) ||
+      mitreMatch
     );
   });
 
@@ -230,22 +257,14 @@ export default function App() {
 
       {/* 1. TOP NAVBAR / HEADER */}
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20">
-        {/* Brand & Subtitle */}
-        <div className="flex items-center space-x-3">
-          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
-            <Activity className="w-4 h-4 text-emerald-500" />
+        {/* Brand */}
+        <div className="flex items-center space-x-2.5">
+          <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+            <Activity className="w-4.5 h-4.5 text-emerald-500" />
           </div>
-          <div>
-            <h1 className="text-xs font-bold font-mono uppercase tracking-wider text-text-primary flex items-center gap-2">
-              EvidenceFlow
-              <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-normal">
-                MITRE ATT&CK Integrated
-              </span>
-            </h1>
-            <p className="text-[10px] text-text-muted font-mono">
-              Browser-Native DFIR Forensic Workbench
-            </p>
-          </div>
+          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary leading-none">
+            EvidenceFlow
+          </h1>
         </div>
 
         {/* Center: View Switcher */}
