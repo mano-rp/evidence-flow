@@ -5,3 +5,4 @@ test/
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md
+data/mitre/raw/enterprise-attack.json
