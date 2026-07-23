@@ -40,6 +40,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '1' },
   { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '2' },
   { id: 'view-raw',        label: 'Switch to Raw Parsed view',      category: 'Navigation', key: '3' },
+  { id: 'view-steg',       label: 'Switch to Steganography view',   category: 'Navigation', key: '4' },
 
   // ── Evidence ──
   { id: 'load-files',      label: 'Load evidence files',           category: 'Evidence', key: 'o', mod: true },
