@@ -536,7 +536,7 @@ export default function App() {
         )}
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
-        <div className={`border-l border-border-subtle bg-bg-surface flex flex-col transition-all duration-300 z-10 shrink-0 ${
+        <div className={`border-l border-border-subtle bg-bg-surface flex flex-col z-10 shrink-0 ${
           isNotesExpanded ? 'w-80' : 'w-0 overflow-hidden'
         }`}>
           {/* Panel Header */}
@@ -646,11 +646,9 @@ export default function App() {
                   <label className="text-[10px] uppercase tracking-wider font-bold text-text-muted">
                     Analyst Observations & Notes
                   </label>
-                  <textarea 
-                    value={currentFindingMeta.noteText}
-                    onChange={(e) => updateNote(selectedFindingId!, e.target.value)}
-                    placeholder="Enter analyst observations, forensic context, or hypothesis..."
-                    className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
+                  <NotesTextArea 
+                    initialValue={currentFindingMeta.noteText}
+                    onSave={(val) => updateNote(selectedFindingId!, val)}
                   />
                   <div className="text-[10px] text-text-muted text-right">
                     Saved in local state
@@ -869,3 +867,26 @@ export default function App() {
     </div>
   );
 }
+
+interface NotesTextAreaProps {
+  initialValue: string;
+  onSave: (val: string) => void;
+}
+
+const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) => {
+  const [val, setVal] = useState(initialValue);
+
+  useEffect(() => {
+    setVal(initialValue);
+  }, [initialValue]);
+
+  return (
+    <textarea 
+      value={val}
+      onChange={(e) => setVal(e.target.value)}
+      onBlur={() => onSave(val)}
+      placeholder="Enter analyst observations, forensic context, or hypothesis..."
+      className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
+    />
+  );
+};
