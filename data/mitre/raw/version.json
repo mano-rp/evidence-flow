@@ -1,0 +1,9 @@
+{
+  "source": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json",
+  "stixType": "bundle",
+  "specVersion": "2.1",
+  "fetchedAt": "2026-07-23T12:50:18.939Z",
+  "objectCount": 25843,
+  "fileSizeBytes": 46656755,
+  "attackVersion": "STIX-2.1"
+}
