@@ -1,90 +1,92 @@
-import React, { useState } from 'react';
-import { Copy, Check, RefreshCw, Table, Braces } from 'lucide-react';
+import React from 'react';
+import { Copy, Check, Table, Braces } from 'lucide-react';
 import { TableView } from './TableView';
 
 interface ResultViewProps {
-  result: any;
-  copied: boolean;
-  onCopy: () => void;
-  onReset: () => void;
+  result?: any;
+  artifacts?: any[];
+  copied?: boolean;
+  onCopy?: () => void;
+  onReset?: () => void;
 }
 
 export const ResultView: React.FC<ResultViewProps> = ({
   result,
-  copied,
+  artifacts,
+  copied = false,
   onCopy,
-  onReset,
 }) => {
-  const [viewMode, setViewMode] = useState<'json' | 'table'>('json');
+  const [viewMode, setViewMode] = React.useState<'json' | 'table'>('json');
+
+  const displayData = artifacts && artifacts.length > 0 
+    ? (artifacts.length === 1 ? artifacts[0] : artifacts)
+    : result;
+
+  const findings = artifacts 
+    ? artifacts.flatMap(a => a.findings || [])
+    : (result?.findings || []);
+
+  if (!displayData) {
+    return (
+      <div className="p-6 text-center text-text-muted font-mono text-xs">
+        No artifact data selected.
+      </div>
+    );
+  }
 
   return (
-    <div className="w-full flex flex-col space-y-6 select-text animate-fade-in">
-      <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-[#222222] pb-6 space-y-4 md:space-y-0">
+    <div className="w-full flex-1 flex flex-col space-y-4 select-text animate-fade-in overflow-hidden">
+      <div className="flex items-center justify-between border-b border-border-subtle pb-3 shrink-0">
         <div className="space-y-1">
           <div className="flex items-center space-x-3">
-            <span className="text-lg font-medium font-mono text-[#E5E5E5] break-all">
-              {result.fileName}
+            <span className="text-sm font-medium font-mono text-text-primary">
+              {artifacts ? `${artifacts.length} Selected Artifact(s)` : displayData.fileName}
             </span>
-            {result.artifactType && (
-              <span className="px-2 py-0.5 text-[10px] font-bold font-mono tracking-wider bg-[#222] text-[#8E8E93] rounded uppercase">
-                {result.artifactType}
-              </span>
-            )}
-            <span className={`px-2 py-0.5 text-[10px] font-bold font-mono tracking-wider rounded uppercase ${
-              result.status === 'OK' ? 'bg-[#1b3d22]/30 text-[#4ade80]' : 
-              result.status === 'PARTIAL' ? 'bg-[#4b3c1a]/30 text-[#fbbf24]' : 
-              'bg-[#4c1d1d]/30 text-[#f87171]'
-            }`}>
-              {result.status}
-            </span>
-          </div>
-          <div className="text-xs font-mono text-[#8E8E93] break-all">
-            SHA-256: {result.fileHash}
           </div>
         </div>
         
         <div className="flex items-center space-x-2">
           <button
             onClick={() => setViewMode(viewMode === 'json' ? 'table' : 'json')}
-            className="inline-flex items-center justify-center p-2 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-mono rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle transition-colors cursor-pointer text-text-primary"
             title={viewMode === 'json' ? 'Switch to Table View' : 'Switch to JSON View'}
           >
             {viewMode === 'json' ? (
-              <Table className="w-4 h-4 text-[#8E8E93]" />
+              <>
+                <Table className="w-3.5 h-3.5 text-text-muted" />
+                <span>Table</span>
+              </>
             ) : (
-              <Braces className="w-4 h-4 text-[#8E8E93]" />
+              <>
+                <Braces className="w-3.5 h-3.5 text-text-muted" />
+                <span>JSON</span>
+              </>
             )}
           </button>
           
-          <button
-            onClick={onCopy}
-            className="inline-flex items-center justify-center p-2 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
-            title={copied ? 'Copied to clipboard' : 'Copy JSON'}
-          >
-            {copied ? (
-              <Check className="w-4 h-4 text-[#4ade80]" />
-            ) : (
-              <Copy className="w-4 h-4 text-[#8E8E93]" />
-            )}
-          </button>
-          
-          <button
-            onClick={onReset}
-            className="inline-flex items-center space-x-2 px-3 py-1.5 text-xs font-medium rounded bg-[#1C1C1C] hover:bg-[#242424] border border-[#2A2A2A] transition-colors cursor-pointer text-[#E5E5E5]"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-[#8E8E93]" />
-            <span>Parse New File</span>
-          </button>
+          {onCopy && (
+            <button
+              onClick={onCopy}
+              className="inline-flex items-center space-x-1.5 px-3 py-1.5 text-xs font-mono rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle transition-colors cursor-pointer text-text-primary"
+            >
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-text-muted" />
+              )}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="w-full">
+      <div className="w-full flex-1 min-h-0 overflow-hidden">
         {viewMode === 'json' ? (
-          <pre className="font-mono text-[13px] leading-relaxed overflow-auto h-[65vh] p-6 bg-[#161616] text-[#A9B2C3] rounded-lg border border-[#222222] whitespace-pre-wrap select-all">
-            {JSON.stringify(result, null, 2)}
+          <pre className="font-mono text-xs leading-relaxed overflow-auto h-full p-4 bg-bg-surface text-text-secondary rounded-lg border border-border-subtle whitespace-pre-wrap select-all">
+            {JSON.stringify(displayData, null, 2)}
           </pre>
         ) : (
-          <TableView findings={result.findings || []} />
+          <TableView findings={findings} />
         )}
       </div>
     </div>
