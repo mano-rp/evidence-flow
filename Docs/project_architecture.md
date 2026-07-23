@@ -276,35 +276,31 @@ interface ParserResult {
 
 ---
 
-## 15. Data-Generation Workflows (Planned)
+## 15. Data-Generation Workflows (Implemented)
 
-1. **Acquisition:** Executed via `node scripts/fetch-mitre-data.mjs`. Downloads official MITRE ATT&CK Enterprise STIX 2.1 JSON into `data/mitre/raw/enterprise-attack.json`.
-2. **Transformation:** Executed via `node scripts/build-mitre-db.mjs`. Parses STIX objects, strips unnecessary metadata, extracts technique IDs, names, descriptions, tactics, platforms, and sub-techniques, generating `src/data/mitre/attack-data.json`.
+1. **Acquisition:** Executed via `npm run fetch:mitre` (`node scripts/fetch-mitre-data.mjs`). Downloads official MITRE ATT&CK Enterprise STIX 2.1 JSON into `data/mitre/raw/enterprise-attack.json` (44.5 MB) and generates `data/mitre/raw/version.json`.
+2. **Transformation:** Executed via `npm run build:mitre` (`node scripts/build-mitre-db.mjs`). Parses STIX 2.1 objects, resolves tactics, strips raw STIX graphs, sanitizes descriptions, and extracts 697 techniques across 15 tactics into `UI/src/data/mitre/attack-data.json` (476 KB, 99% size reduction).
 
 ---
 
-## 16. MITRE ATT&CK Integration Architecture (Planned)
+## 16. MITRE ATT&CK Integration Architecture (Implemented: Local Pipeline + Manual Tagging)
 
 ```
-Official MITRE ATT&CK STIX 2.1 Source
+Official MITRE ATT&CK STIX 2.1 Source (github.com/mitre-attack/attack-stix-data)
                 ↓
 Immutable Raw Copy (data/mitre/raw/enterprise-attack.json)
                 ↓
 Build-Time Cleaning & Compact Transformation Pipeline (scripts/build-mitre-db.mjs)
                 ↓
-Compact Generated Runtime Dataset (src/data/mitre/attack-data.json)
+Compact Generated Runtime Dataset (UI/src/data/mitre/attack-data.json)
                 ↓
-Typed Local Search & Data Access Layer (src/services/mitreService.ts)
-        ┌───────┴───────┐
-        ▼               ▼
-Manual Technique   Deterministic Rule-Based
-Picker Modal       Recommendation Engine
-        │               │
-        └───────┬───────┘
-                ▼
-One-Click "+" Acceptance & Analyst Finding Association State
+Typed Local Search & Data Access Layer (UI/src/services/mitreService.ts)
                 ↓
-Integrated Display in TableView / Raw Parsed Inspector Drawer
+Manual Technique Picker Modal (MitrePickerModal.tsx)
+                ↓
+Analyst Finding Association State (useAnalystMetadata.ts)
+                ↓
+Integrated Badge Display in TableView & Inspector Drawer (TechniqueBadge.tsx)
 ```
 
 ---
