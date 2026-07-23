@@ -2,12 +2,17 @@ import React, { useState, useRef, useCallback } from 'react';
 import { parseArtifact } from '../../../src/dispatcher.js';
 import type { ParseStats } from '../components/ParsingAnalytics';
 
-export function useArtifactParser() {
+export function useArtifactParser(onImageDetected?: () => void) {
   const [isDragging, setIsDragging] = useState(false);
   const [parsingCount, setParsingCount] = useState(0);
   const isParsing = parsingCount > 0;
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [selectedHashes, setSelectedHashes] = useState<Set<string>>(new Set());
+  
+  // Dedicated temporal steganography state (bypasses main evidence queue)
+  const [stegArtifacts, setStegArtifacts] = useState<any[]>([]);
+  const [selectedStegHash, setSelectedStegHash] = useState<string | null>(null);
+
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [parseStats, setParseStats] = useState<ParseStats | null>(null);
@@ -74,16 +79,25 @@ export function useArtifactParser() {
         rawFile: file // Store raw File reference for Hex viewing and Reparsing
       };
 
-      setArtifacts(prev => {
-        const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
-        return [...filtered, resultWithStats];
-      });
+      if (resultWithStats.artifactType === 'IMAGE_STEG') {
+        setStegArtifacts(prev => {
+          const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
+          return [...filtered, resultWithStats];
+        });
+        setSelectedStegHash(resultWithStats.fileHash);
+        onImageDetected?.();
+      } else {
+        setArtifacts(prev => {
+          const filtered = prev.filter(a => a.fileHash !== resultWithStats.fileHash);
+          return [...filtered, resultWithStats];
+        });
 
-      setSelectedHashes(prev => {
-        const next = new Set(prev);
-        next.add(resultWithStats.fileHash);
-        return next;
-      });
+        setSelectedHashes(prev => {
+          const next = new Set(prev);
+          next.add(resultWithStats.fileHash);
+          return next;
+        });
+      }
     } catch (err: any) {
       const endTime = performance.now();
       setError(prev => prev ? `${prev}\nError parsing "${file.name}": ${err.message}` : `Error parsing "${file.name}": ${err.message}`);
@@ -269,9 +283,21 @@ export function useArtifactParser() {
     }
   }, [artifacts, selectedHashes]);
 
+  const removeStegArtifact = useCallback((hash: string) => {
+    setStegArtifacts(prev => prev.filter(a => a.fileHash !== hash));
+    setSelectedStegHash(prev => prev === hash ? null : prev);
+  }, []);
+
+  const clearStegArtifacts = useCallback(() => {
+    setStegArtifacts([]);
+    setSelectedStegHash(null);
+  }, []);
+
   const handleReset = useCallback(() => {
     setArtifacts([]);
     setSelectedHashes(new Set());
+    setStegArtifacts([]);
+    setSelectedStegHash(null);
     setError(null);
     setParseStats(null);
     setIsDragging(false);
@@ -328,6 +354,12 @@ export function useArtifactParser() {
     isParsing,
     artifacts,
     selectedHashes,
+    stegArtifacts,
+    selectedStegHash,
+    setSelectedStegHash,
+    removeStegArtifact,
+    clearStegArtifacts,
+    processFile,
     error,
     copied,
     parseStats,
