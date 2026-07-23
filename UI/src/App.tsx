@@ -23,7 +23,8 @@ import {
   Keyboard,
   Info,
   RotateCw,
-  Binary
+  Binary,
+  Eye,
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
@@ -33,6 +34,7 @@ import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
 import { TimelineView } from './components/TimelineView';
 import { DensityView } from './components/DensityView';
+import { StegVisualizer } from './components/StegVisualizer';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
@@ -51,6 +53,7 @@ export default function App() {
     isParsing,
     artifacts,
     selectedHashes,
+    error,
     copied,
     fileInputRef,
     directoryInputRef,
@@ -86,11 +89,17 @@ export default function App() {
   } = useAnalystMetadata();
 
   // Workbench view states
-  const [activeView, setActiveView] = useState<'timeline' | 'density' | 'raw'>('raw');
+  const [activeView, setActiveView] = useState<'timeline' | 'density' | 'raw' | 'steganography'>('raw');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+
+  // Steg-specific file input ref (filtered to image types)
+  const stegInputRef = useRef<HTMLInputElement>(null);
+  const triggerStegSelect = () => {
+    stegInputRef.current?.click();
+  };
 
   // Finding notes & selection states
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
@@ -130,8 +139,6 @@ export default function App() {
     setHexArtifact(art);
     setIsHexOpen(true);
   }, []);
-
-
 
   // Sync document class with theme
   useEffect(() => {
@@ -441,6 +448,14 @@ export default function App() {
         multiple
         className="hidden" 
       />
+      <input 
+        type="file"
+        ref={stegInputRef}
+        onChange={handleFileChange}
+        className="hidden"
+        multiple
+        accept="image/png,image/jpeg,image/bmp,image/gif,.png,.jpg,.jpeg,.bmp,.gif"
+      />
 
       {/* 1. TOP NAVBAR / HEADER */}
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
@@ -490,6 +505,21 @@ export default function App() {
           >
             <Table className="w-3.5 h-3.5" />
             <span>Raw Parsed</span>
+          </button>
+
+          {/* Subtle vertical separator */}
+          <span className="text-text-muted/40 select-none font-mono text-xs mx-1">|</span>
+
+          <button 
+            onClick={() => setActiveView('steganography')}
+            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
+              activeView === 'steganography' 
+                ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
+                : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Steganography</span>
           </button>
         </div>
 
@@ -611,6 +641,13 @@ export default function App() {
         </div>
       </header>
 
+      {/* Parsing Error Notification Banner */}
+      {error && (
+        <div className="bg-red-500/10 text-red-400 border-b border-red-500/20 px-4 py-2 font-mono text-xs flex items-center justify-between shrink-0">
+          <span>{error}</span>
+        </div>
+      )}
+
       {/* 2. MAIN WORKBENCH CANVAS */}
       <main className="flex-1 flex min-h-0 relative overflow-hidden">
         
@@ -688,7 +725,7 @@ export default function App() {
                       No Forensic Evidence Loaded
                     </h3>
                     <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                      Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), or EVTX event logs onto this window to begin local parsing.
+                      Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
                     </p>
                   </div>
                   <button
@@ -703,16 +740,28 @@ export default function App() {
                   </button>
                 </div>
               ) : rawViewMode === 'grid' ? (
-                <TableView 
-                  findings={filteredFindings}
-                  selectedFindingId={selectedFindingId}
-                  onSelectFinding={handleSelectFinding}
-                  showSourceColumn={selectedHashes.size > 1}
-                  analystMetadata={analystMetadata}
-                  onOpenMitrePicker={handleOpenMitrePicker}
-                  onAttachTechnique={attachTechnique}
-                  onDetachTechnique={detachTechnique}
-                />
+                <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
+                  {selectedArtifacts
+                    .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                    .map((a: any) => (
+                      <StegVisualizer
+                        key={a.fileHash}
+                        stegData={a._stegData}
+                        findings={a.findings || []}
+                      />
+                    ))
+                  }
+                  <TableView 
+                    findings={filteredFindings}
+                    selectedFindingId={selectedFindingId}
+                    onSelectFinding={handleSelectFinding}
+                    showSourceColumn={selectedHashes.size > 1}
+                    analystMetadata={analystMetadata}
+                    onOpenMitrePicker={handleOpenMitrePicker}
+                    onAttachTechnique={attachTechnique}
+                    onDetachTechnique={detachTechnique}
+                  />
+                </div>
               ) : (
                 <ResultView artifacts={selectedArtifacts} />
               )}
@@ -746,6 +795,84 @@ export default function App() {
               analystMetadata={analystMetadata}
               onFilteredFindingsChange={setDensityFilteredFindings}
             />
+          </div>
+        )}
+
+        {/* VIEW 4: STEGANOGRAPHY VIEW */}
+        {activeView === 'steganography' && (
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto">
+            {/* View Sub-header */}
+            <div className="flex items-center justify-between font-mono shrink-0">
+              <div className="flex items-center space-x-2">
+                <Eye className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                  Steganography Analysis & LSB Bit Plane Inspector
+                </h2>
+              </div>
+              <button
+                onClick={triggerStegSelect}
+                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors cursor-pointer flex items-center space-x-1.5"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Load Image Artifact</span>
+              </button>
+            </div>
+
+            {/* Steganography Content */}
+            {selectedArtifacts.filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData).length > 0 ? (
+              <div className="space-y-6">
+                {selectedArtifacts
+                  .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                  .map((a: any) => (
+                    <div key={a.fileHash} className="space-y-2">
+                      <div className="font-mono text-xs font-bold text-emerald-400 border-b border-border-subtle pb-1">
+                        {a.fileName} ({(a.fileSize / 1024).toFixed(1)} KB)
+                      </div>
+                      <StegVisualizer
+                        stegData={a._stegData}
+                        findings={a.findings || []}
+                      />
+                    </div>
+                  ))
+                }
+              </div>
+            ) : artifacts.filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData).length > 0 ? (
+              <div className="p-8 text-center font-mono text-xs bg-bg-surface border border-border-subtle rounded-xl space-y-3">
+                <p className="text-text-muted">
+                  Steganography image artifacts are loaded in the queue but not selected.
+                </p>
+                <p className="text-text-secondary">
+                  Please select one or more loaded image artifacts in the Evidence Queue at the bottom to inspect their LSB planes and EXIF metadata.
+                </p>
+              </div>
+            ) : (
+              <div
+                onClick={triggerStegSelect}
+                className="w-full flex-1 min-h-[300px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4 cursor-pointer hover:border-emerald-500/40 transition-all group select-none"
+              >
+                <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-all">
+                  <Eye className="w-7 h-7 text-emerald-400" />
+                </div>
+                <div className="space-y-1 font-mono">
+                  <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                    No Image Artifact Selected for Steganography Analysis
+                  </h3>
+                  <p className="text-xs text-text-muted max-w-md leading-relaxed">
+                    Load PNG, JPEG, BMP, or GIF image files to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    triggerStegSelect();
+                  }}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                >
+                  Select Image File
+                </button>
+              </div>
+            )}
           </div>
         )}
 
