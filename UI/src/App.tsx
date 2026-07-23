@@ -6,6 +6,7 @@ import {
   Moon, 
   Sun, 
   Upload, 
+  FolderUp,
   ChevronUp, 
   ChevronDown, 
   BookOpen, 
@@ -30,6 +31,7 @@ import { DensityView } from './components/DensityView';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
+import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
@@ -42,12 +44,20 @@ export default function App() {
     selectedHashes,
     copied,
     fileInputRef,
+    directoryInputRef,
+    isDirModalOpen,
+    pendingDirName,
     handleDragEnter,
     handleDragLeave,
     handleDragOver,
     handleDrop,
     handleFileChange,
+    handleDirectoryInputChange,
     triggerFileSelect,
+    triggerDirectorySelect,
+    closeDirModal,
+    handleScanTopLevel,
+    handleScanRecursive,
     handleCopy,
     handleReset: resetArtifacts,
     toggleArtifactSelect,
@@ -313,13 +323,14 @@ export default function App() {
 
         {/* Right Action Controls */}
         <div className="flex items-center space-x-2">
-          {/* File Intake Button */}
+          {/* Directory Intake Button */}
           <button 
-            onClick={triggerFileSelect}
+            onClick={triggerDirectorySelect}
             className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-medium transition-colors shadow-xs cursor-pointer"
+            title="Load directory and scan for forensic evidence"
           >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Load Evidence</span>
+            <FolderUp className="w-3.5 h-3.5" />
+            <span>Load Directory</span>
           </button>
 
           {/* Export Dropdown */}
@@ -786,6 +797,24 @@ export default function App() {
 
       {/* Drag & Drop Visual Overlay */}
       <DropOverlay isDragging={isDragging} />
+
+      {/* Hidden Directory Input */}
+      <input
+        type="file"
+        ref={directoryInputRef}
+        onChange={handleDirectoryInputChange}
+        className="hidden"
+        {...({ webkitdirectory: '', directory: '', multiple: true } as any)}
+      />
+
+      {/* Directory Scan Scope Options Modal */}
+      <DirectoryScanModal
+        isOpen={isDirModalOpen}
+        dirName={pendingDirName}
+        onClose={closeDirModal}
+        onScanTopLevel={handleScanTopLevel}
+        onScanRecursive={handleScanRecursive}
+      />
 
       {/* MITRE ATT&CK Technique Picker Modal */}
       {mitrePickerFindingId && (
