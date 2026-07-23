@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Search, X, Plus, Check, ExternalLink, ShieldAlert, Filter, ChevronDown } from 'lucide-react';
 import { 
   searchTechniques, 
@@ -26,6 +26,7 @@ const MitrePickerModalInner: React.FC<MitrePickerModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTactic, setSelectedTactic] = useState<string>('');
   const [expandedTechId, setExpandedTechId] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const tactics = useMemo(() => getAllTactics(), []);
 
@@ -37,20 +38,49 @@ const MitrePickerModalInner: React.FC<MitrePickerModalProps> = ({
     });
   }, [searchQuery, selectedTactic]);
 
+  const isTextInputFocused = (e: KeyboardEvent): boolean => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if ((e.target as HTMLElement)?.isContentEditable) return true;
+    return false;
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (!isOpen) return;
+      // Escape key defocuses active search input first; if not focused, closes modal
+      if (e.key === 'Escape') {
+        if (isTextInputFocused(e)) {
+          (e.target as HTMLElement)?.blur();
+          (document.activeElement as HTMLElement)?.blur();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
         onClose();
+        return;
+      }
+      const isModK = (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey));
+      const isSlash = (e.key === '/' && !isTextInputFocused(e));
+      if (isModK || isSlash) {
+        e.preventDefault();
+        e.stopPropagation();
+        searchInputRef.current?.focus();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs select-none"
+      onClick={onClose}
+    >
       <div 
         className="w-full max-w-3xl bg-bg-surface border border-border-subtle rounded-xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden font-sans animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
@@ -85,6 +115,7 @@ const MitrePickerModalInner: React.FC<MitrePickerModalProps> = ({
           <div className="relative flex-1 min-w-[240px]">
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-text-muted" />
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

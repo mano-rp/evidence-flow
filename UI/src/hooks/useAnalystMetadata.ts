@@ -60,6 +60,10 @@ export function useAnalystMetadata() {
     setMetadata({});
   }, []);
 
+  const restoreMetadata = useCallback((savedMeta: Record<string, AnalystFindingMetadata>) => {
+    setMetadata(savedMeta || {});
+  }, []);
+
   return {
     metadata,
     getMetadata,
@@ -67,5 +71,6 @@ export function useAnalystMetadata() {
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
+    restoreMetadata,
   };
 }

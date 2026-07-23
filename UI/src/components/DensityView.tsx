@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Activity, 
   Clock,
@@ -21,6 +21,7 @@ interface DensityViewProps {
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
   analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
+  onFilteredFindingsChange?: (findings: Finding[]) => void;
 }
 
 const DensityViewInner: React.FC<DensityViewProps> = ({
@@ -28,6 +29,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   selectedFindingId,
   onSelectFinding,
   analystMetadata = {},
+  onFilteredFindingsChange,
 }) => {
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
@@ -47,6 +49,24 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     if (!selectedBucketId) return densityData.buckets.find(b => b.totalCount > 0) || densityData.buckets[0] || null;
     return densityData.buckets.find(b => b.bucketId === selectedBucketId) || null;
   }, [densityData.buckets, selectedBucketId]);
+
+  const currentFilteredFindings = useMemo(() => {
+    let list = findings;
+    if (selectedArtifactFilter !== 'ALL') {
+      list = list.filter(f => (f.artifactType || 'OTHER').toUpperCase() === selectedArtifactFilter.toUpperCase());
+    }
+    if (selectedBucket) {
+      const bucketFindingIds = new Set(selectedBucket.findings.map(bf => getFindingId(bf)));
+      list = list.filter(f => bucketFindingIds.has(getFindingId(f)));
+    }
+    return list;
+  }, [findings, selectedArtifactFilter, selectedBucket]);
+
+  useEffect(() => {
+    if (onFilteredFindingsChange) {
+      onFilteredFindingsChange(currentFilteredFindings);
+    }
+  }, [currentFilteredFindings, onFilteredFindingsChange]);
 
   const getArtifactColor = (type: string) => {
     switch (type) {
@@ -107,6 +127,11 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               <option value="1w">1 Week</option>
               <option value="1mo">1 Month</option>
             </select>
+            {resolutionOverride && densityData.resolution !== resolutionOverride && (
+              <span className="text-amber-500 text-[10px] animate-pulse ml-2 font-mono">
+                (Adjusted to {densityData.resolution} to prevent freeze)
+              </span>
+            )}
           </div>
 
           {/* Artifact Filter Pills */}

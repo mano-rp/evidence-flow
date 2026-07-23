@@ -20,7 +20,10 @@ import {
   Braces,
   Copy,
   ShieldAlert,
-  Keyboard
+  Keyboard,
+  Info,
+  RotateCw,
+  Binary
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
@@ -36,6 +39,8 @@ import { MitrePickerModal } from './components/MitrePickerModal';
 import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
+import { ForensicInfoModal } from './components/ForensicInfoModal';
+import { HexViewerModal } from './components/HexViewerModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
@@ -66,6 +71,8 @@ export default function App() {
     handleReset: resetArtifacts,
     toggleArtifactSelect,
     removeArtifact,
+    handleReparse,
+    handleReparseAll,
   } = useArtifactParser();
 
   // Analyst Metadata (Notes & MITRE ATT&CK Associations)
@@ -103,6 +110,29 @@ export default function App() {
   // Filter input ref for keyboard focus shortcut
   const filterInputRef = useRef<HTMLInputElement>(null);
 
+  // Export menu ref for click outside detection
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  // Forensic Info Modal state
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [infoArtifact, setInfoArtifact] = useState<any>(null);
+
+  // Hex Viewer Modal state
+  const [isHexOpen, setIsHexOpen] = useState(false);
+  const [hexArtifact, setHexArtifact] = useState<any>(null);
+
+  const handleOpenInfo = useCallback((art: any) => {
+    setInfoArtifact(art);
+    setIsInfoOpen(true);
+  }, []);
+
+  const handleOpenHex = useCallback((art: any) => {
+    setHexArtifact(art);
+    setIsHexOpen(true);
+  }, []);
+
+
+
   // Sync document class with theme
   useEffect(() => {
     const root = window.document.documentElement;
@@ -112,6 +142,21 @@ export default function App() {
       root.classList.remove('light-theme');
     }
   }, [theme]);
+
+  // Click outside listener for export menu
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setShowExportMenu(false);
+      }
+    };
+    if (showExportMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showExportMenu]);
 
   // Reset workspace
   const handleReset = useCallback(() => {
@@ -185,6 +230,20 @@ export default function App() {
     );
   }), [combinedFindings, debouncedFilterText, analystMetadata]);
 
+  // View-scoped filtered findings state
+  const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
+  const [densityFilteredFindings, setDensityFilteredFindings] = useState<any[] | null>(null);
+
+  const currentViewFilteredFindings = useMemo(() => {
+    if (activeView === 'timeline' && timelineFilteredFindings !== null) {
+      return timelineFilteredFindings;
+    }
+    if (activeView === 'density' && densityFilteredFindings !== null) {
+      return densityFilteredFindings;
+    }
+    return filteredFindings;
+  }, [activeView, timelineFilteredFindings, densityFilteredFindings, filteredFindings]);
+
   const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
@@ -201,28 +260,77 @@ export default function App() {
     }
   }, [selectedFindingId, activeFinding]);
 
-  // Export handlers
-  const exportJSON = useCallback(() => {
-    if (selectedArtifacts.length === 0) return;
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(selectedArtifacts, null, 2));
+  // Helper for JSON download
+  const downloadJSON = useCallback((artifactsList: any[], filename: string) => {
+    const enrichedArtifacts = artifactsList.map(art => {
+      const enrichedFindings = art.findings.map((f: any) => {
+        const rowKey = getFindingId({
+          fileHash: art.fileHash,
+          artifactType: art.artifactType,
+          field: f.field,
+          offset: f.offset
+        });
+        const meta = analystMetadata[rowKey];
+        if (meta) {
+          return {
+            ...f,
+            analystNote: meta.noteText || '',
+            mitreTechniques: meta.mitreTechniques || []
+          };
+        }
+        return f;
+      });
+      return {
+        ...art,
+        findings: enrichedFindings
+      };
+    });
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(enrichedArtifacts, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `evidenceflow_export_${Date.now()}.json`);
+    downloadAnchor.setAttribute("download", filename);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  }, [selectedArtifacts]);
+  }, [analystMetadata]);
 
-  const exportCSV = useCallback(() => {
-    if (selectedArtifacts.length === 0) return;
-    const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length'];
+  // Helper for flat findings JSON download
+  const downloadFindingsJSON = useCallback((findingsList: any[], filename: string) => {
+    const enrichedFindings = findingsList.map(f => {
+      const rowKey = getFindingId(f);
+      const meta = analystMetadata[rowKey];
+      if (meta) {
+        return {
+          ...f,
+          analystNote: meta.noteText || '',
+          mitreTechniques: meta.mitreTechniques || []
+        };
+      }
+      return f;
+    });
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(enrichedFindings, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", filename);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    setShowExportMenu(false);
+  }, [analystMetadata]);
+
+  // Helper for CSV download
+  const downloadCSV = useCallback((findingsList: any[], filename: string) => {
+    const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length', 'Analyst Note'];
     const csvRows = [
       headers.join(','),
-      ...combinedFindings.map((row) => {
+      ...findingsList.map((row) => {
         const rowKey = getFindingId(row);
         const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
         const mitreStr = (meta.mitreTechniques || []).join('; ');
+        const noteStr = meta.noteText || '';
 
         return [
           `"${row.timestamp ? new Date(row.timestamp).toISOString() : ''}"`,
@@ -234,7 +342,8 @@ export default function App() {
           `"${row.significance.replace(/"/g, '""')}"`,
           `"${row.confidence}"`,
           row.offset,
-          row.length
+          row.length,
+          `"${noteStr.replace(/"/g, '""')}"`
         ].join(',');
       })
     ];
@@ -242,12 +351,43 @@ export default function App() {
     const dataStr = "data:text/csv;charset=utf-8," + encodeURIComponent(csvRows.join('\n'));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `evidenceflow_export_${Date.now()}.csv`);
+    downloadAnchor.setAttribute("download", filename);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
     setShowExportMenu(false);
-  }, [selectedArtifacts, combinedFindings, analystMetadata]);
+  }, [analystMetadata]);
+
+  // Advanced export options handler
+  const handleExport = useCallback((scope: 'active' | 'all' | 'filtered', format: 'json' | 'csv') => {
+    const timestamp = Date.now();
+    if (scope === 'active') {
+      if (format === 'json') {
+        downloadJSON(selectedArtifacts, `evidenceflow_active_export_${timestamp}.json`);
+      } else {
+        downloadCSV(combinedFindings, `evidenceflow_active_export_${timestamp}.csv`);
+      }
+    } else if (scope === 'all') {
+      if (format === 'json') {
+        downloadJSON(artifacts, `evidenceflow_all_export_${timestamp}.json`);
+      } else {
+        const allFindingsList = artifacts.flatMap(art =>
+          art.findings.map((f: any) => ({
+            ...f,
+            fileHash: art.fileHash,
+            fileName: art.fileName
+          }))
+        );
+        downloadCSV(allFindingsList, `evidenceflow_all_export_${timestamp}.csv`);
+      }
+    } else if (scope === 'filtered') {
+      if (format === 'json') {
+        downloadFindingsJSON(currentViewFilteredFindings, `evidenceflow_filtered_export_${timestamp}.json`);
+      } else {
+        downloadCSV(currentViewFilteredFindings, `evidenceflow_filtered_export_${timestamp}.csv`);
+      }
+    }
+  }, [selectedArtifacts, combinedFindings, artifacts, currentViewFilteredFindings, downloadJSON, downloadFindingsJSON, downloadCSV]);
 
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
   const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
@@ -258,7 +398,14 @@ export default function App() {
     'load-directory': () => triggerDirectorySelect(),
     'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
     'toggle-queue':   () => setIsQueueExpanded(prev => !prev),
-    'focus-filter':   () => filterInputRef.current?.focus(),
+    'focus-filter':   () => {
+      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      filterInputRef.current?.focus();
+    },
+    'focus-filter-alt': () => {
+      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      filterInputRef.current?.focus();
+    },
     'toggle-notes':   () => setIsNotesExpanded(prev => !prev),
     'close-panel':    () => {
       if (isMitrePickerOpen) return; // Let MitrePicker handle its own Escape
@@ -267,12 +414,12 @@ export default function App() {
       setSelectedFindingId(null);
       setActiveFinding(null);
     },
-    'export-json':    () => exportJSON(),
-    'export-csv':     () => exportCSV(),
+    'export-json':    () => handleExport('active', 'json'),
+    'export-csv':     () => handleExport('active', 'csv'),
     'copy-json':      () => handleCopy(),
     'toggle-theme':   () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
     'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
-  }), [isMitrePickerOpen, isShortcutsOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, exportJSON, exportCSV, handleCopy]);
+  }), [isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
 
   useKeyboardShortcuts(shortcutHandlers);
 
@@ -358,36 +505,88 @@ export default function App() {
           </button>
 
           {/* Export Dropdown */}
-          <div className="relative">
+          <div className="relative" ref={exportMenuRef}>
             <button 
               onClick={() => setShowExportMenu(!showExportMenu)}
-              disabled={selectedArtifacts.length === 0}
+              disabled={artifacts.length === 0}
               className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                selectedArtifacts.length > 0 
+                artifacts.length > 0 
                   ? 'bg-bg-panel border-border-subtle text-text-primary hover:border-border-active' 
                   : 'bg-bg-base border-border-subtle text-text-muted opacity-50 cursor-not-allowed'
               }`}
-              title="Export selected findings"
+              title="Export forensic findings"
             >
               <Download className="w-4 h-4" />
             </button>
 
             {showExportMenu && (
-              <div className="absolute right-0 mt-1 w-44 bg-bg-surface border border-border-subtle rounded-lg shadow-xl py-1 z-30 font-mono text-xs">
-                <button
-                  onClick={exportJSON}
-                  className="w-full text-left px-3 py-2 text-text-primary hover:bg-bg-panel flex items-center space-x-2"
-                >
-                  <Braces className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Export JSON</span>
-                </button>
-                <button
-                  onClick={exportCSV}
-                  className="w-full text-left px-3 py-2 text-text-primary hover:bg-bg-panel flex items-center space-x-2"
-                >
-                  <Table className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Export CSV</span>
-                </button>
+              <div className="absolute right-0 mt-1 w-56 bg-bg-surface border border-border-subtle rounded-lg shadow-xl py-1.5 z-30 font-mono text-xs text-text-primary divide-y divide-border-subtle">
+                {/* Section 1: Active Queue Items */}
+                <div className="py-1">
+                  <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
+                    Active Queue ({selectedArtifacts.length})
+                  </div>
+                  <button
+                    onClick={() => handleExport('active', 'json')}
+                    disabled={selectedArtifacts.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Braces className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Export JSON</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('active', 'csv')}
+                    disabled={selectedArtifacts.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Table className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Export CSV</span>
+                  </button>
+                </div>
+
+                {/* Section 2: All Loaded Artifacts */}
+                <div className="py-1">
+                  <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
+                    All Ingested ({artifacts.length})
+                  </div>
+                  <button
+                    onClick={() => handleExport('all', 'json')}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2"
+                  >
+                    <Braces className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Export All JSON</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('all', 'csv')}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2"
+                  >
+                    <Table className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Export All CSV</span>
+                  </button>
+                </div>
+
+                {/* Section 3: Current Filtered Results */}
+                <div className="py-1">
+                  <div className="px-3 py-0.5 text-[9px] uppercase tracking-wider font-bold text-text-muted select-none">
+                    Current Filtered ({currentViewFilteredFindings.length})
+                  </div>
+                  <button
+                    onClick={() => handleExport('filtered', 'json')}
+                    disabled={currentViewFilteredFindings.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Braces className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Export Filtered JSON</span>
+                  </button>
+                  <button
+                    onClick={() => handleExport('filtered', 'csv')}
+                    disabled={currentViewFilteredFindings.length === 0}
+                    className="w-full text-left px-3 py-1.5 hover:bg-bg-panel flex items-center space-x-2 disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Table className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Export Filtered CSV</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -417,7 +616,7 @@ export default function App() {
         
         {/* VIEW 1: RAW PARSED VIEW */}
         {activeView === 'raw' && (
-          <div className="flex-1 flex flex-col min-h-0 p-4 space-y-3 overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden">
             {/* View Sub-header / Filter Toolbar */}
             <div className="flex items-center justify-between shrink-0 font-mono">
               <div className="flex items-center space-x-3">
@@ -475,21 +674,30 @@ export default function App() {
             </div>
 
             {/* Content Area */}
-            <div className="flex-1 flex min-h-0 overflow-hidden">
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
               {artifacts.length === 0 ? (
-                <div className="w-full flex flex-col items-center justify-center p-8 border border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4">
-                  <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                    <Upload className="w-6 h-6 text-emerald-500" />
+                <div 
+                  onClick={triggerFileSelect}
+                  className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+                >
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
+                    <Upload className="w-7 h-7 text-emerald-500" />
                   </div>
-                  <div className="space-y-1 font-mono">
-                    <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider">No Forensic Evidence Loaded</h3>
-                    <p className="text-[11px] text-text-muted max-w-sm leading-relaxed">
+                  <div className="space-y-1.5 font-mono">
+                    <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                      No Forensic Evidence Loaded
+                    </h3>
+                    <p className="text-xs text-text-muted max-w-md leading-relaxed">
                       Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), or EVTX event logs onto this window to begin local parsing.
                     </p>
                   </div>
                   <button
-                    onClick={triggerFileSelect}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-medium transition-colors shadow-xs"
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerFileSelect();
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
                   >
                     Browse Local Files
                   </button>
@@ -514,32 +722,39 @@ export default function App() {
 
         {/* VIEW 2: TIMELINE VIEW */}
         {activeView === 'timeline' && (
-          <TimelineView 
-            findings={combinedFindings}
-            selectedFindingId={selectedFindingId}
-            onSelectFinding={handleSelectFinding}
-            analystMetadata={analystMetadata}
-            onOpenMitrePicker={handleOpenMitrePicker}
-            onAttachTechnique={attachTechnique}
-            onDetachTechnique={detachTechnique}
-          />
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
+            <TimelineView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              onOpenMitrePicker={handleOpenMitrePicker}
+              onAttachTechnique={attachTechnique}
+              onDetachTechnique={detachTechnique}
+              onFilteredFindingsChange={setTimelineFilteredFindings}
+            />
+          </div>
         )}
 
         {/* VIEW 3: DENSITY VIEW */}
         {activeView === 'density' && (
-          <DensityView 
-            findings={combinedFindings}
-            selectedFindingId={selectedFindingId}
-            onSelectFinding={handleSelectFinding}
-            analystMetadata={analystMetadata}
-          />
+          <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
+            <DensityView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              onFilteredFindingsChange={setDensityFilteredFindings}
+            />
+          </div>
         )}
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
-        <div className={`border-l border-border-subtle bg-bg-surface flex flex-col transition-all duration-300 z-10 shrink-0 ${
-          isNotesExpanded ? 'w-80' : 'w-0 overflow-hidden'
+        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-all duration-300 ease-in-out will-change-[width] ${
+          isNotesExpanded ? 'w-80 border-border-subtle' : 'w-0 border-transparent overflow-hidden'
         }`}>
-          {/* Panel Header */}
+          <div className="w-80 h-full flex flex-col overflow-hidden shrink-0">
+            {/* Panel Header */}
           <div className="h-10 px-4 border-b border-border-subtle bg-bg-panel flex items-center justify-between font-mono text-xs shrink-0 select-none">
             <div className="flex items-center space-x-2">
               <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
@@ -646,11 +861,9 @@ export default function App() {
                   <label className="text-[10px] uppercase tracking-wider font-bold text-text-muted">
                     Analyst Observations & Notes
                   </label>
-                  <textarea 
-                    value={currentFindingMeta.noteText}
-                    onChange={(e) => updateNote(selectedFindingId!, e.target.value)}
-                    placeholder="Enter analyst observations, forensic context, or hypothesis..."
-                    className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
+                  <NotesTextArea 
+                    initialValue={currentFindingMeta.noteText}
+                    onSave={(val) => updateNote(selectedFindingId!, val)}
                   />
                   <div className="text-[10px] text-text-muted text-right">
                     Saved in local state
@@ -671,7 +884,8 @@ export default function App() {
             )}
           </div>
         </div>
-      </main>
+      </div>
+    </main>
 
       {/* 4. EVIDENCE QUEUE (COLLAPSIBLE BOTTOM AREA) */}
       <footer className="border-t border-border-subtle bg-bg-surface flex flex-col shrink-0 z-10 select-none">
@@ -710,6 +924,18 @@ export default function App() {
               <Plus className="w-3 h-3 text-text-muted" />
               <span>Load Files</span>
             </button>
+
+            {/* Reparse All control */}
+            {artifacts.length > 0 && (
+              <button 
+                onClick={handleReparseAll}
+                className="flex items-center space-x-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel px-2 py-0.5 border border-border-subtle rounded text-emerald-500"
+                title="Reparse all currently loaded evidence files"
+              >
+                <RotateCw className="w-3 h-3 text-emerald-500" />
+                <span>Reparse All</span>
+              </button>
+            )}
 
             {/* Clear control */}
             {artifacts.length > 0 && (
@@ -804,12 +1030,43 @@ export default function App() {
                           </span>
                         </td>
                         <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button 
-                            onClick={() => removeArtifact(art.fileHash)}
-                            className="p-1 hover:bg-neutral-800 rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center justify-end space-x-1.5">
+                            {/* Info */}
+                            <button
+                              onClick={() => handleOpenInfo(art)}
+                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
+                              title="Forensic file information"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Reparse */}
+                            <button
+                              onClick={() => handleReparse(art.fileHash)}
+                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 transition-colors cursor-pointer"
+                              title="Reparse file"
+                            >
+                              <RotateCw className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Hex Viewer */}
+                            <button
+                              onClick={() => handleOpenHex(art)}
+                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
+                              title="View raw hex"
+                            >
+                              <Binary className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Delete */}
+                            <button 
+                              onClick={() => removeArtifact(art.fileHash)}
+                              className="p-1 hover:bg-bg-panel rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
+                              title="Delete artifact"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -866,6 +1123,48 @@ export default function App() {
           findingField={mitrePickerFindingField}
         />
       )}
+      {/* Forensic Info Modal */}
+      <ForensicInfoModal
+        isOpen={isInfoOpen}
+        onClose={() => {
+          setIsInfoOpen(false);
+          setInfoArtifact(null);
+        }}
+        artifact={infoArtifact}
+      />
+
+      {/* Hex Viewer Modal */}
+      <HexViewerModal
+        isOpen={isHexOpen}
+        onClose={() => {
+          setIsHexOpen(false);
+          setHexArtifact(null);
+        }}
+        artifact={hexArtifact}
+      />
     </div>
   );
 }
+
+interface NotesTextAreaProps {
+  initialValue: string;
+  onSave: (val: string) => void;
+}
+
+const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) => {
+  const [val, setVal] = useState(initialValue);
+
+  useEffect(() => {
+    setVal(initialValue);
+  }, [initialValue]);
+
+  return (
+    <textarea 
+      value={val}
+      onChange={(e) => setVal(e.target.value)}
+      onBlur={() => onSave(val)}
+      placeholder="Enter analyst observations, forensic context, or hypothesis..."
+      className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
+    />
+  );
+};
