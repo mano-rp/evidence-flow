@@ -318,6 +318,11 @@ export function useArtifactParser() {
     }
   }, [artifacts]);
 
+  const restoreWorkspace = useCallback((savedArts: any[], savedHashes: string[]) => {
+    setArtifacts(savedArts || []);
+    setSelectedHashes(new Set(savedHashes || []));
+  }, []);
+
   return {
     isDragging,
     isParsing,
@@ -347,6 +352,7 @@ export function useArtifactParser() {
     removeArtifact,
     handleReparse,
     handleReparseAll,
+    restoreWorkspace,
   };
 }
 
