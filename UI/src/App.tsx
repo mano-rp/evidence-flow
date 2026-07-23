@@ -25,6 +25,7 @@ import { useAnalystMetadata } from './hooks/useAnalystMetadata';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
+import { TimelineView } from './components/TimelineView';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
@@ -466,17 +467,17 @@ export default function App() {
           </div>
         )}
 
-        {/* VIEW 2: TIMELINE PLACEHOLDER */}
+        {/* VIEW 2: TIMELINE VIEW */}
         {activeView === 'timeline' && (
-          <div className="flex-1 p-6 flex flex-col items-center justify-center text-center font-mono text-xs space-y-3">
-            <Clock className="w-10 h-10 text-text-muted/40 stroke-[1.25]" />
-            <div className="space-y-1">
-              <h3 className="text-xs font-bold text-text-primary uppercase">Chronological Timeline View</h3>
-              <p className="text-text-muted max-w-md text-[11px] leading-relaxed">
-                Visualizing {combinedFindings.filter(f => f.timestamp).length} timestamped events. Switch to Raw Parsed view for tabular findings.
-              </p>
-            </div>
-          </div>
+          <TimelineView 
+            findings={combinedFindings}
+            selectedFindingId={selectedFindingId}
+            onSelectFinding={handleSelectFinding}
+            analystMetadata={analystMetadata}
+            onOpenMitrePicker={handleOpenMitrePicker}
+            onAttachTechnique={attachTechnique}
+            onDetachTechnique={detachTechnique}
+          />
         )}
 
         {/* VIEW 3: DENSITY GRAPH PLACEHOLDER */}
