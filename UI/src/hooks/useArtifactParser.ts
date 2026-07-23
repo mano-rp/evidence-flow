@@ -130,22 +130,11 @@ export function useArtifactParser() {
   };
 
   // Directory Selection & Processing Workflow
-  const triggerDirectorySelect = async () => {
-    if (isParsing) return;
-
-    if ('showDirectoryPicker' in window) {
-      try {
-        const handle = await (window as any).showDirectoryPicker();
-        setPendingDirHandle(handle);
-        setPendingDirName(handle.name || 'Selected Folder');
-        setPendingFiles([]);
-        setIsDirModalOpen(true);
-      } catch (err: any) {
-        if (err.name !== 'AbortError') {
-          setError(`Directory selection error: ${err.message}`);
-        }
+  const triggerDirectorySelect = () => {
+    if (!isParsing) {
+      if (directoryInputRef.current) {
+        directoryInputRef.current.value = '';
       }
-    } else {
       directoryInputRef.current?.click();
     }
   };
@@ -154,7 +143,7 @@ export function useArtifactParser() {
     if (e.target.files && e.target.files.length > 0) {
       const filesArray = Array.from(e.target.files);
       const firstRel = filesArray[0].webkitRelativePath || '';
-      const rootDirName = firstRel.split('/')[0] || 'Selected Folder';
+      const rootDirName = firstRel.split(/[/\\]/)[0] || 'Selected Folder';
       setPendingFiles(filesArray);
       setPendingDirName(rootDirName);
       setPendingDirHandle(null);
@@ -179,7 +168,8 @@ export function useArtifactParser() {
     } else if (pendingFiles.length > 0) {
       filesToProcess = pendingFiles.filter(f => {
         if (!f.webkitRelativePath) return true;
-        return f.webkitRelativePath.split('/').length <= 2;
+        const parts = f.webkitRelativePath.split(/[/\\]/);
+        return parts.length <= 2;
       });
     }
 
