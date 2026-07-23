@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test:lnk": "node test/test-lnk.mjs",
-    "test:prefetch": "node test/test-prefetch.mjs"
+    "test:prefetch": "node test/test-prefetch.mjs",
+    "test:steg": "node test/test-steg.mjs"
   },
   "license": "MIT"
 }
