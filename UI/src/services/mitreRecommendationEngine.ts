@@ -47,8 +47,9 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects LNK shortcuts triggering PowerShell commands or script execution',
     targetArtifactTypes: ['LNK'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'LNK') return null;
-      if (finding.field !== 'CommandLineArguments' && finding.field !== 'LocalBasePath') return null;
+      if (finding.artifactType?.toUpperCase() !== 'LNK') return null;
+      const targetFields = ['CommandLineArguments', 'LocalBasePath', 'RelativePath', 'WorkingDirectory', 'NameString'];
+      if (!targetFields.includes(finding.field)) return null;
       const val = String(finding.value || '').toLowerCase();
       if (val.includes('powershell') || val.includes('pwsh') || val.includes('-enc') || val.includes('downloadstring')) {
         return {
@@ -69,8 +70,9 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects LNK shortcuts launching system binaries used for proxy execution',
     targetArtifactTypes: ['LNK'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'LNK') return null;
-      if (finding.field !== 'CommandLineArguments' && finding.field !== 'LocalBasePath') return null;
+      if (finding.artifactType?.toUpperCase() !== 'LNK') return null;
+      const targetFields = ['CommandLineArguments', 'LocalBasePath', 'RelativePath', 'WorkingDirectory', 'NameString'];
+      if (!targetFields.includes(finding.field)) return null;
       const val = String(finding.value || '').toLowerCase();
       const lolbins = ['rundll32', 'mshta', 'regsvr32', 'cscript', 'wscript', 'certutil', 'wmic', 'bitsadmin'];
       const matched = lolbins.find(bin => val.includes(bin));
@@ -93,7 +95,7 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects LNK shortcuts configured to launch in a hidden/minimized window state',
     targetArtifactTypes: ['LNK'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'LNK') return null;
+      if (finding.artifactType?.toUpperCase() !== 'LNK') return null;
       if (finding.field === 'ShowCommand' && String(finding.value).toUpperCase() === 'SW_SHOWMINNOACTIVE') {
         return {
           techniqueId: 'T1564',
@@ -113,7 +115,7 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects shortcut targets located on removable storage devices',
     targetArtifactTypes: ['LNK'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'LNK') return null;
+      if (finding.artifactType?.toUpperCase() !== 'LNK') return null;
       if (finding.field === 'DriveType' && String(finding.value) === 'DRIVE_REMOVABLE') {
         return {
           techniqueId: 'T1091',
@@ -133,7 +135,7 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects executable prefetch artifacts with a single execution run count',
     targetArtifactTypes: ['PREFETCH'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'PREFETCH') return null;
+      if (finding.artifactType?.toUpperCase() !== 'PREFETCH') return null;
       if (finding.field === 'RunCount' && String(finding.value) === '1') {
         return {
           techniqueId: 'T1204',
@@ -153,14 +155,14 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects prefetch execution evidence for script interpreters',
     targetArtifactTypes: ['PREFETCH'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'PREFETCH') return null;
-      if (finding.field === 'ExecutableName') {
+      if (finding.artifactType?.toUpperCase() !== 'PREFETCH') return null;
+      if (finding.field === 'ExecutableName' || finding.field === 'ReferencedFiles') {
         const name = String(finding.value || '').toUpperCase();
-        if (name.includes('POWERSHELL') || name.includes('PWSH')) {
+        if (name.includes('POWERSHELL') || name.includes('PWSH') || name.endsWith('.PS1')) {
           return {
             techniqueId: 'T1059.001',
-            reason: `Prefetch confirms execution of PowerShell (${finding.value})`,
-            evidenceBasis: `ExecutableName: "${finding.value}"`,
+            reason: `Prefetch confirms execution or loading of PowerShell (${finding.value})`,
+            evidenceBasis: `${finding.field}: "${finding.value}"`,
             confidence: 'HIGH'
           };
         }
@@ -176,7 +178,7 @@ const RECOMMENDATION_RULES: RecommendationRule[] = [
     description: 'Detects prefetch execution evidence for system proxy execution binaries',
     targetArtifactTypes: ['PREFETCH'],
     evaluate: (finding) => {
-      if (finding.artifactType !== 'PREFETCH') return null;
+      if (finding.artifactType?.toUpperCase() !== 'PREFETCH') return null;
       if (finding.field === 'ExecutableName') {
         const name = String(finding.value || '').toUpperCase();
         const lolbins = ['MSHTA.EXE', 'RUNDLL32.EXE', 'REGSVR32.EXE', 'WMIC.EXE', 'CERTUTIL.EXE'];

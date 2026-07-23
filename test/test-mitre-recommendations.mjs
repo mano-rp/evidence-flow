@@ -1,12 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseLNK } from '../src/parsers/lnk/parseLNK.js';
+import { parsePrefetch } from '../src/parsers/prefetch/parsePrefetch.js';
+import { getRecommendationsForFinding } from '../UI/src/services/mitreRecommendationEngine.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 const ATTACK_DATA_FILE = path.join(ROOT_DIR, 'UI', 'src', 'data', 'mitre', 'attack-data.json');
+
+function toArrayBuffer(nodeBuf) {
+  return nodeBuf.buffer.slice(nodeBuf.byteOffset, nodeBuf.byteOffset + nodeBuf.byteLength);
+}
 
 async function testRecommendationEngine() {
   console.log('=== Testing MITRE ATT&CK Recommendation Engine ===\n');
@@ -20,30 +27,6 @@ async function testRecommendationEngine() {
   const validTechIds = new Set(attackData.techniques.map(t => t.id));
 
   console.log(`✓ Loaded ${validTechIds.size} valid ATT&CK techniques from local database.\n`);
-
-  // Mock Recommendation Rule Evaluation logic
-  const mockRules = [
-    {
-      id: 'RULE_LNK_POWERSHELL',
-      techId: 'T1059.001',
-      eval: f => f.artifactType === 'LNK' && (f.field === 'CommandLineArguments' || f.field === 'LocalBasePath') && String(f.value).toLowerCase().includes('powershell')
-    },
-    {
-      id: 'RULE_LNK_CONCEALED',
-      techId: 'T1564',
-      eval: f => f.artifactType === 'LNK' && f.field === 'ShowCommand' && String(f.value) === 'SW_SHOWMINNOACTIVE'
-    },
-    {
-      id: 'RULE_PREFETCH_RUNCOUNT',
-      techId: 'T1204',
-      eval: f => f.artifactType === 'PREFETCH' && f.field === 'RunCount' && String(f.value) === '1'
-    },
-    {
-      id: 'RULE_EVTX_SERVICE',
-      techId: 'T1543.003',
-      eval: f => f.artifactType === 'EVTX' && f.field === '7045'
-    }
-  ];
 
   let passed = 0;
   let failed = 0;
@@ -64,51 +47,80 @@ async function testRecommendationEngine() {
     field: 'CommandLineArguments',
     value: '-enc AAAA== powershell',
     offset: 245,
-    length: 20
+    length: 20,
+    timestamp: null,
+    significance: 'CommandLineArguments',
+    confidence: 'HIGH'
   };
-  const lnkMatch = mockRules.find(r => r.eval(lnkPowerShellFinding));
-  assert(lnkMatch && lnkMatch.techId === 'T1059.001', 'LNK PowerShell finding triggers T1059.001');
-  assert(validTechIds.has('T1059.001'), 'T1059.001 exists in local ATT&CK database');
+  const lnkRecs = getRecommendationsForFinding(lnkPowerShellFinding, 'lnk-1', []);
+  assert(lnkRecs.some(r => r.techniqueId === 'T1059.001'), 'LNK PowerShell finding triggers T1059.001');
 
-  // Test 2: Prefetch RunCount=1 rule trigger
-  const prefSingleRunFinding = {
-    artifactType: 'PREFETCH',
-    field: 'RunCount',
-    value: '1',
-    offset: 116,
-    length: 4
-  };
-  const prefMatch = mockRules.find(r => r.eval(prefSingleRunFinding));
-  assert(prefMatch && prefMatch.techId === 'T1204', 'Prefetch RunCount=1 triggers T1204');
-  assert(validTechIds.has('T1204'), 'T1204 exists in local ATT&CK database');
-
-  // Test 3: EVTX Service creation rule trigger
-  const evtxServiceFinding = {
-    artifactType: 'EVTX',
-    field: '7045',
-    value: 'Service Installed',
-    offset: 102,
-    length: 0
-  };
-  const evtxMatch = mockRules.find(r => r.eval(evtxServiceFinding));
-  assert(evtxMatch && evtxMatch.techId === 'T1543.003', 'EVTX Event 7045 triggers T1543.003');
-  assert(validTechIds.has('T1543.003'), 'T1543.003 exists in local ATT&CK database');
-
-  // Test 4: Unrelated finding triggers 0 rules
-  const benignFinding = {
+  // Test 2: LNK Concealed Window Launch rule trigger
+  const lnkConcealedFinding = {
     artifactType: 'LNK',
-    field: 'IconIndex',
-    value: '0',
-    offset: 56,
-    length: 4
+    field: 'ShowCommand',
+    value: 'SW_SHOWMINNOACTIVE',
+    offset: 60,
+    length: 4,
+    timestamp: null,
+    significance: 'ShowCommand',
+    confidence: 'HIGH'
   };
-  const benignMatch = mockRules.filter(r => r.eval(benignFinding));
-  assert(benignMatch.length === 0, 'Benign finding triggers 0 rules');
+  const lnkConcealedRecs = getRecommendationsForFinding(lnkConcealedFinding, 'lnk-2', []);
+  assert(lnkConcealedRecs.some(r => r.techniqueId === 'T1564'), 'LNK ShowCommand SW_SHOWMINNOACTIVE triggers T1564');
 
-  // Test 5: Exclude already attached techniques
+  // Test 3: LNK Removable Drive Target rule trigger
+  const lnkRemovableFinding = {
+    artifactType: 'LNK',
+    field: 'DriveType',
+    value: 'DRIVE_REMOVABLE',
+    offset: 112,
+    length: 4,
+    timestamp: null,
+    significance: 'DriveType',
+    confidence: 'HIGH'
+  };
+  const lnkRemovableRecs = getRecommendationsForFinding(lnkRemovableFinding, 'lnk-3', []);
+  assert(lnkRemovableRecs.some(r => r.techniqueId === 'T1091'), 'LNK DRIVE_REMOVABLE triggers T1091');
+
+  // Test 4: Prefetch POWERSHELL.EXE rule trigger from real prefetch sample
+  const pfPath = path.join(ROOT_DIR, 'test', 'prefetch_samples', 'POWERSHELL.EXE-022A1004.pf');
+  const pfBuf = fs.readFileSync(pfPath);
+  const pfResult = parsePrefetch(toArrayBuffer(pfBuf), 'POWERSHELL.EXE-022A1004.pf', 'hash-pf');
+  const execNameFinding = pfResult.findings.find(f => f.field === 'ExecutableName');
+  assert(Boolean(execNameFinding), 'Real Prefetch sample yields ExecutableName finding');
+  const pfRecs = getRecommendationsForFinding(execNameFinding, 'pf-exec', []);
+  assert(pfRecs.some(r => r.techniqueId === 'T1059.001'), 'Real Prefetch POWERSHELL.EXE finding triggers T1059.001');
+
+  // Test 5: EVTX Event 4720 rule trigger
+  const evtxAccountFinding = {
+    artifactType: 'EVTX',
+    field: '4720',
+    value: JSON.stringify({ EventID: 4720 }),
+    offset: 102,
+    length: 0,
+    timestamp: null,
+    significance: 'User Account Created',
+    confidence: 'HIGH'
+  };
+  const evtxRecs = getRecommendationsForFinding(evtxAccountFinding, 'evtx-4720', []);
+  assert(evtxRecs.some(r => r.techniqueId === 'T1136.001'), 'EVTX Event 4720 triggers T1136.001');
+
+  // Test 6: Benign LNK file (sample_test.lnk) yields 0 recommendations
+  const lnkPath = path.join(ROOT_DIR, 'test', 'sample_test.lnk');
+  const lnkBuf = fs.readFileSync(lnkPath);
+  const lnkResult = parseLNK(toArrayBuffer(lnkBuf), 'sample_test.lnk', 'hash-lnk');
+  let benignLNKRecCount = 0;
+  lnkResult.findings.forEach(f => {
+    const recs = getRecommendationsForFinding(f, 'benign-lnk', []);
+    benignLNKRecCount += recs.length;
+  });
+  assert(benignLNKRecCount === 0, 'Benign sample_test.lnk produces 0 recommendations');
+
+  // Test 7: Exclude already attached techniques
   const attachedTechs = ['T1059.001'];
-  const isExcluded = attachedTechs.includes(lnkMatch.techId);
-  assert(isExcluded, 'Already attached technique T1059.001 is correctly excluded from recommendations');
+  const excludedRecs = getRecommendationsForFinding(lnkPowerShellFinding, 'lnk-1', attachedTechs);
+  assert(!excludedRecs.some(r => r.techniqueId === 'T1059.001'), 'Already attached technique T1059.001 is correctly excluded');
 
   console.log(`\n=== Test Results: ${passed} passed, ${failed} failed ===`);
   if (failed > 0) process.exit(1);
