@@ -18,7 +18,7 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
   if (size === 'sm') {
     return (
       <div className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 shrink-0 select-none">
-        <span className="font-bold text-amber-400">⚡ {recommendation.techniqueId}</span>
+        <span className="font-bold text-amber-400">{recommendation.techniqueId}</span>
         <button
           type="button"
           onClick={(e) => {
@@ -39,7 +39,6 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 truncate">
           <span className="font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] border border-amber-500/30 flex items-center gap-1">
-            <span>⚡</span>
             <span>{recommendation.techniqueId}</span>
           </span>
           <span className="font-sans text-text-primary text-[12px] font-medium truncate" title={recommendation.fullName}>
