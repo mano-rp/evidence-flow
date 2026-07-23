@@ -1,4 +1,7 @@
-docs/test/sample_test.lnk
-Docs/
+Docs/*
+!Docs/project_architecture.md
+!Docs/contract.md
 test/
 scratch/
+.mitre_tracker.md
+.implementation_tracker.md
