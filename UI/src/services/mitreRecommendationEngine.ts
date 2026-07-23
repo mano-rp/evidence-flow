@@ -303,7 +303,7 @@ export function getRecommendationsForFinding(
     let match: RecommendationMatch | null = null;
     try {
       match = rule.evaluate(finding);
-    } catch (_) {
+    } catch {
       match = null;
     }
 

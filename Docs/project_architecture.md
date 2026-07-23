@@ -363,3 +363,18 @@ sequenceDiagram
     UI->>UI: Store Technique ID in Analyst Metadata State
     UI->>Analyst: Update Finding Row & Inspector Drawer with Attached Technique
 ```
+
+---
+
+## 22. MITRE ATT&CK Recommendation Engine Architecture
+
+### Overview
+The recommendation engine (`UI/src/services/mitreRecommendationEngine.ts`) provides deterministic, local-first candidate technique suggestions based on evidence matched in parsed findings.
+
+### Data Flow & Execution Contract
+1. **Input:** Takes a normalized `Finding`, compound finding ID (`${fileHash}-${field}-${offset}`), and array of currently attached technique IDs.
+2. **Rule Evaluation:** Evaluates finding against active deterministic rules (e.g., LNK command arguments, Prefetch execution run counts, EVTX event IDs).
+3. **Exclusion & Validation:** Filters out techniques already manually attached by the analyst and validates recommended technique IDs against the local ATT&CK database (`mitreService.ts`).
+4. **Deduplication:** Merges multiple rule matches for the same technique ID into a single recommendation object with combined evidence explanations.
+5. **One-Click Acceptance:** When the analyst clicks `(+)`, `attachTechnique` stores the technique ID in the standard `analystMetadata` state. The recommendation vanishes from pending recommendations and renders immediately as an attached technique badge.
+

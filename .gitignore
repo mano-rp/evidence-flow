@@ -1,6 +1,6 @@
 Docs/*
 !Docs/project_architecture.md
-!Docs/contract.md
+Docs/contract.md
 test/*
 !test/test-lnk.mjs
 !test/test-prefetch.mjs
