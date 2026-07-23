@@ -28,6 +28,7 @@ import { ResultView } from './components/ResultView';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
 import { getTechniqueById } from './services/mitreService';
+import { getFindingId } from './utils/findingUtils';
 
 export default function App() {
   const {
@@ -123,7 +124,7 @@ export default function App() {
 
   const [filterText, setFilterText] = useState('');
 
-  const filteredFindings = combinedFindings.filter((finding, idx) => {
+  const filteredFindings = combinedFindings.filter((finding) => {
     if (!filterText) return true;
     const query = filterText.toLowerCase().trim();
     
@@ -136,7 +137,7 @@ export default function App() {
     const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
 
     // MITRE ATT&CK Attached Tag Filtering
-    const rowKey = `${finding.fileHash || finding.artifactType}-${finding.field}-${finding.offset}-${idx}`;
+    const rowKey = getFindingId(finding);
     const meta = analystMetadata[rowKey];
     let mitreMatch = false;
 
@@ -206,8 +207,8 @@ export default function App() {
     const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length'];
     const csvRows = [
       headers.join(','),
-      ...combinedFindings.map((row, idx) => {
-        const rowKey = `${row.fileHash || row.artifactType}-${row.field}-${row.offset}-${idx}`;
+      ...combinedFindings.map((row) => {
+        const rowKey = getFindingId(row);
         const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
         const mitreStr = (meta.mitreTechniques || []).join('; ');
 
@@ -258,11 +259,11 @@ export default function App() {
       {/* 1. TOP NAVBAR / HEADER */}
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20">
         {/* Brand */}
-        <div className="flex items-center space-x-2.5">
-          <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+        <div className="flex items-center space-x-2.5 my-auto">
+          <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
             <Activity className="w-4.5 h-4.5 text-emerald-500" />
           </div>
-          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary leading-none">
+          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary flex items-center my-auto leading-none">
             EvidenceFlow
           </h1>
         </div>

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ShieldAlert, Plus } from 'lucide-react';
 import { TechniqueBadge } from './TechniqueBadge';
+import { getFindingId } from '../utils/findingUtils';
 
 export interface Finding {
   timestamp: number | string | null;
@@ -46,10 +47,6 @@ export const TableView: React.FC<TableViewProps> = ({
     if (val === null || val === undefined) return '-';
     if (typeof val === 'object') return JSON.stringify(val);
     return String(val);
-  };
-
-  const getFindingKey = (finding: Finding, idx: number) => {
-    return `${finding.fileHash || finding.artifactType}-${finding.field}-${finding.offset}-${idx}`;
   };
 
   // State to track column widths
@@ -208,7 +205,7 @@ export const TableView: React.FC<TableViewProps> = ({
           {hasFindings && (
             <tbody className="divide-y divide-border-subtle text-text-primary font-mono">
               {findings.map((finding, idx) => {
-                const rowKey = getFindingKey(finding, idx);
+                const rowKey = getFindingId(finding);
                 const isSelected = selectedFindingId === rowKey;
                 const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
                 const attachedTechs = meta.mitreTechniques || [];
