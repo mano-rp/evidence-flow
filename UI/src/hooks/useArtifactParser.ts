@@ -288,15 +288,23 @@ async function collectFilesFromDirHandle(dirHandle: any, recursive: boolean): Pr
   const files: File[] = [];
 
   async function traverse(handle: any, isRoot: boolean) {
-    for await (const entry of handle.values()) {
-      if (entry.kind === 'file') {
-        const file = await entry.getFile();
-        files.push(file);
-      } else if (entry.kind === 'directory' && (recursive || !isRoot)) {
-        if (recursive) {
-          await traverse(entry, false);
+    try {
+      for await (const entry of handle.values()) {
+        try {
+          if (entry.kind === 'file') {
+            const file = await entry.getFile();
+            files.push(file);
+          } else if (entry.kind === 'directory' && (recursive || !isRoot)) {
+            if (recursive) {
+              await traverse(entry, false);
+            }
+          }
+        } catch {
+          // Skip unreadable files or permission errors gracefully
         }
       }
+    } catch {
+      // Skip directory read errors gracefully
     }
   }
 

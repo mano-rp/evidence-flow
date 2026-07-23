@@ -17,11 +17,15 @@ const EXTENSION_HINTS = {
 function detectByMagicBytes(buffer) {
   if (buffer.byteLength < 4) return null;
   const view = new DataView(buffer);
-  const magic4 = view.getUint32(0, false);
+  const magic4BE = view.getUint32(0, false);
+  const magic4LE = view.getUint32(0, true);
 
-  switch (magic4) {
-    case MAGIC.LNK:
-      return { type: 'LNK', confidence: 'HIGH', method: 'MAGIC_BYTES' };
+  // LNK files start with 4-byte HeaderSize 0x0000004C (76)
+  if (magic4BE === MAGIC.LNK || magic4LE === 76 || magic4LE === 0x0000004C) {
+    return { type: 'LNK', confidence: 'HIGH', method: 'MAGIC_BYTES' };
+  }
+
+  switch (magic4BE) {
     case MAGIC.PREFETCH_COMPRESSED:
       return { type: 'PREFETCH_COMPRESSED', confidence: 'HIGH', method: 'MAGIC_BYTES' };
     case MAGIC.PREFETCH_RAW:
@@ -37,9 +41,16 @@ function detectByMagicBytes(buffer) {
 
 function detectByExtension(fileName) {
   if (!fileName) return null;
-  const dotIdx = fileName.lastIndexOf('.');
+  const cleanName = fileName.toLowerCase().trim();
+
+  if (cleanName.endsWith('.lnk')) return { type: 'LNK', confidence: 'LOW', method: 'EXTENSION_FALLBACK' };
+  if (cleanName.endsWith('.pf')) return { type: 'PREFETCH_RAW', confidence: 'LOW', method: 'EXTENSION_FALLBACK' };
+  if (cleanName.endsWith('.dat') || cleanName.endsWith('.hiv')) return { type: 'REGISTRY', confidence: 'LOW', method: 'EXTENSION_FALLBACK' };
+  if (cleanName.endsWith('.evtx')) return { type: 'EVTX', confidence: 'LOW', method: 'EXTENSION_FALLBACK' };
+
+  const dotIdx = cleanName.lastIndexOf('.');
   if (dotIdx === -1) return null;
-  const ext = fileName.slice(dotIdx).toLowerCase();
+  const ext = cleanName.slice(dotIdx);
   const type = EXTENSION_HINTS[ext];
   return type ? { type, confidence: 'LOW', method: 'EXTENSION_FALLBACK' } : null;
 }
