@@ -61,7 +61,7 @@ export async function parseArtifact(file) {
     };
   }
 
-  const { type, confidence, method } = detectArtifactType(buffer, file.name);
+  const { type, confidence, method } = detectArtifactType(buffer, file.name, file.type);
   const fileHash = await computeSHA256(buffer);
   let result;
 
