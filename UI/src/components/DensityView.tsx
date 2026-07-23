@@ -3,7 +3,6 @@ import {
   Activity, 
   Clock, 
   FileText, 
-  ChevronDown, 
   ChevronUp, 
   Sparkles,
   BarChart3,
@@ -377,50 +376,50 @@ export const DensityView: React.FC<DensityViewProps> = ({
             </span>
           </div>
 
-          <div>
-            {isUndatedExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+          <div className={`transition-transform duration-300 ${isUndatedExpanded ? 'rotate-180' : ''}`}>
+            <ChevronUp className="w-4 h-4 text-text-muted" />
           </div>
         </button>
 
-        {isUndatedExpanded && (
-          <div className="max-h-52 overflow-y-auto p-3 bg-bg-base space-y-2 font-mono text-xs border-t border-border-subtle divide-y divide-border-subtle">
-            {densityData.undatedFindings.length === 0 ? (
-              <div className="py-4 text-center text-text-muted text-[11px]">
-                No undated findings matching filter.
-              </div>
-            ) : (
-              densityData.undatedFindings.map((finding, idx) => {
-                const eventId = getFindingId(finding);
-                const isSelected = selectedFindingId === eventId;
+        <div className={`overflow-y-auto bg-bg-base font-mono text-xs space-y-2 divide-y divide-border-subtle transition-all duration-300 ease-in-out ${
+          isUndatedExpanded ? 'max-h-52 opacity-100 p-3 border-t border-border-subtle' : 'max-h-0 opacity-0 p-0 overflow-hidden border-t-0'
+        }`}>
+          {densityData.undatedFindings.length === 0 ? (
+            <div className="py-4 text-center text-text-muted text-[11px]">
+              No undated findings matching filter.
+            </div>
+          ) : (
+            densityData.undatedFindings.map((finding, idx) => {
+              const eventId = getFindingId(finding);
+              const isSelected = selectedFindingId === eventId;
 
-                return (
-                  <div
-                    key={`${eventId}-${idx}`}
-                    onClick={() => onSelectFinding?.(eventId, finding)}
-                    className={`py-2 px-2 rounded flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                      isSelected ? 'bg-bg-selected' : 'hover:bg-bg-panel/50'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-bg-panel border border-border-subtle text-text-muted">
-                        {finding.artifactType || 'N/A'}
-                      </span>
-                      <span className="font-bold text-text-primary">{finding.field}</span>
-                      <span className="text-text-secondary truncate max-w-sm">
-                        {typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 text-[10px] text-text-muted">
-                      <span>Offset: {finding.offset}</span>
-                      <span className="text-amber-400 font-bold">UNDATED</span>
-                    </div>
+              return (
+                <div
+                  key={`${eventId}-${idx}`}
+                  onClick={() => onSelectFinding?.(eventId, finding)}
+                  className={`py-2 px-2 rounded flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                    isSelected ? 'bg-bg-selected' : 'hover:bg-bg-panel/50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <span className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-bg-panel border border-border-subtle text-text-muted">
+                      {finding.artifactType || 'N/A'}
+                    </span>
+                    <span className="font-bold text-text-primary">{finding.field}</span>
+                    <span className="text-text-secondary truncate max-w-sm">
+                      {typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}
+                    </span>
                   </div>
-                );
-              })
-            )}
-          </div>
-        )}
+
+                  <div className="flex items-center gap-2 shrink-0 text-[10px] text-text-muted">
+                    <span>Offset: {finding.offset}</span>
+                    <span className="text-amber-400 font-bold">UNDATED</span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );
