@@ -6,6 +6,7 @@
   "scripts": {
     "test:lnk": "node test/test-lnk.mjs",
     "test:prefetch": "node test/test-prefetch.mjs",
+    "test:mitre": "node test/test-mitre-recommendations.mjs",
     "fetch:mitre": "node scripts/fetch-mitre-data.mjs",
     "build:mitre": "node scripts/build-mitre-db.mjs"
   },
