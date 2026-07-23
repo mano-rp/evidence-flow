@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X, Info, ShieldAlert, FileText, CheckCircle, AlertTriangle } from 'lucide-react';
+import { X, Info, AlertTriangle } from 'lucide-react';
 
 interface ForensicInfoModalProps {
   isOpen: boolean;
