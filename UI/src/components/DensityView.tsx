@@ -107,6 +107,11 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               <option value="1w">1 Week</option>
               <option value="1mo">1 Month</option>
             </select>
+            {resolutionOverride && densityData.resolution !== resolutionOverride && (
+              <span className="text-amber-500 text-[10px] animate-pulse ml-2 font-mono">
+                (Adjusted to {densityData.resolution} to prevent freeze)
+              </span>
+            )}
           </div>
 
           {/* Artifact Filter Pills */}

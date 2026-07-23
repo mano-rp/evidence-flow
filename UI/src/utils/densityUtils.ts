@@ -161,12 +161,23 @@ export function deriveActivityDensity(
   const durationMs = maxMs - minMs;
 
   // 3. Determine resolution and bucket size
-  const resolution = options.resolutionOverride || determineAdaptiveResolution(durationMs);
-  const bucketSizeMs = RESOLUTION_MS_MAP[resolution] || RESOLUTION_MS_MAP['1h'];
+  let resolution = options.resolutionOverride || determineAdaptiveResolution(durationMs);
+  let bucketSizeMs = RESOLUTION_MS_MAP[resolution] || RESOLUTION_MS_MAP['1h'];
 
-  // Align start timestamp to clean bucket boundary
-  const startMsAligned = Math.floor(minMs / bucketSizeMs) * bucketSizeMs;
-  const totalBuckets = Math.max(1, Math.ceil((maxMs - startMsAligned + 1) / bucketSizeMs));
+  // Safety guard: if total buckets exceeds 1000, dynamically upgrade resolution to prevent memory exhaustion / UI freeze
+  const RESOLUTION_ORDER: BucketResolution[] = ['1m', '15m', '1h', '6h', '1d', '1w', '1mo'];
+  let resIdx = RESOLUTION_ORDER.indexOf(resolution);
+
+  let startMsAligned = Math.floor(minMs / bucketSizeMs) * bucketSizeMs;
+  let totalBuckets = Math.max(1, Math.ceil((maxMs - startMsAligned + 1) / bucketSizeMs));
+
+  while (totalBuckets > 1000 && resIdx < RESOLUTION_ORDER.length - 1) {
+    resIdx++;
+    resolution = RESOLUTION_ORDER[resIdx];
+    bucketSizeMs = RESOLUTION_MS_MAP[resolution] || RESOLUTION_MS_MAP['1d'];
+    startMsAligned = Math.floor(minMs / bucketSizeMs) * bucketSizeMs;
+    totalBuckets = Math.max(1, Math.ceil((maxMs - startMsAligned + 1) / bucketSizeMs));
+  }
 
   // Initialize buckets array
   const buckets: DensityBucket[] = Array.from({ length: totalBuckets }, (_, i) => {
