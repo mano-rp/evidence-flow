@@ -676,19 +676,28 @@ export default function App() {
             {/* Content Area */}
             <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
               {artifacts.length === 0 ? (
-                <div className="w-full flex flex-col items-center justify-center p-8 border border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4">
-                  <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                    <Upload className="w-6 h-6 text-emerald-500" />
+                <div 
+                  onClick={triggerFileSelect}
+                  className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+                >
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
+                    <Upload className="w-7 h-7 text-emerald-500" />
                   </div>
-                  <div className="space-y-1 font-mono">
-                    <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider">No Forensic Evidence Loaded</h3>
-                    <p className="text-[11px] text-text-muted max-w-sm leading-relaxed">
+                  <div className="space-y-1.5 font-mono">
+                    <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                      No Forensic Evidence Loaded
+                    </h3>
+                    <p className="text-xs text-text-muted max-w-md leading-relaxed">
                       Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), or EVTX event logs onto this window to begin local parsing.
                     </p>
                   </div>
                   <button
-                    onClick={triggerFileSelect}
-                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-medium transition-colors shadow-xs"
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerFileSelect();
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
                   >
                     Browse Local Files
                   </button>
