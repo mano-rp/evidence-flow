@@ -70,7 +70,8 @@ export function useArtifactParser() {
       const resultWithStats = {
         ...parseResult,
         stats,
-        fileSize: file.size
+        fileSize: file.size,
+        rawFile: file // Store raw File reference for Hex viewing and Reparsing
       };
 
       setArtifacts(prev => {
@@ -241,6 +242,20 @@ export function useArtifactParser() {
     });
   }, []);
 
+  const handleReparse = useCallback(async (hash: string) => {
+    const art = artifacts.find(a => a.fileHash === hash);
+    if (art && art.rawFile) {
+      await processFile(art.rawFile);
+    }
+  }, [artifacts]);
+
+  const handleReparseAll = useCallback(async () => {
+    const filesToReparse = artifacts.map(a => a.rawFile).filter(Boolean) as File[];
+    if (filesToReparse.length > 0) {
+      await Promise.all(filesToReparse.map(file => processFile(file)));
+    }
+  }, [artifacts]);
+
   return {
     isDragging,
     isParsing,
@@ -268,6 +283,8 @@ export function useArtifactParser() {
     handleReset,
     toggleArtifactSelect,
     removeArtifact,
+    handleReparse,
+    handleReparseAll,
   };
 }
 
