@@ -121,7 +121,7 @@ export const DensityView: React.FC<DensityViewProps> = ({
             >
               All ({findings.length})
             </button>
-            {Object.entries(densityData.artifactCounts).map(([type, count]) => (
+            {Object.entries(densityData.overallArtifactCounts).map(([type, count]) => (
               <button
                 key={type}
                 onClick={() => setSelectedArtifactFilter(type)}

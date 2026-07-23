@@ -14,16 +14,56 @@
 }
 
 .light-theme {
-  --bg-base: #f4f4f6;
+  --bg-base: #f8fafc;
   --bg-surface: #ffffff;
-  --bg-panel: #ebebef;
-  --border-subtle: #b8b8c0;
-  --border-active: #7e7e86;
-  --text-primary: #1a1a1c;
-  --text-secondary: #3a3a3c;
-  --text-muted: #55555a;
-  --bg-selected: rgba(16, 185, 129, 0.04);
-  --border-selected: rgba(16, 185, 129, 0.35);
+  --bg-panel: #e2e8f0;
+  --border-subtle: #cbd5e1;
+  --border-active: #64748b;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --bg-selected: rgba(16, 185, 129, 0.08);
+  --border-selected: rgba(16, 185, 129, 0.5);
+}
+
+/* Light mode high-contrast text & badge overrides for maximum readability */
+.light-theme .text-text-muted {
+  color: #475569 !important;
+}
+
+.light-theme .text-emerald-400,
+.light-theme .text-emerald-300 {
+  color: #047857 !important;
+}
+
+.light-theme .text-amber-400,
+.light-theme .text-amber-300 {
+  color: #b45309 !important;
+}
+
+.light-theme .text-indigo-400,
+.light-theme .text-indigo-300,
+.light-theme .text-indigo-200 {
+  color: #3730a3 !important;
+}
+
+.light-theme .text-purple-400,
+.light-theme .text-purple-300 {
+  color: #6b21a8 !important;
+}
+
+.light-theme .bg-indigo-950\/20 {
+  background-color: rgba(99, 102, 241, 0.12) !important;
+}
+
+.light-theme .bg-indigo-500\/10,
+.light-theme .bg-indigo-500\/20 {
+  background-color: rgba(99, 102, 241, 0.15) !important;
+}
+
+.light-theme .border-indigo-500\/25,
+.light-theme .border-indigo-500\/30 {
+  border-color: rgba(99, 102, 241, 0.4) !important;
 }
 
 @theme {

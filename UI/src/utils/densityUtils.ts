@@ -32,6 +32,7 @@ export interface ActivityDensityDerivationResult {
   undatedFindings: Finding[];
   maxBucketCount: number;
   artifactCounts: Record<string, number>;
+  overallArtifactCounts: Record<string, number>;
   activeArtifactTypes: string[];
 }
 
@@ -89,6 +90,15 @@ export function deriveActivityDensity(
   analystMetadata: Record<string, { noteText: string; mitreTechniques: string[] }> = {},
   options: DensityOptions = {}
 ): ActivityDensityDerivationResult {
+  // 1. Compute overall artifact counts across all findings before filtering
+  const overallArtifactCounts: Record<string, number> = {};
+  if (findings) {
+    findings.forEach(f => {
+      const artType = (f.artifactType || 'UNKNOWN').toUpperCase();
+      overallArtifactCounts[artType] = (overallArtifactCounts[artType] || 0) + 1;
+    });
+  }
+
   if (!findings || findings.length === 0) {
     return {
       buckets: [],
@@ -100,11 +110,12 @@ export function deriveActivityDensity(
       undatedFindings: [],
       maxBucketCount: 0,
       artifactCounts: {},
+      overallArtifactCounts: {},
       activeArtifactTypes: [],
     };
   }
 
-  // 1. Filter findings by artifactFilter option if specified
+  // 2. Filter findings by artifactFilter option if specified
   const filteredFindings = options.artifactFilter && options.artifactFilter !== 'ALL'
     ? findings.filter(f => (f.artifactType || 'UNKNOWN').toUpperCase() === options.artifactFilter)
     : findings;
@@ -137,7 +148,8 @@ export function deriveActivityDensity(
       undatedFindings,
       maxBucketCount: 0,
       artifactCounts,
-      activeArtifactTypes: Object.keys(artifactCounts),
+      overallArtifactCounts,
+      activeArtifactTypes: Object.keys(overallArtifactCounts),
     };
   }
 
@@ -218,6 +230,7 @@ export function deriveActivityDensity(
     undatedFindings,
     maxBucketCount,
     artifactCounts,
-    activeArtifactTypes: Object.keys(artifactCounts),
+    overallArtifactCounts,
+    activeArtifactTypes: Object.keys(overallArtifactCounts),
   };
 }

@@ -108,11 +108,12 @@ async function testDensityDerivation() {
   assert(result.maxBucketCount === 2, 'Identifies max bucket count of 2');
   assert(firstBucket.densityRatio === 1.0, 'First bucket density ratio is 1.0 (peak intensity)');
 
-  // 5. Artifact Filtering in Derivation Layer
+  // 5. Artifact Filtering in Derivation Layer & Persistent Workspace Artifact Options
   const filteredLnkResult = deriveActivityDensity(sampleFindings, analystMetadata, { artifactFilter: 'LNK' });
   assert(filteredLnkResult.totalDatedFindings === 1, 'Artifact filter LNK yields 1 dated finding');
   assert(filteredLnkResult.totalUndatedFindings === 1, 'Artifact filter LNK yields 1 undated finding');
   assert(filteredLnkResult.activeArtifactTypes.includes('LNK'), 'Active artifact types list includes LNK');
+  assert(Object.keys(filteredLnkResult.overallArtifactCounts).length === 3, 'overallArtifactCounts preserves all workspace artifact types (EVTX, LNK, PREFETCH) during single artifact filter');
 
   console.log(`\n=== Test Results: ${passed} passed, ${failed} failed ===`);
   if (failed > 0) process.exit(1);
