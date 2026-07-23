@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { ShieldAlert, Plus } from 'lucide-react';
+import { TechniqueBadge } from './TechniqueBadge';
 
-interface Finding {
+export interface Finding {
   timestamp: number | string | null;
   artifactType: string;
   field: string;
@@ -18,13 +20,19 @@ interface TableViewProps {
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
   showSourceColumn?: boolean;
+  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
+  onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
+  onDetachTechnique?: (findingId: string, techId: string) => void;
 }
 
 export const TableView: React.FC<TableViewProps> = ({ 
   findings,
   selectedFindingId,
   onSelectFinding,
-  showSourceColumn = false
+  showSourceColumn = false,
+  analystMetadata = {},
+  onOpenMitrePicker,
+  onDetachTechnique,
 }) => {
   const formatTimestamp = (ts: number | string | null) => {
     if (!ts) return '-';
@@ -46,13 +54,14 @@ export const TableView: React.FC<TableViewProps> = ({
 
   // State to track column widths
   const [colWidths, setColWidths] = useState<Record<string, number>>({
-    timestamp: 150,
-    sourceFile: 155,
-    field: 140,
-    value: 300,
-    significance: 200,
-    confidence: 90,
-    offsetLen: 90
+    timestamp: 140,
+    sourceFile: 140,
+    field: 130,
+    value: 260,
+    mitre: 160,
+    significance: 180,
+    confidence: 85,
+    offsetLen: 85
   });
 
   const startX = useRef<number>(0);
@@ -65,7 +74,7 @@ export const TableView: React.FC<TableViewProps> = ({
     if (showSourceColumn) {
       cols.push('sourceFile');
     }
-    cols.push('field', 'value', 'significance', 'confidence', 'offsetLen');
+    cols.push('field', 'value', 'mitre', 'significance', 'confidence', 'offsetLen');
     return cols;
   };
 
@@ -75,7 +84,7 @@ export const TableView: React.FC<TableViewProps> = ({
     
     const visibleCols = getVisibleCols();
     const colIdx = visibleCols.indexOf(colKey);
-    if (colIdx === -1 || colIdx >= visibleCols.length - 1) return; // Can't resize the last column
+    if (colIdx === -1 || colIdx >= visibleCols.length - 1) return;
     
     const colBKey = visibleCols[colIdx + 1];
     
@@ -91,9 +100,8 @@ export const TableView: React.FC<TableViewProps> = ({
 
     const handleMouseMove = (e: MouseEvent) => {
       let deltaX = e.clientX - startX.current;
-      const minWidth = 50;
+      const minWidth = 45;
       
-      // Constrain deltaX based on minimum width of 50px for both columns
       const maxDeltaForB = startWidthB.current - minWidth;
       const minDeltaForA = minWidth - startWidthA.current;
       
@@ -127,7 +135,7 @@ export const TableView: React.FC<TableViewProps> = ({
         <table className="w-full table-fixed border-collapse text-left text-xs font-sans">
           <thead className="sticky top-0 bg-bg-panel border-b border-border-subtle text-text-muted font-mono uppercase tracking-wider text-[10px] z-10 select-none">
             <tr>
-              <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.timestamp}px` }} title="Timestamp">
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.timestamp}px` }} title="Timestamp">
                 Timestamp
                 <div 
                   onMouseDown={(e) => startResize('timestamp', e)}
@@ -137,7 +145,7 @@ export const TableView: React.FC<TableViewProps> = ({
                 </div>
               </th>
               {showSourceColumn && (
-                <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.sourceFile}px` }} title="Source File">
+                <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.sourceFile}px` }} title="Source File">
                   Source File
                   <div 
                     onMouseDown={(e) => startResize('sourceFile', e)}
@@ -147,7 +155,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   </div>
                 </th>
               )}
-              <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.field}px` }} title="Field">
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.field}px` }} title="Field">
                 Field
                 <div 
                   onMouseDown={(e) => startResize('field', e)}
@@ -156,7 +164,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.value}px` }} title="Value">
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.value}px` }} title="Value">
                 Value
                 <div 
                   onMouseDown={(e) => startResize('value', e)}
@@ -165,7 +173,16 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.significance}px` }} title="Significance">
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.mitre}px` }} title="MITRE ATT&CK">
+                MITRE ATT&CK
+                <div 
+                  onMouseDown={(e) => startResize('mitre', e)}
+                  className="absolute right-0 top-0 h-full w-2 cursor-col-resize hover:bg-emerald-500/20 active:bg-emerald-500/40 transition-colors z-20 group"
+                >
+                  <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
+                </div>
+              </th>
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.significance}px` }} title="Significance">
                 Significance
                 <div 
                   onMouseDown={(e) => startResize('significance', e)}
@@ -174,7 +191,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.confidence}px` }} title="Confidence">
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.confidence}px` }} title="Confidence">
                 Confidence
                 <div 
                   onMouseDown={(e) => startResize('confidence', e)}
@@ -183,7 +200,7 @@ export const TableView: React.FC<TableViewProps> = ({
                   <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
                 </div>
               </th>
-              <th className="px-4 py-3 font-semibold relative truncate pr-5" style={{ width: `${colWidths.offsetLen}px` }} title="Offset/Len">
+              <th className="px-3 py-2.5 font-semibold relative truncate pr-4" style={{ width: `${colWidths.offsetLen}px` }} title="Offset/Len">
                 Offset/Len
               </th>
             </tr>
@@ -193,6 +210,9 @@ export const TableView: React.FC<TableViewProps> = ({
               {findings.map((finding, idx) => {
                 const rowKey = getFindingKey(finding, idx);
                 const isSelected = selectedFindingId === rowKey;
+                const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
+                const attachedTechs = meta.mitreTechniques || [];
+
                 return (
                   <tr 
                     key={idx} 
@@ -203,29 +223,60 @@ export const TableView: React.FC<TableViewProps> = ({
                         : 'hover:bg-bg-panel/40'
                     }`}
                   >
-                    <td className="px-4 py-3 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors truncate max-w-0" title={formatTimestamp(finding.timestamp)}>
+                    <td className="px-3 py-2 whitespace-nowrap text-text-muted group-hover:text-text-primary transition-colors truncate max-w-0" title={formatTimestamp(finding.timestamp)}>
                       {formatTimestamp(finding.timestamp)}
                     </td>
                     {showSourceColumn && (
-                      <td className="px-4 py-3 whitespace-nowrap text-text-muted truncate max-w-0" title={finding.fileName}>
+                      <td className="px-3 py-2 whitespace-nowrap text-text-muted truncate max-w-0" title={finding.fileName}>
                         {finding.fileName || '-'}
                       </td>
                     )}
-                    <td className="px-4 py-3 font-medium text-text-primary whitespace-nowrap truncate max-w-0" title={finding.field}>
+                    <td className="px-3 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0" title={finding.field}>
                       {finding.field}
                     </td>
-                    <td className="px-4 py-3 truncate text-text-secondary max-w-0" title={typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}>
+                    <td className="px-3 py-2 truncate text-text-secondary max-w-0" title={typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)}>
                       {formatValue(finding.value)}
                     </td>
+
+                    {/* MITRE ATT&CK Column */}
+                    <td className="px-3 py-2 truncate max-w-0">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {attachedTechs.length > 0 ? (
+                          attachedTechs.map(techId => (
+                            <TechniqueBadge
+                              key={techId}
+                              techniqueId={techId}
+                              size="sm"
+                              onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
+                            />
+                          ))
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectFinding?.(rowKey, finding);
+                              onOpenMitrePicker?.(rowKey, finding);
+                            }}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100"
+                            title="Attach MITRE ATT&CK technique"
+                          >
+                            <Plus className="w-2.5 h-2.5" />
+                            <ShieldAlert className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+
                     <td 
-                      className="px-4 py-3 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors"
+                      className="px-3 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors"
                       title={finding.significance || undefined}
                     >
                       <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
                         {finding.significance || '-'}
                       </div>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-2 whitespace-nowrap">
                       <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded ${
                         finding.confidence === 'HIGH' 
                           ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' 
@@ -234,7 +285,7 @@ export const TableView: React.FC<TableViewProps> = ({
                         {finding.confidence}
                       </span>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-text-muted">
+                    <td className="px-3 py-2 whitespace-nowrap text-text-muted text-[11px]">
                       {finding.offset} / {finding.length}
                     </td>
                   </tr>

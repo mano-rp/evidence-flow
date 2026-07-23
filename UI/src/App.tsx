@@ -15,14 +15,18 @@ import {
   Download, 
   X, 
   Check, 
-  Image,
   Table,
   Braces,
-  Copy
+  Copy,
+  ShieldAlert
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
+import { useAnalystMetadata } from './hooks/useAnalystMetadata';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
+import { ResultView } from './components/ResultView';
+import { TechniqueBadge } from './components/TechniqueBadge';
+import { MitrePickerModal } from './components/MitrePickerModal';
 
 export default function App() {
   const {
@@ -30,7 +34,6 @@ export default function App() {
     isParsing,
     artifacts,
     selectedHashes,
-    error,
     copied,
     fileInputRef,
     handleDragEnter,
@@ -40,10 +43,20 @@ export default function App() {
     handleFileChange,
     triggerFileSelect,
     handleCopy,
-    handleReset,
+    handleReset: resetArtifacts,
     toggleArtifactSelect,
     removeArtifact,
   } = useArtifactParser();
+
+  // Analyst Metadata (Notes & MITRE ATT&CK Associations)
+  const {
+    metadata: analystMetadata,
+    getMetadata,
+    updateNote,
+    attachTechnique,
+    detachTechnique,
+    resetAllMetadata,
+  } = useAnalystMetadata();
 
   // Workbench view states
   const [activeView, setActiveView] = useState<'timeline' | 'density' | 'raw'>('raw');
@@ -55,22 +68,14 @@ export default function App() {
   // Finding notes & selection states
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [activeFinding, setActiveFinding] = useState<any>(null);
-  const [noteText, setNoteText] = useState('');
-  const [notes, setNotes] = useState<Record<string, { noteText: string; tags: string[] }>>({});
+
+  // MITRE ATT&CK Search/Picker Modal state
+  const [isMitrePickerOpen, setIsMitrePickerOpen] = useState(false);
+  const [mitrePickerFindingId, setMitrePickerFindingId] = useState<string | null>(null);
+  const [mitrePickerFindingField, setMitrePickerFindingField] = useState<string>('');
 
   // View state within Raw Parsed view
   const [rawViewMode, setRawViewMode] = useState<'grid' | 'json'>('grid');
-
-  // MITRE ATT&CK Options commented out per user request
-  /*
-  const availableMitreTags = [
-    { code: 'T1204.002', name: 'User Execution: Malicious File' },
-    { code: 'T1059.001', name: 'PowerShell Execution' },
-    { code: 'T1036.005', name: 'Masquerading: Match Legitimate Name' },
-    { code: 'T1547.001', name: 'Registry Run Keys / Startup Folder' },
-    { code: 'T1071.001', name: 'Application Layer Protocol: Web Protocols' }
-  ];
-  */
 
   // Sync document class with theme
   useEffect(() => {
@@ -85,7 +90,7 @@ export default function App() {
   // Listen for Escape key to close the notes panel and reset active selected finding
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isMitrePickerOpen) {
         setIsNotesExpanded(false);
         setSelectedFindingId(null);
         setActiveFinding(null);
@@ -93,7 +98,16 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isMitrePickerOpen]);
+
+  // Reset workspace
+  const handleReset = () => {
+    resetArtifacts();
+    resetAllMetadata();
+    setSelectedFindingId(null);
+    setActiveFinding(null);
+    setIsNotesExpanded(false);
+  };
 
   // Aggregate selected artifacts and combined findings
   const selectedArtifacts = artifacts.filter(a => selectedHashes.has(a.fileHash));
@@ -131,43 +145,21 @@ export default function App() {
     );
   });
 
-  // JSON viewer sync handled statically by mapping active artifacts
-
   const handleSelectFinding = (id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
-    setNoteText(notes[id]?.noteText || '');
     setIsNotesExpanded(true); // Automatically expand the sidebar when clicked
   };
 
-  const handleNoteTextChange = (text: string) => {
-    setNoteText(text);
-    if (selectedFindingId) {
-      setNotes(prev => ({
-        ...prev,
-        [selectedFindingId]: {
-          noteText: text,
-          tags: prev[selectedFindingId]?.tags || []
-        }
-      }));
+  const handleOpenMitrePicker = (id?: string, finding?: any) => {
+    const targetId = id || selectedFindingId;
+    const targetFinding = finding || activeFinding;
+    if (targetId) {
+      setMitrePickerFindingId(targetId);
+      setMitrePickerFindingField(targetFinding?.field || '');
+      setIsMitrePickerOpen(true);
     }
   };
-
-  /*
-  const handleToggleTag = (tagCode: string) => {
-    if (!selectedFindingId) return;
-    setNotes(prev => {
-      const existing = prev[selectedFindingId] || { noteText: '', tags: [] };
-      const tags = existing.tags.includes(tagCode)
-        ? existing.tags.filter(t => t !== tagCode)
-        : [...existing.tags, tagCode];
-      return {
-        ...prev,
-        [selectedFindingId]: { ...existing, tags }
-      };
-    });
-  };
-  */
 
   // Export handlers
   const exportJSON = () => {
@@ -184,20 +176,27 @@ export default function App() {
 
   const exportCSV = () => {
     if (selectedArtifacts.length === 0) return;
-    const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'Significance', 'Confidence', 'Offset', 'Length'];
+    const headers = ['Timestamp', 'Source File', 'Artifact Type', 'Field', 'Value', 'MITRE ATT&CK', 'Significance', 'Confidence', 'Offset', 'Length'];
     const csvRows = [
       headers.join(','),
-      ...combinedFindings.map(row => [
-        `"${row.timestamp ? new Date(row.timestamp).toISOString() : ''}"`,
-        `"${row.fileName}"`,
-        `"${row.artifactType}"`,
-        `"${row.field}"`,
-        `"${String(row.value).replace(/"/g, '""')}"`,
-        `"${row.significance.replace(/"/g, '""')}"`,
-        `"${row.confidence}"`,
-        row.offset,
-        row.length
-      ].join(','))
+      ...combinedFindings.map((row, idx) => {
+        const rowKey = `${row.fileHash || row.artifactType}-${row.field}-${row.offset}-${idx}`;
+        const meta = analystMetadata[rowKey] || { noteText: '', mitreTechniques: [] };
+        const mitreStr = (meta.mitreTechniques || []).join('; ');
+
+        return [
+          `"${row.timestamp ? new Date(row.timestamp).toISOString() : ''}"`,
+          `"${row.fileName}"`,
+          `"${row.artifactType}"`,
+          `"${row.field}"`,
+          `"${String(row.value).replace(/"/g, '""')}"`,
+          `"${mitreStr}"`,
+          `"${row.significance.replace(/"/g, '""')}"`,
+          `"${row.confidence}"`,
+          row.offset,
+          row.length
+        ].join(',');
+      })
     ];
     
     const dataStr = "data:text/csv;charset=utf-8," + encodeURIComponent(csvRows.join('\n'));
@@ -210,7 +209,7 @@ export default function App() {
     setShowExportMenu(false);
   };
 
-  // activeJsonArtifact lookup removed as payloads are stacked together
+  const currentFindingMeta = selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] };
 
   return (
     <div 
@@ -220,99 +219,115 @@ export default function App() {
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
+      {/* Hidden file input */}
       <input 
-        type="file"
+        type="file" 
         ref={fileInputRef}
         onChange={handleFileChange}
-        className="hidden"
         multiple
-        accept="*"
+        className="hidden" 
       />
 
-      {/* 1. COMMAND BAR */}
-      <header className="h-12 w-full bg-bg-surface border-b border-border-subtle grid grid-cols-3 items-center px-4 shrink-0 z-10">
-        {/* Left: Branding */}
-        <div className="flex items-center space-x-2">
-          <span className="font-mono text-xs font-bold uppercase tracking-wider text-text-primary">
-            EvidenceFlow
-          </span>
-          <span className="flex h-2 w-2 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-          </span>
+      {/* 1. TOP NAVBAR / HEADER */}
+      <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20">
+        {/* Brand & Subtitle */}
+        <div className="flex items-center space-x-3">
+          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+            <Activity className="w-4 h-4 text-emerald-500" />
+          </div>
+          <div>
+            <h1 className="text-xs font-bold font-mono uppercase tracking-wider text-text-primary flex items-center gap-2">
+              DILE Workbench
+              <span className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-normal">
+                MITRE ATT&CK Integrated
+              </span>
+            </h1>
+            <p className="text-[10px] text-text-muted font-mono">
+              Browser-Native DFIR Forensic Workbench
+            </p>
+          </div>
         </div>
 
         {/* Center: View Switcher */}
-        <div className="flex justify-center">
-          <nav className="flex space-x-1 bg-bg-base p-0.5 rounded border border-border-subtle">
-            <button 
-              onClick={() => setActiveView('timeline')}
-              className={`px-3 h-6 flex items-center justify-center font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
-                activeView === 'timeline' 
-                  ? 'bg-bg-panel text-text-primary border border-border-active' 
-                  : 'text-text-muted hover:text-text-primary border border-transparent'
-              }`}
-            >
-              Timeline
-            </button>
-            <button 
-              onClick={() => setActiveView('density')}
-              className={`px-3 h-6 flex items-center justify-center font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
-                activeView === 'density' 
-                  ? 'bg-bg-panel text-text-primary border border-border-active' 
-                  : 'text-text-muted hover:text-text-primary border border-transparent'
-              }`}
-            >
-              Activity Density
-            </button>
-            <button 
-              onClick={() => setActiveView('raw')}
-              className={`px-3 h-6 flex items-center justify-center font-mono text-[10px] uppercase tracking-wider font-bold rounded transition-all cursor-pointer ${
-                activeView === 'raw' 
-                  ? 'bg-bg-panel text-text-primary border border-border-active' 
-                  : 'text-text-muted hover:text-text-primary border border-transparent'
-              }`}
-            >
-              Raw Parsed
-            </button>
-          </nav>
-        </div>
-
-        {/* Right: Controls */}
-        <div className="flex items-center justify-end space-x-2">
-          {/* Steg check placeholder */}
+        <div className="flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
           <button 
-            disabled 
-            className="px-2 h-7 flex items-center justify-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-muted opacity-50 cursor-not-allowed bg-bg-panel"
-            title="Steganography tools will be loaded here in Phase 5"
+            onClick={() => setActiveView('timeline')}
+            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
+              activeView === 'timeline' 
+                ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
+                : 'text-text-muted hover:text-text-primary'
+            }`}
           >
-            <Image className="w-3 h-3 text-text-muted" />
-            <span>Steg Check</span>
+            <Clock className="w-3.5 h-3.5" />
+            <span>Timeline</span>
+          </button>
+          
+          <button 
+            onClick={() => setActiveView('density')}
+            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
+              activeView === 'density' 
+                ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
+                : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>Activity Density</span>
           </button>
 
-          {/* Export Control */}
+          <button 
+            onClick={() => setActiveView('raw')}
+            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
+              activeView === 'raw' 
+                ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
+                : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <Table className="w-3.5 h-3.5" />
+            <span>Raw Parsed</span>
+          </button>
+        </div>
+
+        {/* Right Action Controls */}
+        <div className="flex items-center space-x-2">
+          {/* File Intake Button */}
+          <button 
+            onClick={triggerFileSelect}
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-medium transition-colors shadow-xs cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Load Evidence</span>
+          </button>
+
+          {/* Export Dropdown */}
           <div className="relative">
             <button 
               onClick={() => setShowExportMenu(!showExportMenu)}
               disabled={selectedArtifacts.length === 0}
-              className={`px-2 h-7 flex items-center justify-center space-x-1.5 font-mono text-[10px] uppercase tracking-wider border border-border-subtle rounded text-text-primary bg-bg-panel hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed`}
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors cursor-pointer ${
+                selectedArtifacts.length > 0 
+                  ? 'bg-bg-panel border-border-subtle text-text-primary hover:border-border-active' 
+                  : 'bg-bg-base border-border-subtle text-text-muted opacity-50 cursor-not-allowed'
+              }`}
             >
-              <Download className="w-3.5 h-3.5 text-text-muted" />
+              <Download className="w-3.5 h-3.5" />
               <span>Export</span>
             </button>
+
             {showExportMenu && (
-              <div className="absolute right-0 mt-1.5 w-36 bg-bg-surface border border-border-subtle rounded shadow-lg z-50 flex flex-col py-1 font-mono text-[10px]">
-                <button 
+              <div className="absolute right-0 mt-1 w-44 bg-bg-surface border border-border-subtle rounded-lg shadow-xl py-1 z-30 font-mono text-xs">
+                <button
                   onClick={exportJSON}
-                  className="px-3 py-1.5 text-left hover:bg-bg-panel text-text-primary cursor-pointer"
+                  className="w-full text-left px-3 py-2 text-text-primary hover:bg-bg-panel flex items-center space-x-2"
                 >
-                  Export JSON
+                  <Braces className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Export JSON</span>
                 </button>
-                <button 
+                <button
                   onClick={exportCSV}
-                  className="px-3 py-1.5 text-left hover:bg-bg-panel text-text-primary cursor-pointer"
+                  className="w-full text-left px-3 py-2 text-text-primary hover:bg-bg-panel flex items-center space-x-2"
                 >
-                  Export CSV
+                  <Table className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Export CSV</span>
                 </button>
               </div>
             )}
@@ -321,299 +336,231 @@ export default function App() {
           {/* Theme Toggle */}
           <button 
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="p-1.5 border border-border-subtle rounded hover:bg-bg-panel text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            className="p-2 rounded-lg bg-bg-panel border border-border-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            title="Toggle theme"
           >
-            {theme === 'dark' ? (
-              <Sun className="w-3.5 h-3.5 text-text-muted" />
-            ) : (
-              <Moon className="w-3.5 h-3.5 text-text-muted" />
-            )}
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
       </header>
 
-      {/* Primary Workspace Box */}
-      <main className="flex-1 flex relative overflow-hidden bg-bg-base">
+      {/* 2. MAIN WORKBENCH CANVAS */}
+      <main className="flex-1 flex min-h-0 relative overflow-hidden">
         
-        {/* 3. EVIDENCE VIEWPORT */}
-        <div className="flex-1 overflow-hidden flex flex-col p-6 min-w-0">
-          
-          {/* Timeline View Empty State */}
-          {activeView === 'timeline' && (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 max-w-lg mx-auto space-y-4 animate-fade-in">
-              <Clock className="w-12 h-12 text-text-muted/40 stroke-[1.25] mb-2" />
-              <h2 className="text-sm font-bold font-mono tracking-wider text-text-primary uppercase">
-                Chronological Timeline
-              </h2>
-              <p className="text-xs text-text-muted font-light leading-relaxed">
-                A unified timeline aggregating events from all selected forensic artifacts sorted by date.
-              </p>
-              <div className="text-[10px] font-mono text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded border border-amber-500/20 max-w-sm">
-                [STUB] Chronological analysis logic is pending implementation in a future phase.
+        {/* VIEW 1: RAW PARSED VIEW */}
+        {activeView === 'raw' && (
+          <div className="flex-1 flex flex-col min-h-0 p-4 space-y-3 overflow-hidden">
+            {/* View Sub-header / Filter Toolbar */}
+            <div className="flex items-center justify-between shrink-0 font-mono">
+              <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
+                  <button
+                    onClick={() => setRawViewMode('grid')}
+                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                      rawViewMode === 'grid' 
+                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    <Table className="w-3 h-3" />
+                    <span>Table View</span>
+                  </button>
+                  <button
+                    onClick={() => setRawViewMode('json')}
+                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                      rawViewMode === 'json' 
+                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    <Braces className="w-3 h-3" />
+                    <span>JSON View</span>
+                  </button>
+                </div>
+
+                <div className="text-xs text-text-muted">
+                  Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
+                </div>
+              </div>
+
+              {/* Search / Filter Input */}
+              <div className="flex items-center space-x-2">
+                <input 
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Filter findings by text, value, field..."
+                  className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
+                />
+                
+                {selectedArtifacts.length > 0 && (
+                  <button
+                    onClick={handleCopy}
+                    className="flex items-center space-x-1 px-2.5 py-1 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-xs text-text-primary transition-colors cursor-pointer"
+                    title="Copy selected JSON payload"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
+                    <span>{copied ? 'Copied' : 'Copy JSON'}</span>
+                  </button>
+                )}
               </div>
             </div>
-          )}
 
-          {/* Activity Density View Empty State */}
-          {activeView === 'density' && (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 max-w-lg mx-auto space-y-4 animate-fade-in">
-              <Activity className="w-12 h-12 text-text-muted/40 stroke-[1.25] mb-2" />
-              <h2 className="text-sm font-bold font-mono tracking-wider text-text-primary uppercase">
-                Activity Density Heatmap
-              </h2>
-              <p className="text-xs text-text-muted font-light leading-relaxed">
-                Visual lanes showing burst execution cycles and clusters across the forensic activity timeline.
-              </p>
-              <div className="text-[10px] font-mono text-amber-500 bg-amber-500/10 px-3 py-1.5 rounded border border-amber-500/20 max-w-sm">
-                [STUB] Activity density graphing is pending implementation in a future phase.
-              </div>
-            </div>
-          )}
-
-          {/* Raw Parsed View */}
-          {activeView === 'raw' && (
-            <div className="flex-1 flex flex-col space-y-6 animate-fade-in h-full">
+            {/* Content Area */}
+            <div className="flex-1 flex min-h-0 overflow-hidden">
               {artifacts.length === 0 ? (
-                // Ingestion prompt
-                <div 
-                  onClick={triggerFileSelect}
-                  className="flex-1 flex flex-col items-center justify-center text-center space-y-4 cursor-pointer hover:bg-bg-surface/10 rounded-xl border border-dashed border-border-subtle p-12 transition-colors group"
-                >
-                  <Upload className="w-12 h-12 text-text-muted stroke-[1.25] group-hover:scale-105 transition-transform" />
-                  <div className="space-y-1">
-                    <h2 className="text-sm font-mono uppercase tracking-wider text-text-primary">
-                      Drop Forensic Artifacts Here
-                    </h2>
-                    <p className="text-xs text-text-muted font-light max-w-xs leading-relaxed">
-                      Drag & drop LNK, Prefetch, EVTX log files anywhere or click to browse.
+                <div className="w-full flex flex-col items-center justify-center p-8 border border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4">
+                  <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                    <Upload className="w-6 h-6 text-emerald-500" />
+                  </div>
+                  <div className="space-y-1 font-mono">
+                    <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider">No Forensic Evidence Loaded</h3>
+                    <p className="text-[11px] text-text-muted max-w-sm leading-relaxed">
+                      Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), or EVTX event logs onto this window to begin local parsing.
                     </p>
                   </div>
+                  <button
+                    onClick={triggerFileSelect}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-medium transition-colors shadow-xs"
+                  >
+                    Browse Local Files
+                  </button>
                 </div>
+              ) : rawViewMode === 'grid' ? (
+                <TableView 
+                  findings={filteredFindings}
+                  selectedFindingId={selectedFindingId}
+                  onSelectFinding={handleSelectFinding}
+                  showSourceColumn={selectedHashes.size > 1}
+                  analystMetadata={analystMetadata}
+                  onOpenMitrePicker={handleOpenMitrePicker}
+                  onDetachTechnique={detachTechnique}
+                />
               ) : (
-                // Loaded Raw Table interface
-                <div className="flex-1 flex flex-col space-y-4 min-h-0">
-
-                  <div className="flex items-center justify-between space-x-4 shrink-0 h-8">
-                    <div className="text-[10px] font-mono text-text-muted whitespace-nowrap">
-                      Showing <span className="text-emerald-500 font-bold">{filteredFindings.length}</span> of <span className="text-text-primary font-bold">{combinedFindings.length}</span> findings across <span className="text-text-primary font-bold">{selectedArtifacts.length}</span> active files (<span className="text-text-primary font-bold">{artifacts.length}</span> files loaded)
-                    </div>
-
-                    {selectedArtifacts.length > 0 && (
-                      <div className="relative flex items-center flex-1">
-                        <input 
-                          type="text"
-                          value={filterText}
-                          onChange={(e) => setFilterText(e.target.value)}
-                          placeholder="Filter findings (smart search)..."
-                          className="w-full bg-bg-panel border border-border-subtle hover:border-border-active focus:border-emerald-500 text-text-primary text-[11px] px-3 py-1.5 pr-8 rounded font-mono placeholder:text-text-muted/40 focus:outline-none focus:ring-1 focus:ring-emerald-500/20 transition-all h-8"
-                        />
-                        {filterText && (
-                          <button 
-                            onClick={() => setFilterText('')}
-                            className="absolute right-2 text-text-muted hover:text-text-primary cursor-pointer p-0.5"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {selectedArtifacts.length > 0 && (
-                      <div className="flex items-center space-x-1 shrink-0">
-                        {/* Grid View toggle */}
-                        <div className="relative group">
-                          <button 
-                            onClick={() => setRawViewMode('grid')}
-                            className={`p-1.5 rounded transition-all cursor-pointer ${
-                              rawViewMode === 'grid' 
-                                ? 'bg-bg-surface text-text-primary border border-border-active' 
-                                : 'text-text-muted hover:text-text-primary border border-transparent'
-                            }`}
-                          >
-                            <Table className="w-3.5 h-3.5" />
-                          </button>
-                          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-neutral-950 border border-border-subtle text-[9px] font-mono rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 whitespace-nowrap text-text-primary z-50 shadow-md">
-                            Grid View
-                          </div>
-                        </div>
-
-                        {/* JSON View toggle */}
-                        <div className="relative group">
-                          <button 
-                            onClick={() => setRawViewMode('json')}
-                            className={`p-1.5 rounded transition-all cursor-pointer ${
-                              rawViewMode === 'json' 
-                                ? 'bg-bg-surface text-text-primary border border-border-active' 
-                                : 'text-text-muted hover:text-text-primary border border-transparent'
-                            }`}
-                          >
-                            <Braces className="w-3.5 h-3.5" />
-                          </button>
-                          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-neutral-950 border border-border-subtle text-[9px] font-mono rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 whitespace-nowrap text-text-primary z-50 shadow-md">
-                            JSON Payload View
-                          </div>
-                        </div>
-
-                        <span className="text-text-muted/40 select-none font-mono text-xs mx-1">|</span>
-
-                        {/* Copy JSON */}
-                        <div className="relative group">
-                          <button 
-                            onClick={handleCopy}
-                            className="p-1.5 rounded border border-transparent text-text-muted hover:text-text-primary hover:bg-bg-surface/50 transition-colors cursor-pointer"
-                          >
-                            {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                          </button>
-                          <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-2 py-1 bg-neutral-950 border border-border-subtle text-[9px] font-mono rounded opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 whitespace-nowrap text-text-primary z-50 shadow-md">
-                            {copied ? 'Copied!' : 'Copy JSON'}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {selectedArtifacts.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-bg-surface border border-border-subtle rounded-lg">
-                      <p className="text-xs text-text-muted font-light">
-                        Select one or more loaded artifacts in the Evidence Queue at the bottom to analyze findings.
-                      </p>
-                    </div>
-                  ) : rawViewMode === 'grid' ? (
-                    <div className="flex-1 min-h-0 flex flex-col">
-                      <TableView 
-                        findings={filteredFindings} 
-                        selectedFindingId={selectedFindingId}
-                        onSelectFinding={handleSelectFinding}
-                        showSourceColumn={combinedFindings.some((f: any) => f.fileName)}
-                      />
-                    </div>
-                  ) : (
-                    <div className="flex-1 flex flex-col space-y-4 overflow-y-auto p-4 bg-bg-panel rounded border border-border-subtle min-h-0">
-                      {selectedArtifacts.map(art => {
-                        const { stats, ...rest } = art;
-                        return (
-                          <div key={art.fileHash} className="space-y-1.5 select-text font-mono text-[11px]">
-                            <div className="text-amber-500 font-bold italic border-b border-border-subtle pb-1 text-xs select-none">
-                              {art.fileName}
-                            </div>
-                            <pre className="text-emerald-400/90 whitespace-pre-wrap select-all leading-relaxed pl-2 pb-3">
-                              {JSON.stringify(rest, null, 2)}
-                            </pre>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {error && (
-                    <div className="bg-red-500/10 text-red-500 border border-red-500/20 px-3 py-2 rounded text-[11px] font-mono shrink-0">
-                      {error}
-                    </div>
-                  )}
-                </div>
+                <ResultView artifacts={selectedArtifacts} />
               )}
             </div>
-          )}
-        </div>
-
-        {/* 6. FLOATING NOTES PANEL OVERLAY */}
-        {/* notes vertical tab handle */}
-        {!isNotesExpanded && (
-          <button 
-            onClick={() => setIsNotesExpanded(true)}
-            className="absolute right-0 top-1/2 -translate-y-1/2 bg-bg-panel hover:bg-bg-panel/80 border-l border-t border-b border-border-subtle text-text-primary px-1.5 py-4 rounded-l cursor-pointer flex flex-col items-center space-y-2 select-none shadow-lg z-20 group transition-all duration-300"
-          >
-            <BookOpen className="w-3.5 h-3.5 text-text-muted group-hover:text-text-primary transition-colors" />
-            <span className="text-[9px] font-mono tracking-wider font-bold writing-vertical uppercase text-text-muted group-hover:text-text-primary">
-              Notes
-            </span>
-          </button>
+          </div>
         )}
 
-        {/* Right side floating panel */}
-        <div className={`absolute top-0 right-0 h-full bg-bg-surface border-l border-border-subtle shadow-2xl transition-all duration-300 ease-in-out z-30 flex flex-col ${
-          isNotesExpanded ? 'w-[400px]' : 'w-0 overflow-hidden border-l-0'
+        {/* VIEW 2: TIMELINE PLACEHOLDER */}
+        {activeView === 'timeline' && (
+          <div className="flex-1 p-6 flex flex-col items-center justify-center text-center font-mono text-xs space-y-3">
+            <Clock className="w-10 h-10 text-text-muted/40 stroke-[1.25]" />
+            <div className="space-y-1">
+              <h3 className="text-xs font-bold text-text-primary uppercase">Chronological Timeline View</h3>
+              <p className="text-text-muted max-w-md text-[11px] leading-relaxed">
+                Visualizing {combinedFindings.filter(f => f.timestamp).length} timestamped events. Switch to Raw Parsed view for tabular findings.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 3: DENSITY GRAPH PLACEHOLDER */}
+        {activeView === 'density' && (
+          <div className="flex-1 p-6 flex flex-col items-center justify-center text-center font-mono text-xs space-y-3">
+            <Activity className="w-10 h-10 text-text-muted/40 stroke-[1.25]" />
+            <div className="space-y-1">
+              <h3 className="text-xs font-bold text-text-primary uppercase">Activity Density Graph</h3>
+              <p className="text-text-muted max-w-md text-[11px] leading-relaxed">
+                Analyzing event frequency distribution across execution timestamps.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
+        <div className={`border-l border-border-subtle bg-bg-surface flex flex-col transition-all duration-300 z-10 shrink-0 ${
+          isNotesExpanded ? 'w-80' : 'w-0 overflow-hidden'
         }`}>
-          <div className="flex items-center justify-between border-b border-border-subtle px-4 h-12 shrink-0">
+          {/* Panel Header */}
+          <div className="h-10 px-4 border-b border-border-subtle bg-bg-panel flex items-center justify-between font-mono text-xs shrink-0 select-none">
             <div className="flex items-center space-x-2">
-              <BookOpen className="w-3.5 h-3.5 text-text-muted" />
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-text-primary">
-                Analyst Notes
-              </span>
+              <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+              <span className="font-bold text-[10px] uppercase tracking-wider text-text-primary">Analyst Inspector</span>
             </div>
             <button 
               onClick={() => setIsNotesExpanded(false)}
-              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+              className="p-1 hover:bg-bg-surface rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 space-y-5">
             {activeFinding ? (
-              // Selected finding notes editor
-              <div className="space-y-4 animate-fade-in font-mono text-xs select-text">
-                <div className="bg-bg-panel border border-border-subtle p-3 rounded space-y-2">
-                  <div className="text-[10px] uppercase text-text-muted font-bold">Selected Finding</div>
-                  <div className="text-text-primary font-bold truncate">{activeFinding.field}</div>
-                  <div className="text-text-secondary text-[11px] leading-4 h-[36px] overflow-y-auto break-all bg-bg-base px-2 py-0.5 rounded border border-border-subtle">
+              <div className="space-y-5 animate-fade-in font-mono text-xs select-text">
+                {/* Selected Finding Detail Card */}
+                <div className="bg-bg-panel border border-border-subtle p-3 rounded-lg space-y-2">
+                  <div className="text-[10px] uppercase text-text-muted font-bold tracking-wider">Selected Finding</div>
+                  <div className="text-text-primary font-bold truncate text-xs">{activeFinding.field}</div>
+                  <div className="text-text-secondary text-[11px] leading-4 max-h-[80px] overflow-y-auto break-all bg-bg-base p-2 rounded border border-border-subtle">
                     {typeof activeFinding.value === 'object' ? JSON.stringify(activeFinding.value) : String(activeFinding.value)}
                   </div>
                   <div className="flex items-center justify-between text-[10px] text-text-muted pt-1">
-                    <span>Offset: {activeFinding.offset}</span>
-                    <span>Confidence: {activeFinding.confidence}</span>
+                    <span>Offset: {activeFinding.offset} ({activeFinding.length} B)</span>
+                    <span className={`px-1.5 py-0.2 rounded font-bold ${
+                      activeFinding.confidence === 'HIGH' ? 'text-emerald-500' : 'text-amber-500'
+                    }`}>
+                      {activeFinding.confidence}
+                    </span>
                   </div>
+                  {activeFinding.significance && (
+                    <div className="pt-2 border-t border-border-subtle text-[11px] font-sans text-text-muted leading-relaxed">
+                      {activeFinding.significance}
+                    </div>
+                  )}
                 </div>
 
+                {/* MITRE ATT&CK Techniques Section */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] uppercase tracking-wider font-bold text-indigo-400 flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5" />
+                      MITRE ATT&CK Techniques
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenMitrePicker()}
+                      className="px-2 py-0.5 text-[10px] font-mono text-indigo-400 hover:bg-indigo-500/10 rounded border border-indigo-500/20 transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Attach
+                    </button>
+                  </div>
+
+                  {currentFindingMeta.mitreTechniques.length === 0 ? (
+                    <div className="p-3 border border-dashed border-border-subtle rounded-lg bg-bg-panel/40 text-center text-text-muted text-[11px] font-mono">
+                      No ATT&CK techniques attached yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {currentFindingMeta.mitreTechniques.map(techId => (
+                        <TechniqueBadge
+                          key={techId}
+                          techniqueId={techId}
+                          onRemove={() => detachTechnique(selectedFindingId!, techId)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Forensic Notes Section */}
                 <div className="space-y-1.5">
                   <label className="text-[10px] uppercase tracking-wider font-bold text-text-muted">
-                    Forensic Notes
+                    Analyst Observations & Notes
                   </label>
                   <textarea 
-                    value={noteText}
-                    onChange={(e) => handleNoteTextChange(e.target.value)}
-                    placeholder="Enter analyst observations, observations details, or forensic context..."
-                    className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded resize-none focus:outline-none focus:border-border-active placeholder:text-text-muted/40 leading-relaxed font-mono"
+                    value={currentFindingMeta.noteText}
+                    onChange={(e) => updateNote(selectedFindingId!, e.target.value)}
+                    placeholder="Enter analyst observations, forensic context, or hypothesis..."
+                    className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
                   />
                   <div className="text-[10px] text-text-muted text-right">
-                    Auto-saved
+                    Saved in local state
                   </div>
                 </div>
-
-                {/* MITRE ATT&CK Tagging commented out per user request
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-wider font-bold text-text-muted block">
-                    MITRE ATT&CK Tagging
-                  </label>
-                  <div className="space-y-1">
-                    {availableMitreTags.map(tag => {
-                      const isChecked = notes[selectedFindingId!]?.tags?.includes(tag.code);
-                      return (
-                        <div 
-                          key={tag.code}
-                          onClick={() => handleToggleTag(tag.code)}
-                          className={`flex items-start space-x-2 p-2 border rounded cursor-pointer transition-colors ${
-                            isChecked 
-                              ? 'bg-neutral-800/40 border-amber-500/40 text-text-primary' 
-                              : 'bg-bg-panel border-border-subtle text-text-muted hover:text-text-primary'
-                          }`}
-                        >
-                          <div className={`mt-0.5 w-3 h-3 rounded-sm border shrink-0 flex items-center justify-center ${
-                            isChecked ? 'border-amber-500 bg-amber-500/20' : 'border-border-active'
-                          }`}>
-                            {isChecked && <Check className="w-2.5 h-2.5 text-amber-500" />}
-                          </div>
-                          <div className="text-[10px] font-sans leading-tight">
-                            <span className="font-mono text-amber-500 font-bold block">{tag.code}</span>
-                            <span>{tag.name}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                */}
               </div>
             ) : (
               // Empty notes state
@@ -622,7 +569,7 @@ export default function App() {
                 <div className="space-y-1">
                   <p className="font-bold text-[10px] uppercase text-text-muted">No Selection</p>
                   <p className="text-[11px] font-light max-w-[200px] leading-relaxed">
-                    Select a finding row in the Raw Parsed Grid view to attach observations and tags.
+                    Select a finding row in the Raw Parsed Grid view to attach MITRE ATT&CK techniques and observations.
                   </p>
                 </div>
               </div>
@@ -788,7 +735,18 @@ export default function App() {
 
       {/* Drag & Drop Visual Overlay */}
       <DropOverlay isDragging={isDragging} />
+
+      {/* MITRE ATT&CK Technique Picker Modal */}
+      {mitrePickerFindingId && (
+        <MitrePickerModal
+          isOpen={isMitrePickerOpen}
+          onClose={() => setIsMitrePickerOpen(false)}
+          attachedTechniqueIds={getMetadata(mitrePickerFindingId).mitreTechniques}
+          onAttachTechnique={(techId) => attachTechnique(mitrePickerFindingId, techId)}
+          onDetachTechnique={(techId) => detachTechnique(mitrePickerFindingId, techId)}
+          findingField={mitrePickerFindingField}
+        />
+      )}
     </div>
   );
 }
-
