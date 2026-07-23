@@ -4,6 +4,7 @@ import { parseLNK } from './parsers/lnk/parseLNK.js';
 import { parsePrefetch } from './parsers/prefetch/parsePrefetch.js';
 import { parseRegistry } from './parsers/registry/parseRegistry.js';
 import { parseEVTX } from './parsers/evtx/parseEVTX.js';
+import { parseSteg } from './parsers/steg/parseSteg.js';
 
 function buildUnsupportedResult(fileName, fileHash, method) {
   return {
@@ -17,7 +18,7 @@ function buildUnsupportedResult(fileName, fileHash, method) {
       {
         field: null,
         reason: 'Unrecognized file signature — file does not match any supported ' +
-          'artifact format (LNK, Prefetch, Registry hive, EVTX). ' +
+          'artifact format (LNK, Prefetch, Registry hive, EVTX, Image/Steg). ' +
           `Detection method attempted: ${method}.`,
       },
     ],
@@ -77,6 +78,12 @@ export async function parseArtifact(file) {
       break;
     case 'EVTX':
       result = await parseEVTX(buffer, file.name, fileHash);
+      break;
+    case 'IMAGE_PNG':
+    case 'IMAGE_JPEG':
+    case 'IMAGE_BMP':
+    case 'IMAGE_GIF':
+      result = await parseSteg(buffer, file.name, fileHash, type);
       break;
     case 'UNKNOWN':
     default:
