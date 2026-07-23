@@ -48,8 +48,15 @@ const MitrePickerModalInner: React.FC<MitrePickerModalProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
-      // Escape key closes MITRE technique attachment popup modal
+      // Escape key defocuses active search input first; if not focused, closes modal
       if (e.key === 'Escape') {
+        if (isTextInputFocused(e)) {
+          (e.target as HTMLElement)?.blur();
+          (document.activeElement as HTMLElement)?.blur();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onClose();

@@ -47,6 +47,36 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const eventRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const isTextInputFocused = (e: KeyboardEvent): boolean => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if ((e.target as HTMLElement)?.isContentEditable) return true;
+    return false;
+  };
+
+  // Keyboard shortcut listener for search focus (/ or Ctrl+K) and Escape defocus
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTextInputFocused(e)) {
+        (e.target as HTMLElement)?.blur();
+        (document.activeElement as HTMLElement)?.blur();
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const isModK = (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey));
+      const isSlash = (e.key === '/' && !isTextInputFocused(e));
+      if (isModK || isSlash) {
+        e.preventDefault();
+        e.stopPropagation();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, []);
 
   // Derive timeline data
   const derivedData = useMemo(() => deriveTimelineData(findings), [findings]);
@@ -231,6 +261,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-text-muted" />
             <input
+              ref={searchInputRef}
               type="text"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
