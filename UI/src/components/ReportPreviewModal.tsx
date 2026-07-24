@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Printer,
@@ -10,9 +10,19 @@ import {
   Info,
   AlertTriangle,
   CheckCircle2,
+  Download,
+  ChevronDown,
+  FileCode,
+  FileText,
 } from 'lucide-react';
 import type { Finding } from '../services/mitreRecommendationEngine';
 import type { ReportDocument, ReportBlock, ReportSectionDocument } from '../services/reportGenerator';
+import {
+  exportReportToMarkdown,
+  exportReportToHtml,
+  exportReportToJson,
+  downloadReportFile,
+} from '../services/reportExporter';
 import { TechniqueBadge } from './TechniqueBadge';
 
 export interface ReportPreviewModalProps {
@@ -33,6 +43,8 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
   onFocusInspector,
 }) => {
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const [showExportDropdown, setShowExportDropdown] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -45,6 +57,16 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setShowExportDropdown(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    return () => window.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   if (!isOpen || !document) return null;
 
   const scrollToSection = (secId: string) => {
@@ -56,6 +78,29 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const getExportFilename = (ext: string) => {
+    const titleSlug = (document.title || 'report').toLowerCase().replace(/[^a-z0-9]/g, '_');
+    return `${titleSlug}_${document.reportType.toLowerCase()}.${ext}`;
+  };
+
+  const handleExportMarkdown = () => {
+    const content = exportReportToMarkdown(document);
+    downloadReportFile(content, getExportFilename('md'), 'text/markdown');
+    setShowExportDropdown(false);
+  };
+
+  const handleExportHtml = () => {
+    const content = exportReportToHtml(document);
+    downloadReportFile(content, getExportFilename('html'), 'text/html');
+    setShowExportDropdown(false);
+  };
+
+  const handleExportJson = () => {
+    const content = exportReportToJson(document);
+    downloadReportFile(content, getExportFilename('json'), 'application/json');
+    setShowExportDropdown(false);
   };
 
   return (
@@ -101,6 +146,50 @@ export const ReportPreviewModal: React.FC<ReportPreviewModalProps> = ({
                 <span>Edit Config</span>
               </button>
             )}
+
+            {/* Export Multi-Format Dropdown */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setShowExportDropdown((prev) => !prev)}
+                className="px-3 py-1.5 rounded-lg bg-bg-surface hover:bg-bg-panel border border-border-subtle text-text-primary hover:border-emerald-500/50 flex items-center space-x-1.5 transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Export Report</span>
+                <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
+              </button>
+
+              {showExportDropdown && (
+                <div className="absolute right-0 mt-1.5 w-48 bg-bg-panel border border-border-subtle rounded-xl shadow-xl py-1 z-50 animate-in fade-in zoom-in-95 duration-100 font-mono text-xs">
+                  <button
+                    type="button"
+                    onClick={handleExportMarkdown}
+                    className="w-full text-left px-3 py-2 hover:bg-bg-surface text-text-primary hover:text-emerald-400 flex items-center space-x-2 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Export Markdown (.md)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportHtml}
+                    className="w-full text-left px-3 py-2 hover:bg-bg-surface text-text-primary hover:text-emerald-400 flex items-center space-x-2 transition-colors cursor-pointer"
+                  >
+                    <FileCode className="w-3.5 h-3.5 text-blue-400" />
+                    <span>Export HTML (.html)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="w-full text-left px-3 py-2 hover:bg-bg-surface text-text-primary hover:text-emerald-400 flex items-center space-x-2 transition-colors cursor-pointer"
+                  >
+                    <FileCode className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Export JSON (.json)</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
