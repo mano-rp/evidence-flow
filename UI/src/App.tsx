@@ -47,7 +47,7 @@ import { HexViewerModal } from './components/HexViewerModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
-import { AdvancedFilterDropdown, type AdvancedFilterState } from './components/AdvancedFilterDropdown';
+import { AdvancedFilterDropdown, type AdvancedFilterState, type FilterMode } from './components/AdvancedFilterDropdown';
 
 const INITIAL_FILTER_STATE: AdvancedFilterState = {
   recommendedMitre: false,
@@ -242,6 +242,7 @@ export default function App() {
   const [filterText, setFilterText] = useState('');
   const debouncedFilterText = useDebouncedValue(filterText, 150);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterState>(INITIAL_FILTER_STATE);
+  const [filterMode, setFilterMode] = useState<FilterMode>('union');
 
   const [queueFilterText, setQueueFilterText] = useState('');
 
@@ -260,33 +261,37 @@ export default function App() {
 
     // Advanced Filters evaluation:
     // When 0 filters selected (default), no filter is applied (show all findings).
-    // When 1 or more filters selected, act as a union filter (match ANY active filter).
+    // When 1 or more filters selected, evaluate according to filterMode ('union' OR vs 'intersection' AND).
     if (activeFilterCount > 0) {
-      let matchesAny = false;
+      const activeMatches: boolean[] = [];
 
       if (advancedFilters.recommendedMitre) {
         const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
-        if (recs.length > 0) matchesAny = true;
+        activeMatches.push(recs.length > 0);
       }
 
       if (advancedFilters.attachedMitre) {
-        if (attachedTechs.length > 0) matchesAny = true;
+        activeMatches.push(attachedTechs.length > 0);
       }
 
       if (advancedFilters.hasTimestamp) {
         const ts = finding.timestamp;
-        if (ts !== null && ts !== undefined && ts !== '' && ts !== '-') matchesAny = true;
+        activeMatches.push(ts !== null && ts !== undefined && ts !== '' && ts !== '-');
       }
 
       if (advancedFilters.hasNotes) {
-        if (meta?.noteText && meta.noteText.trim().length > 0) matchesAny = true;
+        activeMatches.push(Boolean(meta?.noteText && meta.noteText.trim().length > 0));
       }
 
       if (advancedFilters.starredOnly) {
-        if (meta?.starred) matchesAny = true;
+        activeMatches.push(Boolean(meta?.starred));
       }
 
-      if (!matchesAny) return false;
+      if (filterMode === 'union') {
+        if (!activeMatches.some(Boolean)) return false;
+      } else {
+        if (!activeMatches.every(Boolean)) return false;
+      }
     }
 
     if (!debouncedFilterText) return true;
@@ -333,7 +338,7 @@ export default function App() {
       offsetLenStr.includes(query) ||
       mitreMatch
     );
-  }), [combinedFindings, debouncedFilterText, analystMetadata, advancedFilters]);
+  }), [combinedFindings, debouncedFilterText, analystMetadata, advancedFilters, filterMode]);
 
   // View-scoped filtered findings state
   const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
@@ -791,6 +796,8 @@ export default function App() {
                   <AdvancedFilterDropdown 
                     filters={advancedFilters}
                     onFilterChange={setAdvancedFilters}
+                    filterMode={filterMode}
+                    onFilterModeChange={setFilterMode}
                   />
 
                   <div className="text-xs text-text-muted">
