@@ -198,7 +198,7 @@ export default function App() {
         analystMetadata
       );
     }
-  }, [artifacts, stegArtifacts, selectedHashes, selectedStegHash, analystMetadata, syncWorkbenchState]);
+  }, [artifacts, stegArtifacts, selectedHashes, selectedStegHash, analystMetadata, currentCase, syncWorkbenchState]);
 
   // Workbench view states
   const [activeView, setActiveView] = useState<'raw' | 'timeline' | 'density' | 'stats' | 'steganography'>('raw');
