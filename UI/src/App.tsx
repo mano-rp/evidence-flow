@@ -1030,7 +1030,9 @@ export default function App() {
                   Evidence Queue
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted text-[9px] font-mono border border-border-subtle">
-                  {artifacts.length} Files Loaded
+                  {queueFilterText.trim() 
+                    ? `Showing ${filteredQueueArtifacts.length} of ${artifacts.length} Files Loaded`
+                    : `${artifacts.length} Files Loaded`}
                 </span>
                 {isParsing && (
                   <span className="flex items-center space-x-1 ml-2 text-[9px] font-mono text-emerald-500 animate-pulse bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
