@@ -20,7 +20,7 @@ const FILTER_ITEMS: { key: keyof AdvancedFilterState; label: string; description
   { key: 'attachedMitre', label: 'Attached MITRE', description: 'Filters findings with attached MITRE techniques' },
   { key: 'hasTimestamp', label: 'Has Timestamp', description: 'Filters findings where timestamp is present' },
   { key: 'hasNotes', label: 'Has Analyst Notes', description: 'Filters findings with attached analyst notes' },
-  { key: 'starredOnly', label: 'Starred Only', description: 'Filters findings marked as starred/favourite' },
+  { key: 'starredOnly', label: 'Starred', description: 'Filters findings marked as starred/favourite' },
 ];
 
 export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
