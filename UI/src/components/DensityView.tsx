@@ -52,6 +52,30 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const chartScrollRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStartX, setDragStartX] = useState(0);
+  const [dragScrollLeft, setDragScrollLeft] = useState(0);
+
+  // Mouse Drag Panning Handlers
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    if (!chartScrollRef.current) return;
+    setIsDragging(true);
+    setDragStartX(e.clientX);
+    setDragScrollLeft(chartScrollRef.current.scrollLeft);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDragging || !chartScrollRef.current) return;
+    const dx = e.clientX - dragStartX;
+    chartScrollRef.current.scrollLeft = dragScrollLeft - dx;
+  };
+
+  const handleMouseUp = () => {
+    if (isDragging) {
+      setIsDragging(false);
+    }
+  };
 
   // Derive activity density data
   const densityData = useMemo(() => {
@@ -349,7 +373,13 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             <div 
               ref={chartScrollRef}
               onWheel={handleWheel}
-              className="h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-auto select-none transition-all scrollbar-thin"
+              onMouseDown={handleMouseDown}
+              onMouseMove={handleMouseMove}
+              onMouseUp={handleMouseUp}
+              onMouseLeave={handleMouseUp}
+              className={`h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-auto select-none transition-all ${
+                isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              }`}
             >
               {densityData.buckets.map((bucket) => {
                 const isSelected = selectedBucket?.bucketId === bucket.bucketId;
