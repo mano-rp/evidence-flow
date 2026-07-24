@@ -601,16 +601,27 @@ const TableViewInner: React.FC<TableViewProps> = ({
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(600);
 
-  // Measure scroll container height on mount and resize
+  // The table remains mounted while Raw is hidden. A window resize does not
+  // fire when that view becomes visible, so observe the actual container and
+  // ignore the transient 0px measurement from the hidden state.
   useEffect(() => {
     const updateHeight = () => {
-      if (scrollContainerRef.current) {
-        setContainerHeight(scrollContainerRef.current.clientHeight);
-      }
+      const height = scrollContainerRef.current?.clientHeight || 0;
+      if (height > 0) setContainerHeight(height);
     };
     updateHeight();
     window.addEventListener('resize', updateHeight);
-    return () => window.removeEventListener('resize', updateHeight);
+
+    const container = scrollContainerRef.current;
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(updateHeight)
+      : null;
+    if (container) resizeObserver?.observe(container);
+
+    return () => {
+      window.removeEventListener('resize', updateHeight);
+      resizeObserver?.disconnect();
+    };
   }, []);
 
   // Track scroll position for virtual windowing

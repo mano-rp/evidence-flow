@@ -272,12 +272,6 @@ export default function App() {
     return artifacts.filter(art => (art.fileName || '').toLowerCase().includes(q));
   }, [artifacts, queueFilterText]);
 
-  // Keep a ref to analystMetadata so filteredFindings/views don't recompute
-  // on every technique attachment — only recomputes when the filter query or
-  // advanced-filter toggles change (which are the user's explicit intent).
-  const analystMetadataRef = useRef(analystMetadata);
-  analystMetadataRef.current = analystMetadata;
-
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
     const rowKey = getFindingId(finding);
     const meta = analystMetadata[rowKey];
@@ -627,7 +621,7 @@ export default function App() {
 
           <button 
             onClick={() => setActiveView('raw')}
-            title="Switch to Raw Parsed view (Press 3)"
+            title="Switch to Raw view (Press 3)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeView === 'raw' 
                 ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
@@ -635,7 +629,7 @@ export default function App() {
             }`}
           >
             <Table className="w-3.5 h-3.5" />
-            <span>Raw Parsed</span>
+            <span>Raw</span>
           </button>
 
           {/* Subtle vertical separator */}
@@ -895,11 +889,11 @@ export default function App() {
                   }
                   <TableView 
                     findings={filteredFindings}
-                    selectedFindingId={selectedFindingId}
+                    selectedFindingId={activeView === 'raw' ? selectedFindingId : null}
                     onSelectFinding={handleSelectFinding}
                     onFocusInspector={handleFocusInspector}
                     showSourceColumn={selectedHashes.size > 1}
-                    analystMetadata={analystMetadata}
+                    analystMetadata={activeView === 'raw' ? analystMetadata : undefined}
                     getMetadata={getMetadata}
                     onOpenMitrePicker={handleOpenMitrePicker}
                     onAttachTechnique={attachTechnique}
@@ -919,10 +913,10 @@ export default function App() {
           }`}>
             <TimelineView 
               findings={combinedFindings}
-              selectedFindingId={selectedFindingId}
+              selectedFindingId={activeView === 'timeline' ? selectedFindingId : null}
               onSelectFinding={handleSelectFinding}
               onFocusInspector={handleFocusInspector}
-              analystMetadata={analystMetadata}
+              analystMetadata={activeView === 'timeline' ? analystMetadata : undefined}
               getMetadata={getMetadata}
               onOpenMitrePicker={handleOpenMitrePicker}
               onAttachTechnique={attachTechnique}
@@ -937,10 +931,10 @@ export default function App() {
           }`}>
             <DensityView 
               findings={combinedFindings}
-              selectedFindingId={selectedFindingId}
+              selectedFindingId={activeView === 'density' ? selectedFindingId : null}
               onSelectFinding={handleSelectFinding}
               onFocusInspector={handleFocusInspector}
-              analystMetadata={analystMetadata}
+              analystMetadata={activeView === 'density' ? analystMetadata : undefined}
               getMetadata={getMetadata}
               isActive={activeView === 'density'}
             />
@@ -1395,6 +1389,7 @@ export default function App() {
                     Analyst Observations & Notes
                   </label>
                   <NotesTextArea 
+                    key={selectedFindingId || 'empty'}
                     initialValue={currentFindingMeta.noteText}
                     onSave={(val) => updateNote(selectedFindingId!, val)}
                   />
@@ -1489,37 +1484,59 @@ interface NotesTextAreaProps {
 
 const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) => {
   const [val, setVal] = useState(initialValue);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'unsaved' | 'saving'>('saved');
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const valueRef = useRef(initialValue);
+  const onSaveRef = useRef(onSave);
+  const lastSavedValueRef = useRef(initialValue);
 
-  useEffect(() => {
-    setVal(initialValue);
-  }, [initialValue]);
+  onSaveRef.current = onSave;
+
+  const flushSave = (showStatus = true) => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (valueRef.current !== lastSavedValueRef.current) {
+      if (showStatus) setSaveStatus('saving');
+      lastSavedValueRef.current = valueRef.current;
+      onSaveRef.current(valueRef.current);
+      if (showStatus) setSaveStatus('saved');
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const text = e.target.value;
+    valueRef.current = text;
     setVal(text);
+    setSaveStatus('unsaved');
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
     }
     saveTimerRef.current = setTimeout(() => {
-      onSave(text);
-    }, 150);
+      saveTimerRef.current = null;
+      flushSave();
+    }, 300);
   };
 
-  const handleBlur = () => {
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-    }
-    onSave(val);
-  };
+  useEffect(() => () => flushSave(false), []);
 
   return (
-    <textarea 
-      value={val}
-      onChange={handleChange}
-      onBlur={handleBlur}
-      placeholder="Enter analyst observations, forensic context, or hypothesis..."
-      className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
-    />
+    <div className="space-y-1.5">
+      <textarea
+        value={val}
+        onChange={handleChange}
+        onBlur={() => flushSave()}
+        placeholder="Enter analyst observations, forensic context, or hypothesis..."
+        className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
+      />
+      <div className={`flex items-center justify-end gap-1 text-[10px] font-mono ${
+        saveStatus === 'unsaved' ? 'text-amber-400' : 'text-text-muted'
+      }`} aria-live="polite">
+        {saveStatus === 'saving' && <Loader2 className="w-3 h-3 animate-spin" />}
+        {saveStatus === 'saved' && <Check className="w-3 h-3 text-emerald-400" />}
+        <span>{saveStatus === 'unsaved' ? 'Unsaved changes' : saveStatus === 'saving' ? 'Saving…' : 'Saved'}</span>
+      </div>
+    </div>
   );
 };
