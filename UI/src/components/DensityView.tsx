@@ -109,7 +109,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   }, [viewRange, totalMinMs, totalMaxMs]);
 
   const currentSpan = Math.max(activeViewRange.maxMs - activeViewRange.minMs, 1000);
-  const zoomScale = Math.min(Math.max(totalSpan / currentSpan, 1), 15);
+  const zoomScale = Math.min(Math.max(totalSpan / currentSpan, 0.1), 15);
 
   const approxResolutionLabel = useMemo(() => {
     if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return densityData.resolution;
@@ -514,7 +514,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           <span className="flex items-center gap-1.5 text-text-primary font-bold">
             <Sparkles className="w-4 h-4 text-emerald-400" />
             <span>ACTIVITY INTENSITY DISTRIBUTION</span>
-            {zoomScale > 1 && (
+            {Math.abs(zoomScale - 1.0) > 0.05 && (
               <span className="px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
                 {zoomScale.toFixed(1)}x Zoom
               </span>
@@ -552,11 +552,11 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={zoomScale <= 1}
+                disabled={Math.abs(zoomScale - 1.0) <= 0.05}
                 onClick={() => handleZoomChange(1)}
-                title={zoomScale > 1 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
+                title={Math.abs(zoomScale - 1.0) > 0.05 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
                 className={`p-1 rounded transition-colors ${
-                  zoomScale > 1
+                  Math.abs(zoomScale - 1.0) > 0.05
                     ? 'text-amber-400 hover:bg-bg-surface cursor-pointer'
                     : 'text-text-muted/30 cursor-not-allowed disabled:opacity-40'
                 }`}
