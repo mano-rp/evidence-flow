@@ -190,18 +190,20 @@ export function exportReportToHtml(doc: ReportDocument): string {
     @media print {
       :root {
         --color-bg: #ffffff;
-        --color-panel: #f9fafb;
+        --color-panel: #ffffff;
         --color-surface: #ffffff;
-        --color-border: #e5e7eb;
+        --color-border: #d1d5db;
         --color-text-primary: #111827;
         --color-text-muted: #4b5563;
         --color-accent: #059669;
-        --color-accent-subtle: #ecfdf5;
+        --color-accent-subtle: #f3f4f6;
       }
-      body { padding: 20px !important; background: white !important; color: black !important; }
+      body { padding: 15mm !important; background: white !important; color: black !important; font-size: 11pt; }
       .no-print { display: none !important; }
       .page-break { page-break-before: always; }
-      .card, .section, tr { page-break-inside: avoid; }
+      .section { page-break-inside: avoid; margin-bottom: 20pt; }
+      .card, tr { page-break-inside: avoid; }
+      h1, h2, h3 { page-break-after: avoid; }
     }
 
     body {
