@@ -113,6 +113,8 @@ export interface CrossArtifactMatch {
   confidence: 'HIGH' | 'MEDIUM';
   participatingFiles: string[];
   evidenceDetails: Array<{
+    findingId: string;
+    finding: Finding;
     fileName: string;
     field: string;
     value: any;
@@ -125,6 +127,15 @@ export interface CrossArtifactAnalysis {
   correlatedArtifactsCount: number;
 }
 
+export interface WorkflowCompletenessAnalysis {
+  annotationPercentage: number;
+  attckCoveragePercentage: number;
+  temporalCoveragePercentage: number;
+  unresolvedRecommendationsCount: number;
+  starredFindingsCount: number;
+  pendingReviewCount: number;
+}
+
 export interface WorkspaceAnalysisResult {
   generatedAtIso: string;
   inventory: InventoryAnalysis;
@@ -135,6 +146,7 @@ export interface WorkspaceAnalysisResult {
   recommendations: RecommendationAnalysis;
   highSignalQueue: PrioritizedFindingItem[];
   crossArtifact: CrossArtifactAnalysis;
+  completeness: WorkflowCompletenessAnalysis;
 }
 
 export interface ParserResultInput {
@@ -557,8 +569,8 @@ export function deriveWorkspaceAnalysis(
                 confidence: 'HIGH',
                 participatingFiles: [lnk.fileName || 'LNK', pf.fileName || 'PREFETCH'],
                 evidenceDetails: [
-                  { fileName: lnk.fileName || 'LNK', field: fLnk.field, value: fLnk.value, timestamp: fLnk.timestamp },
-                  { fileName: pf.fileName || 'PREFETCH', field: fPf.field, value: fPf.value, timestamp: fPf.timestamp },
+                  { findingId: getFindingId(fLnk), finding: fLnk, fileName: lnk.fileName || 'LNK', field: fLnk.field, value: fLnk.value, timestamp: fLnk.timestamp },
+                  { findingId: getFindingId(fPf), finding: fPf, fileName: pf.fileName || 'PREFETCH', field: fPf.field, value: fPf.value, timestamp: fPf.timestamp },
                 ],
               });
             }
@@ -597,6 +609,8 @@ export function deriveWorkspaceAnalysis(
         confidence: 'HIGH',
         participatingFiles: fileNames,
         evidenceDetails: entries.map((e) => ({
+          findingId: getFindingId(e.finding),
+          finding: e.finding,
           fileName: e.fileName,
           field: e.finding.field,
           value: e.finding.value,
@@ -635,6 +649,8 @@ export function deriveWorkspaceAnalysis(
         confidence: 'HIGH',
         participatingFiles: fileNames,
         evidenceDetails: entries.map((e) => ({
+          findingId: getFindingId(e.finding),
+          finding: e.finding,
           fileName: e.fileName,
           field: e.finding.field,
           value: e.finding.value,
@@ -649,6 +665,17 @@ export function deriveWorkspaceAnalysis(
     correlatedArtifactsCount: participatingFilesSet.size,
   };
 
+  // ── 8. Workflow Completeness Analysis ─────────────────────────────────────
+  const totalF = allFindings.length;
+  const completeness: WorkflowCompletenessAnalysis = {
+    annotationPercentage: totalF > 0 ? Math.round((annotatedFindingsCount / totalF) * 100) : 0,
+    attckCoveragePercentage: totalF > 0 ? Math.round((mitre.totalAttachedTechniques / totalF) * 100) : 0,
+    temporalCoveragePercentage: totalF > 0 ? Math.round((datedFindingsCount / totalF) * 100) : 0,
+    unresolvedRecommendationsCount: pendingRecommendations.length,
+    starredFindingsCount: starredFindingsCount,
+    pendingReviewCount: Math.max(0, totalF - annotatedFindingsCount),
+  };
+
   return {
     generatedAtIso: new Date().toISOString(),
     inventory,
@@ -659,5 +686,6 @@ export function deriveWorkspaceAnalysis(
     recommendations,
     highSignalQueue,
     crossArtifact,
+    completeness,
   };
 }

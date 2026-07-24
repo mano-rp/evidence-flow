@@ -97,6 +97,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
     recommendations,
     highSignalQueue,
     crossArtifact,
+    completeness,
   } = analysis;
 
   // Empty workspace view
@@ -511,7 +512,69 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
         )}
       </div>
 
-      {/* ── SECTION 5: PRIORITIZED HIGH-SIGNAL FINDINGS QUEUE ───────────────────── */}
+      {/* ── SECTION 5: ANALYST WORKFLOW COMPLETENESS INDICATORS ──────────────────── */}
+      <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-3 shadow-xs">
+        <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
+              Analyst Investigation Completeness & Coverage Indicators
+            </h2>
+          </div>
+          <span className="text-xs font-mono text-text-muted">
+            Workflow Coverage Metrics
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
+          {/* Annotation completeness */}
+          <div className="bg-bg-panel p-3 rounded-lg border border-border-subtle space-y-1.5">
+            <div className="flex justify-between items-center text-text-muted">
+              <span>Analyst Annotation Coverage</span>
+              <span className="font-bold text-text-primary">{completeness.annotationPercentage}%</span>
+            </div>
+            <div className="h-1.5 w-full bg-bg-base rounded-full overflow-hidden border border-border-subtle">
+              <div className="h-full bg-amber-500 transition-all duration-300" style={{ width: `${completeness.annotationPercentage}%` }} />
+            </div>
+            <div className="text-[10px] text-text-muted flex justify-between pt-1">
+              <span>Annotated: {analyst.annotatedFindingsCount}</span>
+              <span>Pending Notes: {completeness.pendingReviewCount}</span>
+            </div>
+          </div>
+
+          {/* ATT&CK tagging completeness */}
+          <div className="bg-bg-panel p-3 rounded-lg border border-border-subtle space-y-1.5">
+            <div className="flex justify-between items-center text-text-muted">
+              <span>ATT&CK Association Coverage</span>
+              <span className="font-bold text-indigo-400">{completeness.attckCoveragePercentage}%</span>
+            </div>
+            <div className="h-1.5 w-full bg-bg-base rounded-full overflow-hidden border border-border-subtle">
+              <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${completeness.attckCoveragePercentage}%` }} />
+            </div>
+            <div className="text-[10px] text-text-muted flex justify-between pt-1">
+              <span>Techniques: {mitre.uniqueTechniquesCount}</span>
+              <span>Pending Recs: {completeness.unresolvedRecommendationsCount}</span>
+            </div>
+          </div>
+
+          {/* Temporal evidence coverage */}
+          <div className="bg-bg-panel p-3 rounded-lg border border-border-subtle space-y-1.5">
+            <div className="flex justify-between items-center text-text-muted">
+              <span>Temporal Precision Coverage</span>
+              <span className="font-bold text-purple-400">{completeness.temporalCoveragePercentage}%</span>
+            </div>
+            <div className="h-1.5 w-full bg-bg-base rounded-full overflow-hidden border border-border-subtle">
+              <div className="h-full bg-purple-500 transition-all duration-300" style={{ width: `${completeness.temporalCoveragePercentage}%` }} />
+            </div>
+            <div className="text-[10px] text-text-muted flex justify-between pt-1">
+              <span>Dated: {temporal.datedFindingsCount}</span>
+              <span>Undated: {temporal.undatedFindingsCount}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── SECTION 6: PRIORITIZED HIGH-SIGNAL FINDINGS QUEUE ───────────────────── */}
       <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
         <div className="flex items-center justify-between border-b border-border-subtle pb-3">
           <div className="flex items-center space-x-2">
@@ -599,7 +662,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
         )}
       </div>
 
-      {/* ── SECTION 6: CROSS-ARTIFACT CONTEXT & DETERMINISTIC CORRELATIONS ───────── */}
+      {/* ── SECTION 7: CROSS-ARTIFACT CONTEXT & DETERMINISTIC CORRELATIONS ───────── */}
       {crossArtifact.relationships.length > 0 && (
         <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
           <div className="flex items-center justify-between border-b border-border-subtle pb-3">
@@ -633,7 +696,17 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
 
                 <div className="pt-1 flex flex-wrap gap-2 text-[11px] font-mono">
                   {rel.evidenceDetails.map((ev, idx) => (
-                    <div key={idx} className="bg-bg-surface px-2 py-1 rounded border border-border-subtle/80 flex items-center space-x-1.5">
+                    <div
+                      key={idx}
+                      onClick={() => {
+                        if (ev.findingId && ev.finding) {
+                          onSelectFinding?.(ev.findingId, ev.finding);
+                          onFocusInspector?.(ev.findingId, ev.finding);
+                        }
+                      }}
+                      className="bg-bg-surface hover:bg-bg-panel px-2.5 py-1 rounded border border-border-subtle hover:border-cyan-500/50 flex items-center space-x-1.5 cursor-pointer transition-colors"
+                      title="Click to inspect this supporting finding in the Analyst Inspector"
+                    >
                       <span className="text-text-muted">{ev.fileName}:</span>
                       <span className="text-text-primary font-semibold">{ev.field}</span>
                       <span className="text-cyan-400">"{String(ev.value)}"</span>
