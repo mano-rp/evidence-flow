@@ -10,6 +10,7 @@ test/*
 !test/test-steg.mjs
 !test/test-analysis-service.mjs
 !test/test-statistics-view.mjs
+!test/test-report-config.mjs
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md
