@@ -50,11 +50,11 @@ import { getFindingId } from './utils/findingUtils';
 import { AdvancedFilterDropdown, type AdvancedFilterState } from './components/AdvancedFilterDropdown';
 
 const INITIAL_FILTER_STATE: AdvancedFilterState = {
-  recommendedMitre: false,
-  attachedMitre: false,
-  hasTimestamp: false,
-  hasNotes: false,
-  starredOnly: false,
+  recommendedMitre: true,
+  attachedMitre: true,
+  hasTimestamp: true,
+  hasNotes: true,
+  starredOnly: true,
 };
 
 export default function App() {
@@ -257,10 +257,15 @@ export default function App() {
     const attachedTechs = meta?.mitreTechniques || [];
 
     const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
-    const isAllSelected = activeFilterCount === 5;
 
-    // Advanced Filters evaluation (When 1-4 filters are selected, filter inclusively; when 0 or all 5 are selected, show all)
-    if (activeFilterCount > 0 && !isAllSelected) {
+    // Advanced Filters evaluation:
+    // When 0 filters selected (Hide all), show 0 findings.
+    if (activeFilterCount === 0) {
+      return false;
+    }
+
+    // When 1-4 filters selected, filter findings inclusively. When all 5 selected (Show all), show all findings.
+    if (activeFilterCount < 5) {
       let matchesAdvanced = false;
 
       if (advancedFilters.recommendedMitre) {
