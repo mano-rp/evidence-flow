@@ -28,10 +28,10 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
   onFilterChange,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const activeCount = Object.values(filters).filter(Boolean).length;
-  const allSelected = FILTER_ITEMS.every(item => filters[item.key]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -46,6 +46,7 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
   }, [isOpen]);
 
   const toggleItem = (key: keyof AdvancedFilterState) => {
+    setShowAll(false);
     onFilterChange({
       ...filters,
       [key]: !filters[key],
@@ -53,23 +54,15 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
   };
 
   const handleMasterToggle = () => {
-    if (allSelected) {
-      onFilterChange({
-        recommendedMitre: false,
-        attachedMitre: false,
-        hasTimestamp: false,
-        hasNotes: false,
-        starredOnly: false,
-      });
-    } else {
-      onFilterChange({
-        recommendedMitre: true,
-        attachedMitre: true,
-        hasTimestamp: true,
-        hasNotes: true,
-        starredOnly: true,
-      });
-    }
+    const nextShowAll = !showAll;
+    setShowAll(nextShowAll);
+    onFilterChange({
+      recommendedMitre: nextShowAll,
+      attachedMitre: nextShowAll,
+      hasTimestamp: nextShowAll,
+      hasNotes: nextShowAll,
+      starredOnly: nextShowAll,
+    });
   };
 
   return (
@@ -105,12 +98,12 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
           >
             <input 
               type="checkbox"
-              checked={allSelected}
+              checked={showAll}
               onChange={handleMasterToggle}
               onClick={e => e.stopPropagation()}
               className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer"
             />
-            <span>Select All / Clear All</span>
+            <span>Show all / Hide all</span>
           </div>
 
           {/* Individual Filter Items */}
