@@ -16,6 +16,7 @@ import {
   FileSearch,
   ChevronDown,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import type { Finding } from '../services/mitreRecommendationEngine';
 import type { AnalystFindingMetadata } from '../hooks/useAnalystMetadata';
