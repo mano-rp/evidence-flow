@@ -119,7 +119,7 @@ export function CaseContextPanel({
   }
 
   return (
-    <aside className="w-80 h-full bg-bg-surface border-r border-border-subtle flex flex-col shrink-0 select-none overflow-hidden font-mono">
+    <aside className="w-80 h-full bg-bg-surface flex flex-col shrink-0 select-none overflow-hidden font-mono">
       {/* Panel Header */}
       <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0">

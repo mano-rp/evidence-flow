@@ -885,14 +885,20 @@ export default function App() {
       {/* 2. MAIN WORKBENCH CANVAS */}
       <main className="flex-1 flex min-h-0 relative overflow-hidden">
         {/* COLLAPSIBLE CASE CONTEXT PANEL */}
-        <CaseContextPanel
-          currentCase={currentCase}
-          isCollapsed={isCasePanelCollapsed}
-          onToggleCollapse={() => setIsCasePanelCollapsed(prev => !prev)}
-          onSaveTemporaryAsCase={saveTemporaryAsCase}
-          onUpdateMetadata={updateCaseMetadata}
-          onOpenFileSelect={triggerFileSelect}
-        />
+        <div
+          className={`bg-bg-surface flex flex-col z-10 shrink-0 transition-[width] duration-200 ease-out overflow-hidden border-r border-border-subtle ${
+            isCasePanelCollapsed ? 'w-10' : 'w-80'
+          }`}
+        >
+          <CaseContextPanel
+            currentCase={currentCase}
+            isCollapsed={isCasePanelCollapsed}
+            onToggleCollapse={() => setIsCasePanelCollapsed(prev => !prev)}
+            onSaveTemporaryAsCase={saveTemporaryAsCase}
+            onUpdateMetadata={updateCaseMetadata}
+            onOpenFileSelect={triggerFileSelect}
+          />
+        </div>
 
         {/* LEFT COLUMN: ACTIVE VIEW + EVIDENCE QUEUE */}
         <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
