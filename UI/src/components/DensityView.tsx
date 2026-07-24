@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Activity, 
   Clock,
@@ -6,7 +6,10 @@ import {
   ChevronUp, 
   Sparkles,
   BarChart3,
-  Calendar
+  Calendar,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw
 } from 'lucide-react';
 import type { Finding } from '../services/mitreRecommendationEngine';
 import { 
@@ -35,6 +38,17 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
   const [selectedBucketId, setSelectedBucketId] = useState<string | null>(null);
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const chartScrollRef = useRef<HTMLDivElement>(null);
+
+  // Handle Wheel Zoom Gestures
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
+      setZoomLevel(prev => Math.min(Math.max(parseFloat((prev * zoomFactor).toFixed(2)), 1), 15));
+    }
+  };
 
   // Derive activity density data
   const densityData = useMemo(() => {
@@ -43,6 +57,24 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       artifactFilter: selectedArtifactFilter,
     });
   }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
+
+  // Generate evenly distributed Visual Timeline Axis Ticks
+  const timelineTicks = useMemo(() => {
+    if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return [];
+    const min = densityData.timeRange.minMs;
+    const max = densityData.timeRange.maxMs;
+    const count = 6;
+    const step = (max - min) / (count - 1 || 1);
+    const ticks = [];
+    for (let i = 0; i < count; i++) {
+      const t = min + step * i;
+      const dateObj = new Date(t);
+      const label = dateObj.toISOString().slice(0, 10);
+      const subLabel = dateObj.toISOString().slice(11, 16) + ' UTC';
+      ticks.push({ timeMs: t, label, subLabel });
+    }
+    return ticks;
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
 
   // Selected bucket object
   const selectedBucket = useMemo(() => {
@@ -185,17 +217,54 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           <span className="flex items-center gap-1.5 text-text-primary font-bold">
             <Sparkles className="w-4 h-4 text-emerald-400" />
             <span>ACTIVITY INTENSITY DISTRIBUTION</span>
+            {zoomLevel > 1 && (
+              <span className="px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
+                {zoomLevel.toFixed(1)}x Zoom
+              </span>
+            )}
           </span>
 
-          {densityData.timeRange.minMs && densityData.timeRange.maxMs ? (
-            <span className="text-text-muted text-[11px]">
-              Range: {new Date(densityData.timeRange.minMs).toISOString().slice(0, 16)} UTC
-              {' → '}
-              {new Date(densityData.timeRange.maxMs).toISOString().slice(0, 16)} UTC
-            </span>
-          ) : (
-            <span className="text-text-muted text-[11px]">No temporal evidence range available</span>
-          )}
+          <div className="flex items-center space-x-3">
+            {densityData.timeRange.minMs && densityData.timeRange.maxMs ? (
+              <span className="text-text-muted text-[11px]">
+                Range: {new Date(densityData.timeRange.minMs).toISOString().slice(0, 16)} UTC
+                {' → '}
+                {new Date(densityData.timeRange.maxMs).toISOString().slice(0, 16)} UTC
+              </span>
+            ) : (
+              <span className="text-text-muted text-[11px]">No temporal evidence range available</span>
+            )}
+
+            {/* Zoom Control Buttons */}
+            <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
+              <button
+                type="button"
+                onClick={() => setZoomLevel(prev => Math.min(parseFloat((prev * 1.25).toFixed(2)), 15))}
+                title="Zoom In (Scroll Wheel Up)"
+                className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomLevel(prev => Math.max(parseFloat((prev * 0.8).toFixed(2)), 1))}
+                title="Zoom Out (Scroll Wheel Down)"
+                className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              {zoomLevel > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setZoomLevel(1)}
+                  title="Reset Zoom Scale"
+                  className="p-1 hover:bg-bg-surface text-amber-400 rounded transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         {densityData.buckets.length === 0 ? (
@@ -205,8 +274,12 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           </div>
         ) : (
           <div className="relative">
-            {/* Chart Grid Lines & Columns */}
-            <div className="h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-auto select-none">
+            {/* Chart Grid Lines & Columns Container */}
+            <div 
+              ref={chartScrollRef}
+              onWheel={handleWheel}
+              className="h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-auto select-none transition-all scrollbar-thin"
+            >
               {densityData.buckets.map((bucket) => {
                 const isSelected = selectedBucket?.bucketId === bucket.bucketId;
                 const hasMitre = bucket.mitreTechniques.length > 0;
@@ -214,12 +287,15 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
                   hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
                 }`;
 
+                const minColumnWidth = Math.max(12 * zoomLevel, 12);
+
                 return (
                   <div
                     key={bucket.bucketId}
                     onClick={() => setSelectedBucketId(bucket.bucketId)}
                     title={tooltipHint}
-                    className="flex-1 min-w-[12px] h-full flex flex-col justify-end items-center group cursor-pointer relative"
+                    style={{ minWidth: `${minColumnWidth}px` }}
+                    className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer relative transition-all"
                   >
                     {/* MITRE Indicator Icon */}
                     {hasMitre && (
@@ -257,6 +333,19 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
                 );
               })}
             </div>
+
+            {/* VISUAL TIMELINE SCALE AXIS DIRECTLY BELOW GRAPH */}
+            {timelineTicks.length > 0 && (
+              <div className="mt-1 pt-1.5 border-t border-border-subtle/60 flex items-center justify-between text-[10px] font-mono text-text-muted bg-bg-base/40 rounded px-3 py-1">
+                {timelineTicks.map((tick, idx) => (
+                  <div key={idx} className="flex flex-col items-center text-center">
+                    <div className="w-px h-1.5 bg-border-subtle mb-0.5" />
+                    <span className="font-bold text-text-secondary">{tick.label}</span>
+                    <span className="text-[9px] text-text-muted/70">{tick.subLabel}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
