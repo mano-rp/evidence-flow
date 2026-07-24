@@ -63,6 +63,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
   const chartViewportRef = useRef<HTMLDivElement>(null);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const scrollThumbRef = useRef<HTMLDivElement>(null);
   const pendingZoomAnchor = useRef<{ mouseX: number; oldScrollLeft: number; oldZoom: number } | null>(null);
 
   // Derive activity density data
@@ -73,12 +74,26 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     });
   }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
 
-  // Synchronize scroll metrics for scrollbar and timeline ticks
+  // Synchronize scroll metrics with direct DOM style mutation for 0-latency thumb dragging
   const updateScrollMetrics = () => {
-    if (chartViewportRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = chartViewportRef.current;
-      setScrollMetrics({ scrollLeft, scrollWidth: scrollWidth || 1, clientWidth: clientWidth || 1 });
+    if (!chartViewportRef.current) return;
+    const { scrollLeft, scrollWidth, clientWidth } = chartViewportRef.current;
+    const sWidth = scrollWidth || 1;
+    const cWidth = clientWidth || 1;
+
+    // Mutate custom scrollbar thumb DOM style directly
+    if (scrollThumbRef.current) {
+      const totalScrollable = Math.max(sWidth - cWidth, 1);
+      const thumbWidthPercent = Math.min(Math.max((cWidth / sWidth) * 100, 4), 100);
+      const maxLeftPercent = 100 - thumbWidthPercent;
+      const scrollRatio = scrollLeft / totalScrollable;
+      const thumbLeftPercent = Math.min(Math.max(scrollRatio * maxLeftPercent, 0), maxLeftPercent);
+
+      scrollThumbRef.current.style.width = `${thumbWidthPercent}%`;
+      scrollThumbRef.current.style.left = `${thumbLeftPercent}%`;
     }
+
+    setScrollMetrics({ scrollLeft, scrollWidth: sWidth, clientWidth: cWidth });
   };
 
   // Synchronous Mouse-Anchored Zoom Alignment before Repaint
@@ -463,7 +478,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               onScroll={updateScrollMetrics}
               onWheel={handleWheel}
               onMouseDown={handleMouseDown}
-              className={`h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-hidden select-none relative ${
+              className={`h-44 w-full bg-bg-base px-36 py-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-hidden select-none relative ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
@@ -529,16 +544,17 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               <div
                 ref={scrollTrackRef}
                 onClick={handleScrollTrackClick}
-                className="h-2.5 w-full bg-bg-panel/60 border border-border-subtle/60 rounded-full relative cursor-pointer overflow-hidden transition-all hover:border-emerald-500/40"
+                className="h-1.5 w-full bg-bg-panel/40 border border-border-subtle/40 rounded-full relative cursor-pointer overflow-hidden transition-all hover:border-emerald-500/40"
               >
                 {/* Custom Emerald Scrollbar Thumb */}
                 <div
+                  ref={scrollThumbRef}
                   onMouseDown={handleScrollThumbMouseDown}
                   style={{
                     width: `${Math.min(Math.max((scrollMetrics.clientWidth / scrollMetrics.scrollWidth) * 100, 4), 100)}%`,
                     left: `${Math.min(Math.max((scrollMetrics.scrollLeft / scrollMetrics.scrollWidth) * 100, 0), 96)}%`,
                   }}
-                  className={`absolute top-0 bottom-0 rounded-full bg-emerald-500/50 hover:bg-emerald-400 border border-emerald-400/60 shadow-sm shadow-emerald-500/20 transition-colors ${
+                  className={`absolute top-0 bottom-0 rounded-full bg-emerald-500/60 hover:bg-emerald-400 border border-emerald-400/80 shadow-sm shadow-emerald-500/20 transition-colors ${
                     isScrollDragging ? 'cursor-grabbing bg-emerald-400' : 'cursor-grab'
                   }`}
                 />
