@@ -25,6 +25,7 @@ import {
   RotateCw,
   Binary,
   Eye,
+  BarChart3,
   Image as ImageIcon,
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
@@ -131,7 +132,7 @@ export default function App() {
   } = useAnalystMetadata();
 
   // Workbench view states
-  const [activeView, setActiveView] = useState<'timeline' | 'density' | 'raw' | 'steganography'>('raw');
+  const [activeView, setActiveView] = useState<'raw' | 'timeline' | 'density' | 'stats' | 'steganography'>('raw');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
@@ -516,9 +517,10 @@ export default function App() {
 
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
   const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
+    'view-raw': () => setActiveView('raw'),
     'view-timeline': () => setActiveView('timeline'),
     'view-density': () => setActiveView('density'),
-    'view-raw': () => setActiveView('raw'),
+    'view-stats': () => setActiveView('stats'),
     'view-steg': () => setActiveView('steganography'),
     'load-files': () => triggerFileSelect(),
     'load-directory': () => triggerDirectorySelect(),
@@ -594,8 +596,20 @@ export default function App() {
         {/* Center: View Switcher */}
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
           <button
+            onClick={() => setActiveView('raw')}
+            title="Switch to Raw view (Press 1)"
+            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${activeView === 'raw'
+              ? 'bg-bg-panel text-text-primary font-bold shadow-xs'
+              : 'text-text-muted hover:text-text-primary'
+              }`}
+          >
+            <Table className="w-3.5 h-3.5" />
+            <span>Raw</span>
+          </button>
+
+          <button
             onClick={() => setActiveView('timeline')}
-            title="Switch to Timeline view (Press 1)"
+            title="Switch to Timeline view (Press 2)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${activeView === 'timeline'
               ? 'bg-bg-panel text-text-primary font-bold shadow-xs'
               : 'text-text-muted hover:text-text-primary'
@@ -607,7 +621,7 @@ export default function App() {
 
           <button
             onClick={() => setActiveView('density')}
-            title="Switch to Activity Density view (Press 2)"
+            title="Switch to Activity Density view (Press 3)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${activeView === 'density'
               ? 'bg-bg-panel text-text-primary font-bold shadow-xs'
               : 'text-text-muted hover:text-text-primary'
@@ -618,15 +632,15 @@ export default function App() {
           </button>
 
           <button
-            onClick={() => setActiveView('raw')}
-            title="Switch to Raw view (Press 3)"
-            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${activeView === 'raw'
+            onClick={() => setActiveView('stats')}
+            title="Switch to Statistics view (Press 4)"
+            className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${activeView === 'stats'
               ? 'bg-bg-panel text-text-primary font-bold shadow-xs'
               : 'text-text-muted hover:text-text-primary'
               }`}
           >
-            <Table className="w-3.5 h-3.5" />
-            <span>Raw</span>
+            <BarChart3 className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Statistics</span>
           </button>
 
           {/* Subtle vertical separator */}
@@ -634,7 +648,7 @@ export default function App() {
 
           <button
             onClick={() => setActiveView('steganography')}
-            title="Switch to Steganography view (Press 4)"
+            title="Switch to Steganography view (Press 5)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${activeView === 'steganography'
               ? 'bg-bg-panel text-text-primary font-bold shadow-xs'
               : 'text-text-muted hover:text-text-primary'
