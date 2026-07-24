@@ -42,13 +42,10 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
-  isActive = true,
+  isActive: _isActive = true,
 }) => {
   // Stable fallback so we never do object-prop lookups in hot paths
   const getMeta = getMetadata || (() => EMPTY_META);
-  if (!isActive) {
-    return <div className="w-full h-full bg-bg-base" />;
-  }
 
   const [filterText, setFilterText] = useState('');
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
@@ -372,7 +369,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
           groupedEvents.map((group) => (
             <div key={group.date} className="space-y-3">
               {/* Date Group Header */}
-              <div className="sticky top-0 z-10 flex items-center gap-2 py-1 bg-bg-base/95 backdrop-blur-xs font-mono text-xs">
+              <div className="sticky top-0 z-10 flex items-center gap-2 py-1 bg-bg-base font-mono text-xs">
                 <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-bold">
                   <Calendar className="w-3.5 h-3.5 text-indigo-400" />
                   <span>{group.date}</span>

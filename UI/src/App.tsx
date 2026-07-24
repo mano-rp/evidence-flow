@@ -596,6 +596,7 @@ export default function App() {
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
           <button 
             onClick={() => setActiveView('timeline')}
+            title="Switch to Timeline view (Press 1)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeView === 'timeline' 
                 ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
@@ -608,6 +609,7 @@ export default function App() {
           
           <button 
             onClick={() => setActiveView('density')}
+            title="Switch to Activity Density view (Press 2)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeView === 'density' 
                 ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
@@ -620,6 +622,7 @@ export default function App() {
 
           <button 
             onClick={() => setActiveView('raw')}
+            title="Switch to Raw Parsed view (Press 3)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeView === 'raw' 
                 ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
@@ -635,6 +638,7 @@ export default function App() {
 
           <button 
             onClick={() => setActiveView('steganography')}
+            title="Switch to Steganography view (Press 4)"
             className={`px-3 py-1 text-xs font-mono rounded flex items-center space-x-1.5 transition-colors cursor-pointer ${
               activeView === 'steganography' 
                 ? 'bg-bg-panel text-text-primary font-bold shadow-xs' 
