@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
   FileText,
@@ -14,7 +14,8 @@ import {
   Database,
   Link2,
   FileSearch,
-  Sparkles,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import type { Finding } from '../services/mitreRecommendationEngine';
 import type { AnalystFindingMetadata } from '../hooks/useAnalystMetadata';
@@ -83,6 +84,9 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
   onSwitchView,
   onOpenReportConfig,
 }) => {
+  const [isQueueExpanded, setIsQueueExpanded] = useState<boolean>(true);
+  const [isCorrelationsExpanded, setIsCorrelationsExpanded] = useState<boolean>(true);
+
   // Pure, deterministic analysis derivation
   const analysis: WorkspaceAnalysisResult = useMemo(() => {
     return deriveWorkspaceAnalysis(artifacts, analystMetadata);
@@ -104,8 +108,8 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
   if (inventory.totalFiles === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-bg-base font-sans select-none overflow-y-auto">
-        <div className="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-4 shadow-lg">
-          <BarChart3 className="w-8 h-8 text-cyan-400" />
+        <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center mb-4 shadow-lg">
+          <BarChart3 className="w-8 h-8 text-emerald-400" />
         </div>
         <h2 className="text-xl font-bold font-mono text-text-primary mb-2">
           Forensic Statistics Workspace Empty
@@ -131,15 +135,15 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
       {/* ── HEADER & WORKSPACE SCOPE BAR ──────────────────────────────────────── */}
       <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center shrink-0">
-            <BarChart3 className="w-5 h-5 text-cyan-400" />
+          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+            <BarChart3 className="w-5 h-5 text-emerald-400" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
               <h1 className="text-base font-bold font-mono uppercase tracking-wider text-text-primary">
                 Forensic Analysis & Analytical Statistics
               </h1>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
+              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                 Deterministic Workspace Derivation
               </span>
             </div>
@@ -156,9 +160,8 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           {onOpenReportConfig && (
             <button
               onClick={onOpenReportConfig}
-              className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-mono text-xs font-bold flex items-center space-x-1.5 transition-colors shadow-xs cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold transition-colors shadow-xs cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5" />
               <span>Generate Forensic Report</span>
             </button>
           )}
@@ -576,146 +579,168 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
 
       {/* ── SECTION 6: PRIORITIZED HIGH-SIGNAL FINDINGS QUEUE ───────────────────── */}
       <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
-        <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+        <div
+          onClick={() => setIsQueueExpanded((prev) => !prev)}
+          className="flex items-center justify-between border-b border-border-subtle pb-3 cursor-pointer hover:opacity-90 transition-opacity"
+        >
           <div className="flex items-center space-x-2">
+            {isQueueExpanded ? (
+              <ChevronDown className="w-4 h-4 text-emerald-400" />
+            ) : (
+              <ChevronRight className="w-4 h-4 text-text-muted" />
+            )}
             <ShieldAlert className="w-4 h-4 text-amber-400" />
             <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
               Prioritized High-Signal Findings Attention Queue
             </h2>
           </div>
-          <span className="text-xs font-mono text-text-muted">
+          <span className="text-xs font-mono text-text-muted bg-bg-panel px-2 py-0.5 rounded border border-border-subtle">
             {highSignalQueue.length} Prioritized Findings
           </span>
         </div>
 
-        {highSignalQueue.length === 0 ? (
-          <div className="p-6 text-center text-text-muted font-mono text-xs bg-bg-panel rounded-lg border border-border-subtle">
-            No high-signal priority findings detected in current evidence.
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {highSignalQueue.slice(0, 10).map((item: PrioritizedFindingItem) => {
-              const isSelected = item.findingId === selectedFindingId;
-              let badgeColor = 'bg-blue-500/10 text-blue-400 border-blue-500/30';
-              if (item.priorityTier === 'CRITICAL') badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
-              else if (item.priorityTier === 'HIGH') badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-              else if (item.priorityTier === 'MEDIUM') badgeColor = 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30';
+        {isQueueExpanded && (
+          <>
+            {highSignalQueue.length === 0 ? (
+              <div className="p-6 text-center text-text-muted font-mono text-xs bg-bg-panel rounded-lg border border-border-subtle">
+                No high-signal priority findings detected in current evidence.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {highSignalQueue.slice(0, 10).map((item: PrioritizedFindingItem) => {
+                  const isSelected = item.findingId === selectedFindingId;
+                  let badgeColor = 'bg-blue-500/10 text-blue-400 border-blue-500/30';
+                  if (item.priorityTier === 'CRITICAL') badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+                  else if (item.priorityTier === 'HIGH') badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+                  else if (item.priorityTier === 'MEDIUM') badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
 
-              return (
-                <div
-                  key={item.findingId}
-                  onClick={() => {
-                    onSelectFinding?.(item.findingId, item.finding);
-                    onFocusInspector?.(item.findingId, item.finding);
-                  }}
-                  className={`p-3 rounded-lg border transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-bg-selected border-border-selected shadow-sm'
-                      : 'bg-bg-panel hover:bg-bg-surface border-border-subtle'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center space-x-2">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${badgeColor}`}>
-                        {item.priorityTier} ({item.priorityScore})
-                      </span>
-                      <span className="text-xs font-mono text-text-muted">{item.finding.artifactType}</span>
-                      <span className="text-xs font-mono font-bold text-text-primary">{item.finding.field}</span>
-                      {item.isStarred && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />}
+                  return (
+                    <div
+                      key={item.findingId}
+                      onClick={() => {
+                        onSelectFinding?.(item.findingId, item.finding);
+                        onFocusInspector?.(item.findingId, item.finding);
+                      }}
+                      className={`p-3 rounded-lg border transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-bg-selected border-border-selected shadow-sm'
+                          : 'bg-bg-panel hover:bg-bg-surface border-border-subtle'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center space-x-2">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${badgeColor}`}>
+                            {item.priorityTier} ({item.priorityScore})
+                          </span>
+                          <span className="text-xs font-mono text-text-muted">{item.finding.artifactType}</span>
+                          <span className="text-xs font-mono font-bold text-text-primary">{item.finding.field}</span>
+                          {item.isStarred && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />}
+                        </div>
+                        <span className="text-[11px] font-mono text-text-muted shrink-0">
+                          {item.finding.fileName}
+                        </span>
+                      </div>
+
+                      <div className="mt-1 text-xs font-mono text-text-primary bg-bg-base/60 p-2 rounded border border-border-subtle/60 truncate">
+                        {String(item.finding.value)}
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
+                        <div className="flex items-center space-x-2">
+                          <span>Reasons: {item.reasons.join(' | ')}</span>
+                        </div>
+
+                        {/* Attached badges & recommendations */}
+                        <div className="flex items-center space-x-1.5" onClick={(e) => e.stopPropagation()}>
+                          {item.attachedTechniqueIds.map((tId) => (
+                            <TechniqueBadge
+                              key={tId}
+                              techniqueId={tId}
+                              onRemove={() => onDetachTechnique?.(item.findingId, tId)}
+                            />
+                          ))}
+                          {item.pendingRecommendations.map((rec) => (
+                            <RecommendationBadge
+                              key={rec.techniqueId}
+                              recommendation={rec}
+                              onAccept={(techId) => onAttachTechnique?.(item.findingId, techId)}
+                            />
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <span className="text-[11px] font-mono text-text-muted shrink-0">
-                      {item.finding.fileName}
-                    </span>
-                  </div>
-
-                  <div className="mt-1 text-xs font-mono text-text-primary bg-bg-base/60 p-2 rounded border border-border-subtle/60 truncate">
-                    {String(item.finding.value)}
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
-                    <div className="flex items-center space-x-2">
-                      <span>Reasons: {item.reasons.join(' | ')}</span>
-                    </div>
-
-                    {/* Attached badges & recommendations */}
-                    <div className="flex items-center space-x-1.5" onClick={(e) => e.stopPropagation()}>
-                      {item.attachedTechniqueIds.map((tId) => (
-                        <TechniqueBadge
-                          key={tId}
-                          techniqueId={tId}
-                          onRemove={() => onDetachTechnique?.(item.findingId, tId)}
-                        />
-                      ))}
-                      {item.pendingRecommendations.map((rec) => (
-                        <RecommendationBadge
-                          key={rec.techniqueId}
-                          recommendation={rec}
-                          onAccept={(techId) => onAttachTechnique?.(item.findingId, techId)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </div>
 
       {/* ── SECTION 7: CROSS-ARTIFACT CONTEXT & DETERMINISTIC CORRELATIONS ───────── */}
       {crossArtifact.relationships.length > 0 && (
         <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-border-subtle pb-3">
+          <div
+            onClick={() => setIsCorrelationsExpanded((prev) => !prev)}
+            className="flex items-center justify-between border-b border-border-subtle pb-3 cursor-pointer hover:opacity-90 transition-opacity"
+          >
             <div className="flex items-center space-x-2">
-              <Link2 className="w-4 h-4 text-cyan-400" />
+              {isCorrelationsExpanded ? (
+                <ChevronDown className="w-4 h-4 text-emerald-400" />
+              ) : (
+                <ChevronRight className="w-4 h-4 text-text-muted" />
+              )}
+              <Link2 className="w-4 h-4 text-emerald-400" />
               <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
                 Deterministic Cross-Artifact Context & Correlations
               </h2>
             </div>
-            <span className="text-xs font-mono text-text-muted">
-              {crossArtifact.relationships.length} Correlations Found Across {crossArtifact.correlatedArtifactsCount} Artifacts
+            <span className="text-xs font-mono text-text-muted bg-bg-panel px-2 py-0.5 rounded border border-border-subtle">
+              {crossArtifact.relationships.length} Correlations
             </span>
           </div>
 
-          <div className="space-y-3">
-            {crossArtifact.relationships.map((rel: CrossArtifactMatch) => (
-              <div key={rel.id} className="p-3.5 rounded-lg bg-bg-panel border border-border-subtle space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
-                      {rel.type}
-                    </span>
-                    <h3 className="text-xs font-bold font-mono text-text-primary">{rel.title}</h3>
-                  </div>
-                  <span className="text-[10px] font-mono text-emerald-400 font-semibold">
-                    Confidence: {rel.confidence}
-                  </span>
-                </div>
-
-                <p className="text-xs text-text-muted leading-relaxed font-sans">{rel.description}</p>
-
-                <div className="pt-1 flex flex-wrap gap-2 text-[11px] font-mono">
-                  {rel.evidenceDetails.map((ev, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        if (ev.findingId && ev.finding) {
-                          onSelectFinding?.(ev.findingId, ev.finding);
-                          onFocusInspector?.(ev.findingId, ev.finding);
-                        }
-                      }}
-                      className="bg-bg-surface hover:bg-bg-panel px-2.5 py-1 rounded border border-border-subtle hover:border-cyan-500/50 flex items-center space-x-1.5 cursor-pointer transition-colors"
-                      title="Click to inspect this supporting finding in the Analyst Inspector"
-                    >
-                      <span className="text-text-muted">{ev.fileName}:</span>
-                      <span className="text-text-primary font-semibold">{ev.field}</span>
-                      <span className="text-cyan-400">"{String(ev.value)}"</span>
+          {isCorrelationsExpanded && (
+            <div className="space-y-3">
+              {crossArtifact.relationships.map((rel: CrossArtifactMatch) => (
+                <div key={rel.id} className="p-3.5 rounded-lg bg-bg-panel border border-border-subtle space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                        {rel.type}
+                      </span>
+                      <h3 className="text-xs font-bold font-mono text-text-primary">{rel.title}</h3>
                     </div>
-                  ))}
+                    <span className="text-[10px] font-mono text-emerald-400 font-semibold">
+                      Confidence: {rel.confidence}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-text-muted leading-relaxed font-sans">{rel.description}</p>
+
+                  <div className="pt-1 flex flex-wrap gap-2 text-[11px] font-mono">
+                    {rel.evidenceDetails.map((ev, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          if (ev.findingId && ev.finding) {
+                            onSelectFinding?.(ev.findingId, ev.finding);
+                            onFocusInspector?.(ev.findingId, ev.finding);
+                          }
+                        }}
+                        className="bg-bg-surface hover:bg-bg-panel px-2.5 py-1 rounded border border-border-subtle hover:border-emerald-500/50 flex items-center space-x-1.5 cursor-pointer transition-colors"
+                        title="Click to inspect this supporting finding in the Analyst Inspector"
+                      >
+                        <span className="text-text-muted">{ev.fileName}:</span>
+                        <span className="text-text-primary font-semibold">{ev.field}</span>
+                        <span className="text-emerald-400">"{String(ev.value)}"</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
