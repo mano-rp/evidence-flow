@@ -198,9 +198,10 @@ export function exportReportToHtml(doc: ReportDocument): string {
         --color-accent: #059669;
         --color-accent-subtle: #ecfdf5;
       }
-      body { padding: 0 !important; background: white !important; color: black !important; }
+      body { padding: 20px !important; background: white !important; color: black !important; }
       .no-print { display: none !important; }
       .page-break { page-break-before: always; }
+      .card, .section, tr { page-break-inside: avoid; }
     }
 
     body {

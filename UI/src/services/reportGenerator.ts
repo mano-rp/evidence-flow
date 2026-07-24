@@ -247,14 +247,14 @@ function generateExecutiveSummarySection(
 
   blocks.push({
     type: 'PARAGRAPH',
-    text: `This forensic report summarizes digital evidence analyzed for Case "${meta.caseTitle || 'DFIR Investigation'}" (ID: ${meta.caseNumber || 'N/A'}). The investigation was conducted by ${meta.investigatorName || 'Analyst'} (${meta.organizationName || 'Incident Response Team'}).`,
+    text: `Forensic briefing for Case "${meta.caseTitle || 'DFIR Investigation'}" (ID: ${meta.caseNumber || 'N/A'}). Investigator: ${meta.investigatorName || 'Lead Analyst'} (${meta.organizationName || 'Incident Response Team'}).`,
     attribution: 'GENERATED_SUMMARY',
   });
 
   if (meta.investigationNotes && meta.investigationNotes.trim().length > 0) {
     blocks.push({
       type: 'CALLOUT',
-      title: 'Investigator Scope & Caveats',
+      title: 'Scope & Investigation Parameters',
       text: meta.investigationNotes,
       variant: 'note',
     });
@@ -263,10 +263,10 @@ function generateExecutiveSummarySection(
   blocks.push({
     type: 'METRICS_GRID',
     metrics: [
-      { label: 'Evidence Files Ingested', value: analysis.inventory.totalFiles, note: `${analysis.inventory.parsedFilesCount} parsed successfully` },
-      { label: 'Total Forensic Findings', value: analysis.findings.totalFindings, note: `${analysis.findings.confidenceDistribution.HIGH} high-confidence` },
-      { label: 'Dated Event Coverage', value: `${Math.round(analysis.temporal.datedRatio * 100)}%`, note: `${analysis.temporal.datedFindingsCount} dated / ${analysis.temporal.undatedFindingsCount} undated` },
-      { label: 'Unique ATT&CK Techniques', value: analysis.mitre.uniqueTechniquesCount, note: `${analysis.mitre.recommendationAcceptedCount} accepted from recommendations` },
+      { label: 'Ingested Evidence Files', value: analysis.inventory.totalFiles, note: `${analysis.inventory.parsedFilesCount} parsed` },
+      { label: 'Forensic Findings', value: analysis.findings.totalFindings, note: `${analysis.findings.confidenceDistribution.HIGH} high-confidence` },
+      { label: 'Temporal Precision', value: `${Math.round(analysis.temporal.datedRatio * 100)}%`, note: `${analysis.temporal.datedFindingsCount} dated / ${analysis.temporal.undatedFindingsCount} undated` },
+      { label: 'Mapped ATT&CK Techniques', value: analysis.mitre.uniqueTechniquesCount, note: `${analysis.mitre.recommendationAcceptedCount} accepted` },
     ],
   });
 
@@ -274,8 +274,8 @@ function generateExecutiveSummarySection(
     const topItem = analysis.highSignalQueue[0];
     blocks.push({
       type: 'CALLOUT',
-      title: 'High-Signal Priority Execution Warning',
-      text: `The highest priority evidence item identified is "${topItem.finding.field}" from ${topItem.finding.fileName} (Value: "${String(topItem.finding.value)}"), flagged for: ${topItem.reasons.join(', ')}.`,
+      title: 'High-Signal Priority Finding',
+      text: `Critical finding "${topItem.finding.field}" in ${topItem.finding.fileName} (Value: "${String(topItem.finding.value)}") flagged for: ${topItem.reasons.join(', ')}.`,
       variant: 'warning',
     });
   } else if (analysis.inventory.totalFiles === 0) {
@@ -286,6 +286,28 @@ function generateExecutiveSummarySection(
       variant: 'info',
     });
   }
+
+  // Key Conclusions & Recommended Next Steps Block
+  const nextSteps: string[] = [];
+  if (analysis.recommendations.unresolvedRecommendationsCount > 0) {
+    nextSteps.push(`${analysis.recommendations.unresolvedRecommendationsCount} pending ATT&CK recommendations require analyst validation.`);
+  }
+  if (analysis.temporal.undatedFindingsCount > 0) {
+    nextSteps.push(`${analysis.temporal.undatedFindingsCount} undated evidence items require cross-correlation to establish exact execution timestamps.`);
+  }
+  if (analysis.crossArtifact.relationships.length > 0) {
+    nextSteps.push(`${analysis.crossArtifact.relationships.length} deterministic cross-artifact correlations verified across ingested files.`);
+  }
+  if (nextSteps.length === 0) {
+    nextSteps.push('Review detailed findings and export full forensic package.');
+  }
+
+  blocks.push({
+    type: 'CALLOUT',
+    title: 'Analyst Assessment & Recommended Next Steps',
+    text: nextSteps.join(' '),
+    variant: 'success',
+  });
 
   return {
     id: 'EXECUTIVE_SUMMARY',
@@ -530,14 +552,18 @@ function generateDetailedFindingsSection(
     );
   }
 
+  const maxItems = config.reportType === 'INVESTIGATION_SUMMARY' ? 5 : 20;
+  const isTruncated = itemsToInclude.length > maxItems;
+  const displayItems = itemsToInclude.slice(0, maxItems);
+
   blocks.push({
     type: 'PARAGRAPH',
-    text: `Itemized listing of ${itemsToInclude.length} evidence finding(s) with byte offsets, values, confidence ratings, and analyst annotations.`,
+    text: `High-signal evidence findings (${displayItems.length} shown${isTruncated ? ` of ${itemsToInclude.length} total` : ''}) detailing byte offsets, field values, confidence ratings, and analyst annotations.`,
     attribution: 'PARSER_FACT',
   });
 
-  if (itemsToInclude.length > 0) {
-    itemsToInclude.forEach((item) => {
+  if (displayItems.length > 0) {
+    displayItems.forEach((item) => {
       const f = item.finding;
       const meta = analystMetadata[item.findingId];
       const timestampStr = f.timestamp ? (typeof f.timestamp === 'number' ? new Date(f.timestamp).toISOString() : String(f.timestamp)) : null;
@@ -567,6 +593,15 @@ function generateDetailedFindingsSection(
         },
       });
     });
+
+    if (isTruncated) {
+      blocks.push({
+        type: 'CALLOUT',
+        title: 'Exhaustive Findings Truncated for Conciseness',
+        text: `Displaying top ${maxItems} high-signal findings out of ${itemsToInclude.length} total. Export JSON or view Workbench to inspect all raw findings.`,
+        variant: 'info',
+      });
+    }
   } else {
     blocks.push({
       type: 'CALLOUT',

@@ -576,6 +576,21 @@ Workspace evidence
 3. **JSON (`.json`):** Formatted JSON payload containing the complete `ReportDocument` block node tree.
 4. **Print / PDF:** Browser-native print trigger with `@media print` rules hiding modal UI chrome and optimizing report layout for physical printing or PDF saving.
 
+---
+
+## 33. UX & Analyst-Quality Refinement Architecture
+
+### Information Overload & Noise Reduction
+1. **Decision-Oriented Executive Summaries:** `generateExecutiveSummarySection` includes a dedicated "Analyst Assessment & Recommended Next Steps" callout block summarizing critical findings, confidence ratings, pending ATT&CK recommendations, and unresolved investigative questions.
+2. **Report Type Differentiation & Finding Tailoring:**
+   - `INVESTIGATION_SUMMARY`: Executive briefing displaying top 5 high-signal findings with no raw table dumps.
+   - `FORENSIC_FINDINGS`: Technical inventory displaying top 20 high-signal findings with clear truncation notices for remaining findings.
+   - `ATTACK_ANALYSIS`: Threat-centric mapping highlighting technique association types (`MANUAL`, `ACCEPTED`, `PENDING`).
+   - `TIMELINE_ACTIVITY`: Chronological event sequencing with peak activity concentration windows.
+3. **Print Layout Perfection:** `@media print` CSS rules in `reportExporter.ts` enforce `page-break-inside: avoid` on finding cards, sections, and tables, ensuring clean, publication-ready printouts on white paper backgrounds.
+4. **Visual Hierarchy & Clutter Reduction:** Removed generic prose ("workspace contains X...", "this section describes Y..."), streamlined report configuration modal tabs, and anchored primary controls in EvidenceFlow's green (`emerald-500` / `emerald-400`) terminal design system.
+
+
 
 
 
