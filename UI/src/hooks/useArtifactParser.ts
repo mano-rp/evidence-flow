@@ -25,13 +25,29 @@ const SUPPORTED_EXTENSIONS = new Set([
 
 function isSupportedExtension(file: File, scanForImages: boolean = true): boolean {
   if (!scanForImages && isImageFile(file)) return false;
-  const name = (file.name || '').toLowerCase();
+
+  // 1. Check MIME type or OS shortcut type
+  const type = (file.type || '').toLowerCase();
+  if (type === 'application/x-ms-shortcut' || type === 'application/x-shortcut') {
+    return true;
+  }
+
+  // 2. Clean filename: trim trailing whitespace and trailing dots
+  const name = (file.name || '').trim().replace(/\.+$/, '').toLowerCase();
+  if (!name) return false;
+
+  // 3. Direct LNK check anywhere in extension or name (e.g. .LNK, .lnk.bak, .lnk.old)
+  if (name.endsWith('.lnk') || name.includes('.lnk.')) {
+    return true;
+  }
+
   const parts = name.split('.');
   if (parts.length < 2) {
     const base = name.toUpperCase();
-    return base === 'SYSTEM' || base === 'SOFTWARE' || base === 'SAM' || base === 'SECURITY' || base === 'NTUSER';
+    return base === 'SYSTEM' || base === 'SOFTWARE' || base === 'SAM' || base === 'SECURITY' || base === 'NTUSER' || base === 'LNK';
   }
-  const ext = parts[parts.length - 1];
+
+  const ext = parts[parts.length - 1].trim();
   return SUPPORTED_EXTENSIONS.has(ext);
 }
 
@@ -223,9 +239,10 @@ export function useArtifactParser(onImageDetected?: () => void) {
         });
 
         if (chunkMain.length > 0) {
-          const newHashes = new Set(chunkMain.map(a => a.fileHash));
+          const getArtifactKey = (a: any) => `${a.fileHash}::${a.fileName || 'file'}`;
+          const newKeys = new Set(chunkMain.map(getArtifactKey));
           setArtifacts(prev => {
-            const filtered = prev.filter(a => !newHashes.has(a.fileHash));
+            const filtered = prev.filter(a => !newKeys.has(getArtifactKey(a)));
             return [...filtered, ...chunkMain];
           });
           setSelectedHashes(prev => {
@@ -236,9 +253,10 @@ export function useArtifactParser(onImageDetected?: () => void) {
         }
 
         if (chunkSteg.length > 0) {
-          const newStegHashes = new Set(chunkSteg.map(a => a.fileHash));
+          const getStegKey = (a: any) => `${a.fileHash}::${a.fileName || 'file'}`;
+          const newStegKeys = new Set(chunkSteg.map(getStegKey));
           setStegArtifacts(prev => {
-            const filtered = prev.filter(a => !newStegHashes.has(a.fileHash));
+            const filtered = prev.filter(a => !newStegKeys.has(getStegKey(a)));
             return [...filtered, ...chunkSteg];
           });
           setSelectedStegHash(chunkSteg[chunkSteg.length - 1].fileHash);
@@ -295,8 +313,19 @@ export function useArtifactParser(onImageDetected?: () => void) {
 
             const readAllEntries = async (): Promise<any[]> => {
               const all: any[] = [];
-              while (true) {
-                const batch = await new Promise<any[]>((resolve) => dirReader.readEntries(resolve, () => resolve([])));
+              let attempts = 0;
+              while (attempts < 200) {
+                attempts++;
+                const batch = await new Promise<any[]>((resolve) => {
+                  try {
+                    dirReader.readEntries(
+                      (results: any[]) => resolve(results || []),
+                      () => resolve([])
+                    );
+                  } catch {
+                    resolve([]);
+                  }
+                });
                 if (!batch || batch.length === 0) break;
                 all.push(...batch);
               }
