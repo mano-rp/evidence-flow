@@ -261,7 +261,7 @@ export function useArtifactParser(onImageDetected?: () => void) {
     }
   };
 
-  const handleScanTopLevel = async () => {
+  const handleScanTopLevel = async (scanForImages: boolean = false) => {
     let filesToProcess: File[] = [];
     if (pendingDirHandle) {
       filesToProcess = await collectFilesFromDirHandle(pendingDirHandle, false);
@@ -273,18 +273,26 @@ export function useArtifactParser(onImageDetected?: () => void) {
       });
     }
 
+    if (!scanForImages) {
+      filesToProcess = filesToProcess.filter(f => !isImageFile(f));
+    }
+
     closeDirModal();
     if (filesToProcess.length > 0) {
       await Promise.all(filesToProcess.map(file => processFile(file)));
     }
   };
 
-  const handleScanRecursive = async () => {
+  const handleScanRecursive = async (scanForImages: boolean = false) => {
     let filesToProcess: File[] = [];
     if (pendingDirHandle) {
       filesToProcess = await collectFilesFromDirHandle(pendingDirHandle, true);
     } else if (pendingFiles.length > 0) {
       filesToProcess = pendingFiles;
+    }
+
+    if (!scanForImages) {
+      filesToProcess = filesToProcess.filter(f => !isImageFile(f));
     }
 
     closeDirModal();
@@ -339,6 +347,38 @@ export function useArtifactParser(onImageDetected?: () => void) {
         next.delete(hash);
       } else {
         next.add(hash);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectAllArtifacts = useCallback(() => {
+    setSelectedHashes(new Set(artifacts.map(a => a.fileHash)));
+  }, [artifacts]);
+
+  const deselectAllArtifacts = useCallback(() => {
+    setSelectedHashes(new Set());
+  }, []);
+
+  const toggleSelectAllArtifacts = useCallback(() => {
+    setSelectedHashes(prev => {
+      if (artifacts.length > 0 && prev.size === artifacts.length) {
+        return new Set();
+      } else {
+        return new Set(artifacts.map(a => a.fileHash));
+      }
+    });
+  }, [artifacts]);
+
+  const toggleSelectFilteredArtifacts = useCallback((targetHashes: string[]) => {
+    if (!targetHashes || targetHashes.length === 0) return;
+    setSelectedHashes(prev => {
+      const next = new Set(prev);
+      const allSelected = targetHashes.every(h => next.has(h));
+      if (allSelected) {
+        targetHashes.forEach(h => next.delete(h));
+      } else {
+        targetHashes.forEach(h => next.add(h));
       }
       return next;
     });
@@ -404,6 +444,10 @@ export function useArtifactParser(onImageDetected?: () => void) {
     handleCopy,
     handleReset,
     toggleArtifactSelect,
+    selectAllArtifacts,
+    deselectAllArtifacts,
+    toggleSelectAllArtifacts,
+    toggleSelectFilteredArtifacts,
     removeArtifact,
     handleReparse,
     handleReparseAll,
