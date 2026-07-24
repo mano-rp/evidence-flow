@@ -280,7 +280,7 @@ export default function App() {
 
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
     const rowKey = getFindingId(finding);
-    const meta = analystMetadataRef.current[rowKey];
+    const meta = analystMetadata[rowKey];
     const attachedTechs = meta?.mitreTechniques || [];
 
     const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
@@ -346,7 +346,7 @@ export default function App() {
     }
 
     return false;
-  }), [combinedFindings, debouncedFilterText, advancedFilters, filterMode]);
+  }), [combinedFindings, debouncedFilterText, advancedFilters, filterMode, analystMetadata]);
 
   const currentViewFilteredFindings = filteredFindings;
 
@@ -361,15 +361,20 @@ export default function App() {
     setIsNotesExpanded(true);
   }, []);
 
+  const selectedFindingIdRef = useRef(selectedFindingId);
+  selectedFindingIdRef.current = selectedFindingId;
+  const activeFindingRef = useRef(activeFinding);
+  activeFindingRef.current = activeFinding;
+
   const handleOpenMitrePicker = useCallback((id?: string, finding?: any) => {
-    const targetId = id || selectedFindingId;
-    const targetFinding = finding || activeFinding;
+    const targetId = id || selectedFindingIdRef.current;
+    const targetFinding = finding || activeFindingRef.current;
     if (targetId) {
       setMitrePickerFindingId(targetId);
       setMitrePickerFindingField(targetFinding?.field || '');
       setIsMitrePickerOpen(true);
     }
-  }, [selectedFindingId, activeFinding]);
+  }, []);
 
   const handleAttachTechniqueInModal = useCallback((techId: string) => {
     if (mitrePickerFindingId) {
