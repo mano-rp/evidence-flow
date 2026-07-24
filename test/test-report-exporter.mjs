@@ -116,6 +116,37 @@ exportReportToHtml(doc);
 exportReportToJson(doc);
 assert(JSON.stringify(doc) === docCopyStr, 'Exporting report document in any format does NOT mutate the original ReportDocument object');
 
+// ── 6. Multi-Artifact & Cross-Correlation Export Test ─────────────────────────
+console.log('\n6. Multi-Artifact & Cross-Correlation Export Test');
+const samplePfArtifact = {
+  fileName: 'POWERSHELL.EXE-8888.pf',
+  fileHash: 'hash-pf-555',
+  artifactType: 'PREFETCH',
+  status: 'OK',
+  fileSize: 8192,
+  findings: [
+    {
+      timestamp: 1717250410000,
+      artifactType: 'PREFETCH',
+      field: 'ExecutableName',
+      value: 'POWERSHELL.EXE',
+      offset: 16,
+      length: 28,
+      confidence: 'HIGH',
+    },
+  ],
+};
+const multiArtifacts = [sampleLnkArtifact, samplePfArtifact];
+const multiAnalysis = deriveWorkspaceAnalysis(multiArtifacts, sampleAnalystMetadata);
+const multiDoc = generateReportDocument(multiAnalysis, config, multiArtifacts, sampleAnalystMetadata);
+
+const multiMd = exportReportToMarkdown(multiDoc);
+const multiHtml = exportReportToHtml(multiDoc);
+
+assert(multiMd.includes('POWERSHELL.EXE-8888.pf'), 'Multi-artifact Markdown contains secondary artifact provenance');
+assert(multiHtml.includes('POWERSHELL.EXE-8888.pf'), 'Multi-artifact HTML contains secondary artifact provenance');
+assert(multiDoc.provenanceMetadata.sourceFiles.length === 2, 'Multi-artifact ReportDocument retains 2 source file provenance entries');
+
 // ── Test Summary ─────────────────────────────────────────────────────────────
 console.log(`\n========================================`);
 console.log(`Results: ${passedTests} passed, ${failedTests} failed`);
