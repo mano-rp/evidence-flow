@@ -76,24 +76,23 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     return Math.min(Math.max(pan, -maxPan), maxPan);
   };
 
-  // Synchronize zoom level to target resolution dropdown
-  const updateResolutionForScale = (scale: number) => {
-    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
-      const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
-      const approxBucketMs = totalRange / (35 * scale);
-      let closestRes: BucketResolution = '1w';
-      let minDiff = Infinity;
+  // Calculate approximate resolution display label based on zoom scale
+  const approxResolutionLabel = useMemo(() => {
+    if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return densityData.resolution;
+    const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
+    const approxBucketMs = totalRange / (35 * zoomScale);
+    let closestRes: BucketResolution = '1w';
+    let minDiff = Infinity;
 
-      for (const res of BUCKET_RESOLUTIONS_ORDER) {
-        const diff = Math.abs(DURATION_MS[res] - approxBucketMs);
-        if (diff < minDiff) {
-          minDiff = diff;
-          closestRes = res;
-        }
+    for (const res of BUCKET_RESOLUTIONS_ORDER) {
+      const diff = Math.abs(DURATION_MS[res] - approxBucketMs);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closestRes = res;
       }
-      setResolutionOverride(closestRes);
     }
-  };
+    return closestRes;
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, densityData.resolution, zoomScale]);
 
   const handleZoomChange = (newScale: number) => {
     const clampedScale = Math.min(Math.max(parseFloat(newScale.toFixed(2)), 1), 15);
@@ -102,7 +101,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
     setZoomScale(clampedScale);
     setPanOffset(prev => clampPan(prev, clampedScale));
-    updateResolutionForScale(clampedScale);
   };
 
   // Mouse Drag Panning Handlers (GPU translateX)
@@ -151,22 +149,16 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       setZoomOriginX(mouseX);
       setZoomScale(newScale);
       setPanOffset(prev => clampPan(prev, newScale));
-      updateResolutionForScale(newScale);
     }
   };
 
-  // When dropdown selection changes, force zoom scale to match
+  // When dropdown selection changes, update resolution and reset scale
   const handleResolutionSelect = (res: BucketResolution) => {
     setResolutionOverride(res);
-    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
-      const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
-      const targetBucketMs = DURATION_MS[res];
-      const targetScale = Math.min(Math.max(parseFloat((totalRange / (35 * targetBucketMs)).toFixed(2)), 1), 15);
-      if (chartScrollRef.current && zoomOriginX === 0) {
-        setZoomOriginX(chartScrollRef.current.clientWidth / 2);
-      }
-      setZoomScale(targetScale);
-      setPanOffset(prev => clampPan(prev, targetScale));
+    setZoomScale(1);
+    setPanOffset(0);
+    if (chartScrollRef.current) {
+      setZoomOriginX(chartScrollRef.current.clientWidth / 2);
     }
   };
 
@@ -267,7 +259,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               <span>Bucket Size:</span>
             </span>
             <select
-              value={resolutionOverride || densityData.resolution}
+              value={resolutionOverride || approxResolutionLabel}
               onChange={(e) => handleResolutionSelect(e.target.value as BucketResolution)}
               className="bg-bg-panel text-text-primary border border-border-subtle rounded-md px-2 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer font-bold"
             >
