@@ -280,7 +280,7 @@ export default function App() {
 
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
     const rowKey = getFindingId(finding);
-    const meta = analystMetadata[rowKey];
+    const meta = analystMetadataRef.current[rowKey];
     const attachedTechs = meta?.mitreTechniques || [];
 
     const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
@@ -346,7 +346,7 @@ export default function App() {
     }
 
     return false;
-  }), [combinedFindings, debouncedFilterText, advancedFilters, filterMode, analystMetadata]);
+  }), [combinedFindings, debouncedFilterText, advancedFilters, filterMode]);
 
   const currentViewFilteredFindings = filteredFindings;
 
@@ -1484,6 +1484,7 @@ interface NotesTextAreaProps {
 
 const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) => {
   const [val, setVal] = useState(initialValue);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setVal(initialValue);
@@ -1492,14 +1493,26 @@ const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) =
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const text = e.target.value;
     setVal(text);
-    onSave(text);
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      onSave(text);
+    }, 150);
+  };
+
+  const handleBlur = () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    onSave(val);
   };
 
   return (
     <textarea 
       value={val}
       onChange={handleChange}
-      onBlur={() => onSave(val)}
+      onBlur={handleBlur}
       placeholder="Enter analyst observations, forensic context, or hypothesis..."
       className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
     />
