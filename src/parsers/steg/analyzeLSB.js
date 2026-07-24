@@ -173,37 +173,37 @@ function determineEmbeddingLikelihood(channelResults, blocks = []) {
   let secondaryFlags = 0;      // Weak: entropy + sequential combined
 
   for (const ch of channelResults) {
-    // Chi-square: High p-value (or chiSquare < degreesOfFreedom) means pair frequencies
-    // are equalized (characteristic of LSB steganography).
-    if (ch.chiSquare.degreesOfFreedom >= 16 && ch.chiSquare.pValue > 0.05) {
+    // Chi-square: High p-value (> 0.85) means pair frequencies are strongly equalized,
+    // which is the mathematical hallmark of LSB steganography embedding.
+    if (ch.chiSquare.degreesOfFreedom >= 16 && ch.chiSquare.pValue > 0.85) {
       chiSquareFlags++;
     }
 
-    // Secondary: high entropy AND sequential ratio close to 50%
-    const extremeEntropy = ch.entropy.entropy > 0.98;
-    const extremeSeqRatio = Math.abs(ch.sequentialBitRatio.ratio - 0.5) < 0.02;
+    // Secondary: high entropy (> 0.985) AND sequential ratio extremely close to 50%
+    const extremeEntropy = ch.entropy.entropy > 0.985;
+    const extremeSeqRatio = Math.abs(ch.sequentialBitRatio.ratio - 0.5) < 0.015;
     if (extremeEntropy && extremeSeqRatio) {
       secondaryFlags++;
     }
   }
 
-  // Check localized block anomalies (catch partial LSB payloads from online tools)
+  // Check localized block anomalies (catch partial LSB payloads embedded in specific regions)
   let highAnomalyBlocks = 0;
   if (blocks.length > 0) {
     for (const b of blocks) {
-      if (b.score > 0.6) highAnomalyBlocks++;
+      if (b.score > 0.80) highAnomalyBlocks++;
     }
   }
   const blockAnomalyRatio = blocks.length > 0 ? highAnomalyBlocks / blocks.length : 0;
 
-  // Scoring: chi-square + secondary indicators + localized block anomalies
-  if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.15) {
+  // Scoring: Requires strong statistical evidence across channels or widespread block anomalies
+  if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.25) {
     return 'HIGH';
   }
-  if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.05 || highAnomalyBlocks >= 3) {
+  if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.10) {
     return 'MODERATE';
   }
-  if (secondaryFlags >= 1 || highAnomalyBlocks >= 1) {
+  if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.03) {
     return 'LOW';
   }
   return 'NONE';
