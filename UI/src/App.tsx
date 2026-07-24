@@ -1053,25 +1053,24 @@ export default function App() {
                 )}
               </div>
 
-              <div className="flex items-center space-x-3 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
+              <div className="flex items-center space-x-2 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
                 {/* Intake browse control */}
                 <button 
                   onClick={triggerFileSelect}
-                  className="flex items-center space-x-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel px-2 py-0.5 border border-border-subtle rounded"
+                  className="p-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel border border-border-subtle rounded text-text-muted hover:border-border-active flex items-center justify-center"
+                  title="Load Files"
                 >
-                  <Plus className="w-3 h-3 text-text-muted" />
-                  <span>Load Files</span>
+                  <Plus className="w-3.5 h-3.5 text-text-muted" />
                 </button>
 
                 {/* Reparse All control */}
                 {artifacts.length > 0 && (
                   <button 
                     onClick={handleReparseAll}
-                    className="flex items-center space-x-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel px-2 py-0.5 border border-border-subtle rounded text-emerald-500"
-                    title="Reparse all currently loaded evidence files"
+                    className="p-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel border border-border-subtle rounded text-emerald-500 hover:border-emerald-500/50 flex items-center justify-center"
+                    title="Reparse All"
                   >
-                    <RotateCw className="w-3 h-3 text-emerald-500" />
-                    <span>Reparse All</span>
+                    <RotateCw className="w-3.5 h-3.5 text-emerald-500" />
                   </button>
                 )}
 
@@ -1079,10 +1078,10 @@ export default function App() {
                 {artifacts.length > 0 && (
                   <button 
                     onClick={handleReset}
-                    className="flex items-center space-x-1 text-red-400 hover:text-red-500 transition-colors cursor-pointer"
+                    className="p-1 hover:text-red-500 transition-colors cursor-pointer bg-bg-panel border border-border-subtle rounded text-red-400 hover:border-red-500/50 flex items-center justify-center"
+                    title="Clear All"
                   >
-                    <Trash2 className="w-3 h-3 text-red-400" />
-                    <span>Clear All</span>
+                    <Trash2 className="w-3.5 h-3.5 text-red-400" />
                   </button>
                 )}
               </div>
