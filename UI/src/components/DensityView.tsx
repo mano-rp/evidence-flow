@@ -52,6 +52,12 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   getMetadata,
   isActive = true,
 }) => {
+  const activeSelectedIdRef = useRef(selectedFindingId);
+  if (isActive) {
+    activeSelectedIdRef.current = selectedFindingId;
+  }
+  const effectiveSelectedId = isActive ? selectedFindingId : activeSelectedIdRef.current;
+
   const getMeta = getMetadata || (() => DENSITY_EMPTY_META);
 
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
@@ -80,14 +86,30 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const hoveredBucketRef = useRef<any | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
-  // Derive activity density data — does NOT depend on metadata object reference;
-  // MITRE bucket aggregation reads from analystMetadata at derivation time only.
-  const densityData = useMemo(() => {
-    return deriveActivityDensity(findings, analystMetadata || {}, {
+  // Bucket geometry and finding order are independent of analyst metadata. Keep
+  // this expensive derivation stable while notes/tags are being edited.
+  const baseDensityData = useMemo(() => {
+    return deriveActivityDensity(findings, {}, {
       resolutionOverride,
       artifactFilter: selectedArtifactFilter,
     });
-  }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
+  }, [findings, resolutionOverride, selectedArtifactFilter]);
+
+  // Refresh only the lightweight MITRE badge data when analyst metadata changes.
+  const densityData = useMemo(() => {
+    if (!analystMetadata || baseDensityData.buckets.length === 0) return baseDensityData;
+
+    const buckets = baseDensityData.buckets.map(bucket => {
+      const techniques = new Set<string>();
+      bucket.findings.forEach(finding => {
+        const meta = analystMetadata[getFindingId(finding)];
+        meta?.mitreTechniques.forEach(techniqueId => techniques.add(techniqueId));
+      });
+      return { ...bucket, mitreTechniques: Array.from(techniques) };
+    });
+
+    return { ...baseDensityData, buckets };
+  }, [baseDensityData, analystMetadata]);
 
   // Overall dataset range bounds
   const totalMinMs = useMemo(() => {
@@ -371,7 +393,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
         ctx.fillText('🛡️', x + bucketW / 2, Math.max(y - 6, 12));
       }
     });
-  }, [densityData, activeViewRange, selectedBucket, hoveredBucket]);
+  }, [densityData, activeViewRange, selectedBucket, hoveredBucket, isActive]);
 
   // Mouse Move over Canvas to Detect Hovered Bucket
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -673,7 +695,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               ) : (
                 selectedBucket.findings.map((finding) => {
                   const eventId = getFindingId(finding);
-                  const isSelected = selectedFindingId === eventId;
+                  const isSelected = effectiveSelectedId === eventId;
                   const artType = (finding.artifactType || 'UNKNOWN').toUpperCase();
                   const meta = analystMetadata ? (analystMetadata[eventId] || DENSITY_EMPTY_META) : getMeta(eventId);
 
@@ -770,7 +792,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           ) : (
             densityData.undatedFindings.map((finding, idx) => {
               const eventId = getFindingId(finding);
-              const isSelected = selectedFindingId === eventId;
+              const isSelected = effectiveSelectedId === eventId;
 
               return (
                 <div

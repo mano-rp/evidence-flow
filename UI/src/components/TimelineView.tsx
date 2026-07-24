@@ -44,10 +44,16 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
-  isActive: _isActive = true,
+  isActive = true,
 }) => {
+  const activeSelectedIdRef = useRef(selectedFindingId);
+  if (isActive) {
+    activeSelectedIdRef.current = selectedFindingId;
+  }
+  const effectiveSelectedId = isActive ? selectedFindingId : activeSelectedIdRef.current;
+
   // Stable fallback so we never do object-prop lookups in hot paths
-  const getMeta = getMetadata || (() => EMPTY_META);
+  const getMeta = useMemo(() => getMetadata || (() => EMPTY_META), [getMetadata]);
 
   const [filterText, setFilterText] = useState('');
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
@@ -109,7 +115,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
         const sigMatch = e.significance.toLowerCase().includes(q);
 
         // MITRE tag match — read through stable fn, not captured object
-        const meta = getMeta(e.eventId);
+        const meta = analystMetadata ? (analystMetadata[e.eventId] || EMPTY_META) : getMeta(e.eventId);
         let mitreMatch = false;
         if (meta && meta.mitreTechniques) {
           for (const techId of meta.mitreTechniques) {
@@ -134,7 +140,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
     }
 
     return list;
-  }, [derivedData.datedEvents, selectedArtifactFilter, filterText, sortOrder]);
+  }, [derivedData.datedEvents, selectedArtifactFilter, filterText, sortOrder, getMeta, analystMetadata]);
 
   // Filter undated findings
   const filteredUndated = useMemo(() => {
@@ -385,7 +391,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
               {/* Events List */}
               <div className="space-y-2 pl-2 border-l-2 border-border-subtle ml-3">
                 {group.events.map((evt) => {
-                  const isSelected = selectedFindingId === evt.eventId;
+                  const isSelected = effectiveSelectedId === evt.eventId;
                   const isExpanded = expandedEventId === evt.eventId;
                   const meta = analystMetadata ? (analystMetadata[evt.eventId] || EMPTY_META) : getMeta(evt.eventId);
                   const attachedTechs = meta.mitreTechniques || [];
@@ -548,7 +554,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
           ) : (
             filteredUndated.map((finding, idx) => {
               const eventId = getFindingId(finding);
-              const isSelected = selectedFindingId === eventId;
+              const isSelected = effectiveSelectedId === eventId;
 
               return (
                 <div
