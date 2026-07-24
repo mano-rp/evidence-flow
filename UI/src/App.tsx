@@ -93,7 +93,7 @@ export default function App() {
     handleCopy,
     handleReset: resetArtifacts,
     toggleArtifactSelect,
-    toggleSelectAllArtifacts,
+    toggleSelectFilteredArtifacts,
     removeArtifact,
     handleReparse,
     handleReparseAll,
@@ -1100,12 +1100,12 @@ export default function App() {
                     <thead>
                       <tr className="border-b border-border-subtle text-text-muted uppercase text-[9px] tracking-wider sticky top-0 bg-bg-surface pb-1.5">
                         <th className="w-8 pb-1.5">
-                          {artifacts.length > 0 && (
+                          {filteredQueueArtifacts.length > 0 && (
                             <input 
                               type="checkbox"
-                              checked={artifacts.length > 0 && selectedHashes.size === artifacts.length}
-                              onChange={toggleSelectAllArtifacts}
-                              title={artifacts.length > 0 && selectedHashes.size === artifacts.length ? "Deselect All" : "Select All"}
+                              checked={filteredQueueArtifacts.length > 0 && filteredQueueArtifacts.every(art => selectedHashes.has(art.fileHash))}
+                              onChange={() => toggleSelectFilteredArtifacts(filteredQueueArtifacts.map(a => a.fileHash))}
+                              title={filteredQueueArtifacts.length > 0 && filteredQueueArtifacts.every(art => selectedHashes.has(art.fileHash)) ? "Deselect All" : "Select All"}
                               className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
                             />
                           )}
