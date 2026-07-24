@@ -34,6 +34,7 @@ interface TableViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   showSourceColumn?: boolean;
   analystMetadata?: Record<string, AnalystFindingMetadata>;
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
@@ -358,6 +359,7 @@ interface FindingRowProps {
   index: number;
   isSelected: boolean;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   showSourceColumn: boolean;
   rowKey: string;
   meta: AnalystFindingMetadata | undefined;
@@ -373,6 +375,7 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
   index,
   isSelected,
   onSelectFinding,
+  onFocusInspector,
   showSourceColumn,
   rowKey,
   meta,
@@ -517,7 +520,11 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onSelectFinding?.(rowKey, finding);
+                if (onFocusInspector) {
+                  onFocusInspector(rowKey, finding);
+                } else {
+                  onSelectFinding?.(rowKey, finding);
+                }
               }}
               className="p-1 rounded text-text-muted hover:text-indigo-400 hover:bg-bg-panel transition-colors cursor-pointer"
               title="Focus Analyst Inspector"
@@ -547,6 +554,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
+  onFocusInspector,
   showSourceColumn = false,
   analystMetadata = {},
   onOpenMitrePicker,
@@ -805,6 +813,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
                     index={actualIndex}
                     isSelected={isSelected}
                     onSelectFinding={onSelectFinding}
+                    onFocusInspector={onFocusInspector}
                     showSourceColumn={showSourceColumn}
                     rowKey={rowKey}
                     meta={analystMetadata[rowKey]}
