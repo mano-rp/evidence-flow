@@ -92,7 +92,7 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
 
       {/* Popover Menu */}
       {isOpen && (
-        <div className="absolute left-0 top-full mt-1.5 w-72 bg-bg-panel border border-border-subtle rounded-lg shadow-2xl z-50 p-2.5 space-y-1.5 animate-fade-in">
+        <div className="absolute left-0 top-full mt-1.5 w-80 bg-bg-panel border border-border-subtle rounded-lg shadow-2xl z-50 p-2.5 space-y-1.5 animate-fade-in">
           {/* Top Bar: Split Clear Filters | Union/Intersection Mode Toggle */}
           <div className="flex items-center justify-between pb-2 mb-1 border-b border-border-subtle/80">
             {/* Left: Clear Filters Button */}
@@ -101,7 +101,7 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
               onClick={handleClearFilters}
               disabled={!isFiltered}
               title="Clear all active filters"
-              className={`flex items-center space-x-1 px-2 py-1 rounded transition-colors text-xs font-bold ${
+              className={`flex items-center space-x-1 px-2 py-1 rounded transition-colors text-xs font-bold shrink-0 ${
                 isFiltered
                   ? 'text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer'
                   : 'text-text-muted/40 cursor-not-allowed'
@@ -114,27 +114,27 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
             {/* Separator */}
             <div className="h-4 w-px bg-border-subtle/80 shrink-0 mx-1" />
 
-            {/* Right: Union / Intersection Mode Toggle */}
+            {/* Right: Union / Intersection Mode Toggle (Static Width) */}
             <button
               type="button"
               onClick={() => onFilterModeChange?.(filterMode === 'union' ? 'intersection' : 'union')}
               title={
                 filterMode === 'union'
-                  ? 'Union Mode (OR): Findings matching ANY selected filter are shown'
-                  : 'Intersection Mode (AND): Findings matching ALL selected filters are shown'
+                  ? 'Union Mode (OR): Displays findings matching ANY selected filter'
+                  : 'Intersection Mode (AND): Displays findings matching ALL selected filters'
               }
-              className={`flex items-center space-x-1 px-2 py-1 rounded border text-[10px] font-bold transition-all cursor-pointer ${
+              className={`w-[155px] shrink-0 flex items-center justify-center space-x-1 px-1.5 py-1 rounded border text-[10px] font-bold transition-all cursor-pointer ${
                 filterMode === 'union'
                   ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400 hover:bg-indigo-500/20'
                   : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
               }`}
             >
               {filterMode === 'union' ? (
-                <Combine className="w-3 h-3 text-indigo-400" />
+                <Combine className="w-3 h-3 text-indigo-400 shrink-0" />
               ) : (
-                <Layers className="w-3 h-3 text-emerald-400" />
+                <Layers className="w-3 h-3 text-emerald-400 shrink-0" />
               )}
-              <span>{filterMode === 'union' ? 'UNION (OR)' : 'MATCH ALL'}</span>
+              <span className="truncate">{filterMode === 'union' ? 'UNION (OR)' : 'INTERSECTION (AND)'}</span>
             </button>
           </div>
 
