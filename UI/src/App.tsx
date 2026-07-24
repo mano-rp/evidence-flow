@@ -685,9 +685,7 @@ export default function App() {
           title="Return to Home Screen"
           className="group flex items-center space-x-2 cursor-pointer transition-all duration-150"
         >
-          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:border-emerald-500/60 transition-colors">
-            <Activity className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
-          </div>
+          <Activity className="w-4.5 h-4.5 text-emerald-500 group-hover:scale-110 transition-transform shrink-0" />
           <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider text-text-primary group-hover:text-emerald-400 transition-colors">
             EvidenceFlow
           </h1>
