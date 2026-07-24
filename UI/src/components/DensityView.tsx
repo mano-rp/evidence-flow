@@ -23,8 +23,9 @@ interface DensityViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
-  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
-  onFilteredFindingsChange?: (findings: Finding[]) => void;
+  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[]; starred?: boolean }>;
+  getMetadata?: (id: string) => { noteText: string; mitreTechniques: string[] };
+  isActive?: boolean;
 }
 
 const DURATION_MS: Record<BucketResolution, number> = {
@@ -39,13 +40,21 @@ const DURATION_MS: Record<BucketResolution, number> = {
 
 const BUCKET_RESOLUTIONS_ORDER: BucketResolution[] = ['1m', '15m', '1h', '6h', '1d', '1w', '1mo'];
 
+const DENSITY_EMPTY_META = Object.freeze({ noteText: '', mitreTechniques: [] as string[] });
+
 const DensityViewInner: React.FC<DensityViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
-  analystMetadata = {},
-  onFilteredFindingsChange,
+  analystMetadata,
+  getMetadata,
+  isActive = true,
 }) => {
+  const getMeta = getMetadata || (() => DENSITY_EMPTY_META);
+  if (!isActive) {
+    return <div className="w-full h-full bg-bg-base" />;
+  }
+
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
   // Active Visible Time Range Viewport [minMs, maxMs]
@@ -69,10 +78,13 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const hoveredBucketRef = useRef<any | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
 
-  // Derive activity density data
+  // Derive activity density data — does NOT depend on metadata object reference;
+  // MITRE bucket aggregation reads from analystMetadata at derivation time only.
   const densityData = useMemo(() => {
-    return deriveActivityDensity(findings, analystMetadata, {
+    return deriveActivityDensity(findings, analystMetadata || {}, {
       resolutionOverride,
       artifactFilter: selectedArtifactFilter,
     });
@@ -177,25 +189,31 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   // Global Window Event Listeners for 60FPS Drag Panning
   useEffect(() => {
     const onWindowMouseMove = (e: MouseEvent) => {
-      if (isDragging && dragStartRange && containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        const width = rect.width || 1;
-        const dx = e.clientX - dragStartX;
-        const span = dragStartRange.maxMs - dragStartRange.minMs;
-        const msShift = -dx * (span / width);
-        setViewRange({ minMs: dragStartRange.minMs + msShift, maxMs: dragStartRange.maxMs + msShift });
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
       }
-      if (isScrollDragging && scrollDragStartRange && scrollTrackRef.current) {
-        const rect = scrollTrackRef.current.getBoundingClientRect();
-        const trackWidth = rect.width || 1;
-        const dx = e.clientX - scrollDragStartX;
-        const ratioShift = dx / trackWidth;
-        const msShift = ratioShift * totalSpan;
-        setViewRange({
-          minMs: scrollDragStartRange.minMs + msShift,
-          maxMs: scrollDragStartRange.maxMs + msShift,
-        });
-      }
+
+      animationFrameRef.current = requestAnimationFrame(() => {
+        if (isDragging && dragStartRange && containerRef.current) {
+          const rect = containerRef.current.getBoundingClientRect();
+          const width = rect.width || 1;
+          const dx = e.clientX - dragStartX;
+          const span = dragStartRange.maxMs - dragStartRange.minMs;
+          const msShift = -dx * (span / width);
+          setViewRange({ minMs: dragStartRange.minMs + msShift, maxMs: dragStartRange.maxMs + msShift });
+        }
+        if (isScrollDragging && scrollDragStartRange && scrollTrackRef.current) {
+          const rect = scrollTrackRef.current.getBoundingClientRect();
+          const trackWidth = rect.width || 1;
+          const dx = e.clientX - scrollDragStartX;
+          const ratioShift = dx / trackWidth;
+          const msShift = ratioShift * totalSpan;
+          setViewRange({
+            minMs: scrollDragStartRange.minMs + msShift,
+            maxMs: scrollDragStartRange.maxMs + msShift,
+          });
+        }
+      });
     };
 
     const onWindowMouseUp = () => {
@@ -209,6 +227,9 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
 
     return () => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
     };
@@ -362,12 +383,21 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     const mouseRatio = Math.max(0, Math.min(1, mouseX / width));
     const targetMs = activeViewRange.minMs + currentSpan * mouseRatio;
 
-    const hitBucket = densityData.buckets.find(b => targetMs >= b.startTimeMs && targetMs <= b.endTimeMs);
-    setHoveredBucket(hitBucket || null);
+    const hitBucket = densityData.buckets.find(b => targetMs >= b.startTimeMs && targetMs <= b.endTimeMs) || null;
+    const currentId = hoveredBucketRef.current?.bucketId || null;
+    const hitId = hitBucket?.bucketId || null;
+
+    if (currentId !== hitId) {
+      hoveredBucketRef.current = hitBucket;
+      setHoveredBucket(hitBucket);
+    }
   };
 
   const handleCanvasMouseLeave = () => {
-    setHoveredBucket(null);
+    if (hoveredBucketRef.current !== null) {
+      hoveredBucketRef.current = null;
+      setHoveredBucket(null);
+    }
   };
 
   const handleCanvasClick = () => {
@@ -398,23 +428,9 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     return ticks;
   }, [activeViewRange]);
 
-  const currentFilteredFindings = useMemo(() => {
-    let list = findings;
-    if (selectedArtifactFilter !== 'ALL') {
-      list = list.filter(f => (f.artifactType || 'OTHER').toUpperCase() === selectedArtifactFilter.toUpperCase());
-    }
-    if (selectedBucket) {
-      const bucketFindingIds = new Set(selectedBucket.findings.map(bf => getFindingId(bf)));
-      list = list.filter(f => bucketFindingIds.has(getFindingId(f)));
-    }
-    return list;
-  }, [findings, selectedArtifactFilter, selectedBucket]);
 
-  useEffect(() => {
-    if (onFilteredFindingsChange) {
-      onFilteredFindingsChange(currentFilteredFindings);
-    }
-  }, [currentFilteredFindings, onFilteredFindingsChange]);
+
+
 
   const getArtifactTextColor = (type: string) => {
     switch (type) {
@@ -659,7 +675,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
                   const eventId = getFindingId(finding);
                   const isSelected = selectedFindingId === eventId;
                   const artType = (finding.artifactType || 'UNKNOWN').toUpperCase();
-                  const meta = analystMetadata[eventId] || { noteText: '', mitreTechniques: [] };
+                  const meta = analystMetadata ? (analystMetadata[eventId] || DENSITY_EMPTY_META) : getMeta(eventId);
 
                   return (
                     <div

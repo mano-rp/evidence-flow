@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 
 export interface AnalystFindingMetadata {
   noteText: string;
@@ -6,16 +6,22 @@ export interface AnalystFindingMetadata {
   starred?: boolean;
 }
 
+const DEFAULT_META: AnalystFindingMetadata = Object.freeze({ noteText: '', mitreTechniques: [] });
+
 export function useAnalystMetadata() {
   const [metadata, setMetadata] = useState<Record<string, AnalystFindingMetadata>>({});
+  const metadataRef = useRef(metadata);
+  metadataRef.current = metadata;
 
   const getMetadata = useCallback((findingId: string): AnalystFindingMetadata => {
-    return metadata[findingId] || { noteText: '', mitreTechniques: [] };
-  }, [metadata]);
+    if (!findingId) return DEFAULT_META;
+    return metadataRef.current[findingId] || DEFAULT_META;
+  }, []);
 
   const updateNote = useCallback((findingId: string, noteText: string) => {
+    if (!findingId) return;
     setMetadata(prev => {
-      const existing = prev[findingId] || { noteText: '', mitreTechniques: [] };
+      const existing = prev[findingId] || DEFAULT_META;
       return {
         ...prev,
         [findingId]: { ...existing, noteText }
@@ -26,7 +32,7 @@ export function useAnalystMetadata() {
   const toggleStar = useCallback((findingId: string) => {
     if (!findingId) return;
     setMetadata(prev => {
-      const existing = prev[findingId] || { noteText: '', mitreTechniques: [] };
+      const existing = prev[findingId] || DEFAULT_META;
       return {
         ...prev,
         [findingId]: {
@@ -40,7 +46,7 @@ export function useAnalystMetadata() {
   const attachTechnique = useCallback((findingId: string, techniqueId: string) => {
     if (!findingId || !techniqueId) return;
     setMetadata(prev => {
-      const existing = prev[findingId] || { noteText: '', mitreTechniques: [] };
+      const existing = prev[findingId] || DEFAULT_META;
       if (existing.mitreTechniques.includes(techniqueId)) {
         return prev; // Prevent duplicates
       }

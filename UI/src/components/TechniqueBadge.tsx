@@ -29,6 +29,7 @@ const TechniqueBadgeInner: React.FC<TechniqueBadgeProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              e.preventDefault();
               onRemove();
             }}
             className="hover:text-red-400 p-0.5 rounded transition-colors"
@@ -73,6 +74,7 @@ const TechniqueBadgeInner: React.FC<TechniqueBadgeProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              e.preventDefault();
               onRemove();
             }}
             className="text-text-muted hover:text-red-400 p-1 transition-colors rounded cursor-pointer"

@@ -166,9 +166,7 @@ export function useArtifactParser(onImageDetected?: () => void) {
     setParsingCount(prev => prev + validFiles.length);
     setError(null);
 
-    const CHUNK_SIZE = 8;
-    const allMainArtifacts: any[] = [];
-    const allStegArtifacts: any[] = [];
+    const CHUNK_SIZE = 4;
     const allErrors: string[] = [];
 
     try {
@@ -215,36 +213,41 @@ export function useArtifactParser(onImageDetected?: () => void) {
           }
         }));
 
+        const chunkMain: any[] = [];
+        const chunkSteg: any[] = [];
+
         results.forEach(res => {
-          if (res.type === 'main') allMainArtifacts.push(res.artifact);
-          else if (res.type === 'steg') allStegArtifacts.push(res.artifact);
+          if (res.type === 'main') chunkMain.push(res.artifact);
+          else if (res.type === 'steg') chunkSteg.push(res.artifact);
           else if (res.type === 'error') allErrors.push(`Error parsing "${res.fileName}": ${res.message}`);
         });
 
+        if (chunkMain.length > 0) {
+          const newHashes = new Set(chunkMain.map(a => a.fileHash));
+          setArtifacts(prev => {
+            const filtered = prev.filter(a => !newHashes.has(a.fileHash));
+            return [...filtered, ...chunkMain];
+          });
+          setSelectedHashes(prev => {
+            const next = new Set(prev);
+            chunkMain.forEach(a => next.add(a.fileHash));
+            return next;
+          });
+        }
+
+        if (chunkSteg.length > 0) {
+          const newStegHashes = new Set(chunkSteg.map(a => a.fileHash));
+          setStegArtifacts(prev => {
+            const filtered = prev.filter(a => !newStegHashes.has(a.fileHash));
+            return [...filtered, ...chunkSteg];
+          });
+          setSelectedStegHash(chunkSteg[chunkSteg.length - 1].fileHash);
+          onImageDetected?.();
+        }
+
         setParsingCount(prev => Math.max(0, prev - chunk.length));
-      }
-
-      if (allMainArtifacts.length > 0) {
-        const newHashes = new Set(allMainArtifacts.map(a => a.fileHash));
-        setArtifacts(prev => {
-          const filtered = prev.filter(a => !newHashes.has(a.fileHash));
-          return [...filtered, ...allMainArtifacts];
-        });
-        setSelectedHashes(prev => {
-          const next = new Set(prev);
-          allMainArtifacts.forEach(a => next.add(a.fileHash));
-          return next;
-        });
-      }
-
-      if (allStegArtifacts.length > 0) {
-        const newStegHashes = new Set(allStegArtifacts.map(a => a.fileHash));
-        setStegArtifacts(prev => {
-          const filtered = prev.filter(a => !newStegHashes.has(a.fileHash));
-          return [...filtered, ...allStegArtifacts];
-        });
-        setSelectedStegHash(allStegArtifacts[allStegArtifacts.length - 1].fileHash);
-        onImageDetected?.();
+        // Yield to event loop to keep UI thread 100% responsive and smooth
+        await new Promise(resolve => setTimeout(resolve, 0));
       }
 
       if (allErrors.length > 0) {

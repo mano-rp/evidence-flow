@@ -57,6 +57,26 @@ const INITIAL_FILTER_STATE: AdvancedFilterState = {
   starredOnly: false,
 };
 
+const findingSearchTextCache = new WeakMap<object, string>();
+
+function getFindingSearchText(finding: any): string {
+  if (!finding || typeof finding !== 'object') return '';
+  let cached = findingSearchTextCache.get(finding);
+  if (cached !== undefined) return cached;
+
+  const timestampStr = finding.timestamp ? (typeof finding.timestamp === 'number' ? new Date(finding.timestamp).toISOString() : String(finding.timestamp)) : '';
+  const filenameStr = finding.fileName || '';
+  const fieldStr = finding.field || '';
+  const valueStr = finding.value !== undefined && finding.value !== null ? (typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)) : '';
+  const significanceStr = finding.significance || '';
+  const confidenceStr = finding.confidence || '';
+  const offsetLenStr = `${finding.offset} ${finding.length}`;
+
+  cached = `${timestampStr} ${filenameStr} ${fieldStr} ${valueStr} ${significanceStr} ${confidenceStr} ${offsetLenStr}`.toLowerCase();
+  findingSearchTextCache.set(finding, cached);
+  return cached;
+}
+
 export default function App() {
   const onImageDetected = useCallback(() => {
     setActiveView('steganography');
@@ -252,6 +272,12 @@ export default function App() {
     return artifacts.filter(art => (art.fileName || '').toLowerCase().includes(q));
   }, [artifacts, queueFilterText]);
 
+  // Keep a ref to analystMetadata so filteredFindings/views don't recompute
+  // on every technique attachment — only recomputes when the filter query or
+  // advanced-filter toggles change (which are the user's explicit intent).
+  const analystMetadataRef = useRef(analystMetadata);
+  analystMetadataRef.current = analystMetadata;
+
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
     const rowKey = getFindingId(finding);
     const meta = analystMetadata[rowKey];
@@ -260,8 +286,6 @@ export default function App() {
     const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
 
     // Advanced Filters evaluation:
-    // When 0 filters selected (default), no filter is applied (show all findings).
-    // When 1 or more filters selected, evaluate according to filterMode ('union' OR vs 'intersection' AND).
     if (activeFilterCount > 0) {
       const activeMatches: boolean[] = [];
 
@@ -297,22 +321,16 @@ export default function App() {
     if (!debouncedFilterText) return true;
     const query = debouncedFilterText.toLowerCase().trim();
     
-    const timestampStr = finding.timestamp ? new Date(finding.timestamp).toISOString().toLowerCase() : '';
-    const filenameStr = finding.fileName ? finding.fileName.toLowerCase() : '';
-    const fieldStr = finding.field ? finding.field.toLowerCase() : '';
-    const valueStr = finding.value ? String(typeof finding.value === 'object' ? JSON.stringify(finding.value) : finding.value).toLowerCase() : '';
-    const significanceStr = finding.significance ? finding.significance.toLowerCase() : '';
-    const confidenceStr = finding.confidence ? finding.confidence.toLowerCase() : '';
-    const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
+    // Check cached search text representation
+    const searchText = getFindingSearchText(finding);
+    if (searchText.includes(query)) return true;
 
     // MITRE ATT&CK Attached Tag Filtering
-    let mitreMatch = false;
-
     if (meta && meta.mitreTechniques && meta.mitreTechniques.length > 0) {
-      for (const techId of meta.mitreTechniques) {
+      for (let i = 0; i < meta.mitreTechniques.length; i++) {
+        const techId = meta.mitreTechniques[i];
         if (techId.toLowerCase().includes(query)) {
-          mitreMatch = true;
-          break;
+          return true;
         }
         const tech = getTechniqueById(techId);
         if (tech) {
@@ -321,38 +339,16 @@ export default function App() {
             tech.fullName.toLowerCase().includes(query) ||
             tech.tacticNames.some(t => t.toLowerCase().includes(query))
           ) {
-            mitreMatch = true;
-            break;
+            return true;
           }
         }
       }
     }
 
-    return (
-      timestampStr.includes(query) ||
-      filenameStr.includes(query) ||
-      fieldStr.includes(query) ||
-      valueStr.includes(query) ||
-      significanceStr.includes(query) ||
-      confidenceStr.includes(query) ||
-      offsetLenStr.includes(query) ||
-      mitreMatch
-    );
-  }), [combinedFindings, debouncedFilterText, analystMetadata, advancedFilters, filterMode]);
+    return false;
+  }), [combinedFindings, debouncedFilterText, advancedFilters, filterMode, analystMetadata]);
 
-  // View-scoped filtered findings state
-  const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
-  const [densityFilteredFindings, setDensityFilteredFindings] = useState<any[] | null>(null);
-
-  const currentViewFilteredFindings = useMemo(() => {
-    if (activeView === 'timeline' && timelineFilteredFindings !== null) {
-      return timelineFilteredFindings;
-    }
-    if (activeView === 'density' && densityFilteredFindings !== null) {
-      return densityFilteredFindings;
-    }
-    return filteredFindings;
-  }, [activeView, timelineFilteredFindings, densityFilteredFindings, filteredFindings]);
+  const currentViewFilteredFindings = filteredFindings;
 
   const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
@@ -374,6 +370,18 @@ export default function App() {
       setIsMitrePickerOpen(true);
     }
   }, [selectedFindingId, activeFinding]);
+
+  const handleAttachTechniqueInModal = useCallback((techId: string) => {
+    if (mitrePickerFindingId) {
+      attachTechnique(mitrePickerFindingId, techId);
+    }
+  }, [mitrePickerFindingId, attachTechnique]);
+
+  const handleDetachTechniqueInModal = useCallback((techId: string) => {
+    if (mitrePickerFindingId) {
+      detachTechnique(mitrePickerFindingId, techId);
+    }
+  }, [mitrePickerFindingId, detachTechnique]);
 
   // Helper for JSON download
   const downloadJSON = useCallback((artifactsList: any[], filename: string) => {
@@ -504,6 +512,9 @@ export default function App() {
     }
   }, [selectedArtifacts, combinedFindings, artifacts, currentViewFilteredFindings, downloadJSON, downloadFindingsJSON, downloadCSV]);
 
+  const modalStateRef = useRef({ isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, hasArtifacts: artifacts.length > 0 });
+  modalStateRef.current = { isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, hasArtifacts: artifacts.length > 0 };
+
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
   const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
     'view-timeline':  () => setActiveView('timeline'),
@@ -512,20 +523,23 @@ export default function App() {
     'view-steg':      () => setActiveView('steganography'),
     'load-files':     () => triggerFileSelect(),
     'load-directory': () => triggerDirectorySelect(),
-    'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
+    'clear-all':      () => { if (modalStateRef.current.hasArtifacts) handleReset(); },
     'toggle-queue':   () => setIsQueueExpanded(prev => !prev),
     'focus-filter':   () => {
-      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      const { isHexOpen: h, isMitrePickerOpen: m, isShortcutsOpen: s, isInfoOpen: i } = modalStateRef.current;
+      if (h || m || s || i) return;
       filterInputRef.current?.focus();
     },
     'focus-filter-alt': () => {
-      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      const { isHexOpen: h, isMitrePickerOpen: m, isShortcutsOpen: s, isInfoOpen: i } = modalStateRef.current;
+      if (h || m || s || i) return;
       filterInputRef.current?.focus();
     },
     'toggle-notes':   () => setIsNotesExpanded(prev => !prev),
     'close-panel':    () => {
-      if (isMitrePickerOpen) return; // Let MitrePicker handle its own Escape
-      if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
+      const { isMitrePickerOpen: m, isShortcutsOpen: s } = modalStateRef.current;
+      if (m) return; // Let MitrePicker handle its own Escape
+      if (s) { setIsShortcutsOpen(false); return; }
       setIsNotesExpanded(false);
       setSelectedFindingId(null);
       setActiveFinding(null);
@@ -535,11 +549,11 @@ export default function App() {
     'copy-json':      () => handleCopy(),
     'toggle-theme':   () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
     'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
-  }), [isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
+  }), [handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
 
   useKeyboardShortcuts(shortcutHandlers);
 
-  const currentFindingMeta = useMemo(() => selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] }, [selectedFindingId, getMetadata]);
+  const currentFindingMeta = selectedFindingId ? (analystMetadata[selectedFindingId] || { noteText: '', mitreTechniques: [] }) : { noteText: '', mitreTechniques: [] };
 
   return (
     <div 
@@ -877,6 +891,7 @@ export default function App() {
                     onFocusInspector={handleFocusInspector}
                     showSourceColumn={selectedHashes.size > 1}
                     analystMetadata={analystMetadata}
+                    getMetadata={getMetadata}
                     onOpenMitrePicker={handleOpenMitrePicker}
                     onAttachTechnique={attachTechnique}
                     onDetachTechnique={detachTechnique}
@@ -898,10 +913,11 @@ export default function App() {
               selectedFindingId={selectedFindingId}
               onSelectFinding={handleSelectFinding}
               analystMetadata={analystMetadata}
+              getMetadata={getMetadata}
               onOpenMitrePicker={handleOpenMitrePicker}
               onAttachTechnique={attachTechnique}
               onDetachTechnique={detachTechnique}
-              onFilteredFindingsChange={setTimelineFilteredFindings}
+              isActive={activeView === 'timeline'}
             />
           </div>
 
@@ -914,7 +930,8 @@ export default function App() {
               selectedFindingId={selectedFindingId}
               onSelectFinding={handleSelectFinding}
               analystMetadata={analystMetadata}
-              onFilteredFindingsChange={setDensityFilteredFindings}
+              getMetadata={getMetadata}
+              isActive={activeView === 'density'}
             />
           </div>
 
@@ -1425,9 +1442,9 @@ export default function App() {
         <MitrePickerModal
           isOpen={isMitrePickerOpen}
           onClose={() => setIsMitrePickerOpen(false)}
-          attachedTechniqueIds={getMetadata(mitrePickerFindingId).mitreTechniques}
-          onAttachTechnique={(techId) => attachTechnique(mitrePickerFindingId, techId)}
-          onDetachTechnique={(techId) => detachTechnique(mitrePickerFindingId, techId)}
+          attachedTechniqueIds={(analystMetadata[mitrePickerFindingId]?.mitreTechniques) || []}
+          onAttachTechnique={handleAttachTechniqueInModal}
+          onDetachTechnique={handleDetachTechniqueInModal}
           findingField={mitrePickerFindingField}
         />
       )}
@@ -1466,10 +1483,16 @@ const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) =
     setVal(initialValue);
   }, [initialValue]);
 
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const text = e.target.value;
+    setVal(text);
+    onSave(text);
+  };
+
   return (
     <textarea 
       value={val}
-      onChange={(e) => setVal(e.target.value)}
+      onChange={handleChange}
       onBlur={() => onSave(val)}
       placeholder="Enter analyst observations, forensic context, or hypothesis..."
       className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"
