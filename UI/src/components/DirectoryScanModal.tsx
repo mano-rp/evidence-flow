@@ -27,8 +27,8 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fade-in select-none">
-      <div className="bg-bg-surface border border-border-subtle rounded-xl shadow-2xl max-w-md w-full overflow-hidden font-sans text-xs">
+    <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4 font-sans select-none">
+      <div className="bg-bg-surface border border-border-subtle rounded-xl shadow-2xl max-w-md w-full overflow-hidden font-sans text-xs animate-in fade-in zoom-in-95 duration-100">
         {/* Header */}
         <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between bg-bg-panel/40">
           <div className="flex items-center space-x-2.5">
@@ -69,11 +69,12 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
           <div className="space-y-2.5">
             {/* Option 1: Top-level Only */}
             <button
+              style={{ contain: 'content' }}
               onClick={() => onScanTopLevel(scanForImages)}
-              className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-emerald-500/40 transition-all text-left group cursor-pointer flex items-center justify-between"
+              className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-emerald-500/40 transition-colors text-left group cursor-pointer flex items-center justify-between"
             >
               <div className="flex items-start space-x-3">
-                <div className="p-2 rounded bg-bg-base text-emerald-400 border border-border-subtle group-hover:border-emerald-500/30">
+                <div className="p-2 rounded bg-bg-base text-emerald-400 border border-border-subtle group-hover:border-emerald-500/30 transition-colors">
                   <Folder className="w-4 h-4" />
                 </div>
                 <div>
@@ -88,16 +89,17 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+              <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0 ml-2" />
             </button>
 
             {/* Option 2: Recursive Subdirectories */}
             <button
+              style={{ contain: 'content' }}
               onClick={() => onScanRecursive(scanForImages)}
-              className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-indigo-500/40 transition-all text-left group cursor-pointer flex items-center justify-between"
+              className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-indigo-500/40 transition-colors text-left group cursor-pointer flex items-center justify-between"
             >
               <div className="flex items-start space-x-3">
-                <div className="p-2 rounded bg-bg-base text-indigo-400 border border-border-subtle group-hover:border-indigo-500/30">
+                <div className="p-2 rounded bg-bg-base text-indigo-400 border border-border-subtle group-hover:border-indigo-500/30 transition-colors">
                   <FolderTree className="w-4 h-4" />
                 </div>
                 <div>
@@ -112,19 +114,22 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
                   </p>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+              <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-transform shrink-0 ml-2" />
             </button>
 
             {/* Option 3: Image Scan Toggle Card */}
-            <label className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-emerald-500/40 transition-all cursor-pointer group flex items-center justify-between select-none">
+            <label 
+              style={{ contain: 'content' }}
+              className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-emerald-500/40 transition-colors cursor-pointer group flex items-center justify-between select-none"
+            >
               <div className="flex items-start space-x-3">
-                <div className="p-2 rounded bg-bg-base text-emerald-400 border border-border-subtle group-hover:border-emerald-500/30">
+                <div className="p-2 rounded bg-bg-base text-emerald-400 border border-border-subtle group-hover:border-emerald-500/30 transition-colors">
                   <Image className="w-4 h-4" />
                 </div>
                 <div>
                   <span className="font-bold text-text-primary text-xs font-mono">Scan for images</span>
                   <p className="text-text-muted text-[11px] font-sans mt-0.5">
-                    Include PNG, JPG, BMP & GIF files for steganography inspection.
+                    Include PNG, JPG, BMP &amp; GIF files for steganography inspection.
                   </p>
                 </div>
               </div>

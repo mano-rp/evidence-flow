@@ -51,9 +51,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   isActive = true,
 }) => {
   const getMeta = getMetadata || (() => DENSITY_EMPTY_META);
-  if (!isActive) {
-    return <div className="w-full h-full bg-bg-base" />;
-  }
 
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
@@ -286,6 +283,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
   // High-DPI 60FPS Canvas 2D Render Loop
   useEffect(() => {
+    if (!isActive) return;
     const canvas = canvasRef.current;
     if (!canvas || !containerRef.current) return;
 
