@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Shield,
   Clock,
   User,
   Zap,
@@ -122,12 +121,9 @@ export function CaseContextPanel({
     <aside className="w-80 h-full bg-bg-surface flex flex-col shrink-0 select-none overflow-hidden font-mono">
       {/* Panel Header */}
       <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <Shield className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-          <h3 className="text-xs font-semibold text-text-primary uppercase tracking-wider truncate">
-            Case Context
-          </h3>
-        </div>
+        <h3 className="text-xs font-semibold text-text-primary uppercase tracking-wider truncate">
+          Case Context
+        </h3>
 
         <div className="flex items-center gap-1">
           <button
