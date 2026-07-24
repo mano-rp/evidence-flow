@@ -32,6 +32,7 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
 
   const activeCount = Object.values(filters).filter(Boolean).length;
   const allSelected = FILTER_ITEMS.every(item => filters[item.key]);
+  const isFiltered = !allSelected;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -70,15 +71,15 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
         type="button"
         onClick={() => setIsOpen(prev => !prev)}
         className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1.5 border transition-all cursor-pointer ${
-          activeCount > 0
+          isFiltered
             ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 font-bold'
             : 'bg-bg-panel border-border-subtle text-text-muted hover:text-text-primary hover:border-border-active'
         }`}
         title="Advanced Filters"
       >
-        <Filter className={`w-3 h-3 ${activeCount > 0 ? 'text-emerald-400' : 'text-text-muted'}`} />
+        <Filter className={`w-3 h-3 ${isFiltered ? 'text-emerald-400' : 'text-text-muted'}`} />
         <span>Filter Options</span>
-        {activeCount > 0 && (
+        {isFiltered && (
           <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">
             {activeCount}
           </span>
