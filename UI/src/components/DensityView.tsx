@@ -126,16 +126,16 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
   const totalSpan = useMemo(() => Math.max(totalMaxMs - totalMinMs, 1000), [totalMinMs, totalMaxMs]);
 
-  // Initialize View Range when dataset loads
+  // Always initialize a new dataset at the full padded range. Keeping an old
+  // range here makes the UI report 1x while the graph is still positioned on
+  // the previous dataset's viewport.
   useEffect(() => {
-    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
-      const min = densityData.timeRange.minMs;
-      const max = densityData.timeRange.maxMs;
-      const span = max - min || 86400000;
-      const pad = span * 0.05;
-      setViewRange(prev => prev ? prev : { minMs: min - pad, maxMs: max + pad });
+    if (densityData.timeRange.minMs !== null && densityData.timeRange.maxMs !== null) {
+      setViewRange({ minMs: totalMinMs, maxMs: totalMaxMs });
+    } else {
+      setViewRange(null);
     }
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
+  }, [findings, selectedArtifactFilter, resolutionOverride, densityData.timeRange.minMs, densityData.timeRange.maxMs, totalMinMs, totalMaxMs]);
 
   const activeViewRange = useMemo(() => {
     return viewRange || { minMs: totalMinMs, maxMs: totalMaxMs };

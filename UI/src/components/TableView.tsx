@@ -419,15 +419,15 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
         }`}
       >
         {/* Serial Number & Vertically Centered Confidence Dot Column */}
-        <td className="px-1 py-2 whitespace-nowrap text-text-muted font-mono text-[11px] align-middle select-none">
-          <div className="flex items-center justify-end gap-1.5 h-full w-full my-auto" title={confDot.label}>
+        <td className="px-1 py-2 whitespace-nowrap text-text-muted font-mono text-[11px] align-top select-none">
+          <div className="flex items-start justify-end gap-1.5 w-full" title={confDot.label}>
             <span className="text-text-muted/80 font-medium leading-none">{index + 1}</span>
-            <span className={`inline-block w-1.5 h-1.5 rounded-full ${confDot.colorClass} shrink-0 self-center`} />
+            <span className={`inline-block w-1.5 h-1.5 mt-0.5 rounded-full ${confDot.colorClass} shrink-0`} />
           </div>
         </td>
 
         {/* Forensic Timestamp Column */}
-        <td className="px-2.5 py-2 whitespace-nowrap align-middle">
+        <td className="px-2.5 py-2 whitespace-nowrap align-top">
           <CellWithCopy valueToCopy={formatTimestampRaw(finding.timestamp)}>
             <TimestampCell timestamp={finding.timestamp} />
           </CellWithCopy>
@@ -435,7 +435,7 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
 
         {/* Source File Column */}
         {showSourceColumn && (
-          <td className="px-2.5 py-2 whitespace-nowrap text-text-muted truncate max-w-0 align-middle">
+          <td className="px-2.5 py-2 whitespace-nowrap text-text-muted truncate max-w-0 align-top">
             <CellWithCopy valueToCopy={finding.fileName || ''} title={finding.fileName}>
               {finding.fileName || '-'}
             </CellWithCopy>
@@ -443,58 +443,72 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
         )}
 
         {/* Field Column */}
-        <td className="px-2.5 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0 align-middle">
+        <td className="px-2.5 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0 align-top">
           <CellWithCopy valueToCopy={finding.field} title={finding.field}>
             {finding.field}
           </CellWithCopy>
         </td>
 
         {/* Truncated Value Column */}
-        <td className="px-2.5 py-2 truncate text-text-secondary max-w-0 align-middle">
+        <td className="px-2.5 py-2 truncate text-text-secondary max-w-0 align-top">
           <CellWithCopy valueToCopy={formatValueRaw(finding.value)} title={formatValueRaw(finding.value)}>
             <span className="font-mono text-xs">{formatValueTruncated(finding.value)}</span>
           </CellWithCopy>
         </td>
 
         {/* MITRE ATT&CK Column */}
-        <td className="px-2 py-2 truncate max-w-0 align-middle" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center gap-1 flex-wrap">
-            {attachedTechs.map(techId => (
-              <TechniqueBadge
-                key={techId}
-                techniqueId={techId}
-                size="sm"
-                onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
-              />
-            ))}
-            {recommendations.map(rec => (
-              <RecommendationBadge
-                key={rec.techniqueId}
-                recommendation={rec}
-                size="sm"
-                onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
-              />
-            ))}
-            {attachedTechs.length === 0 && recommendations.length === 0 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectFinding?.(rowKey, finding);
-                  onOpenMitrePicker?.(rowKey, finding);
-                }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100 cursor-pointer"
-                title="Attach MITRE ATT&CK technique"
-              >
-                <Plus className="w-2.5 h-2.5" />
-                <ShieldAlert className="w-2.5 h-2.5" />
-              </button>
+        <td className="px-2 py-2 truncate max-w-0 align-top" onClick={(e) => e.stopPropagation()}>
+          <div className="flex flex-col items-start gap-1 min-w-0">
+            {attachedTechs.length === 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectFinding?.(rowKey, finding);
+                    onOpenMitrePicker?.(rowKey, finding);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 min-h-7 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-border-subtle/60 hover:border-indigo-500/30 transition-all opacity-80 group-hover:opacity-100 shrink-0 cursor-pointer"
+                  title="Attach MITRE ATT&CK technique"
+                >
+                  <Plus className="w-3 h-3" />
+                  <ShieldAlert className="w-3 h-3" />
+                </button>
+                {recommendations.map(rec => (
+                  <RecommendationBadge
+                    key={rec.techniqueId}
+                    recommendation={rec}
+                    size="sm"
+                    onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+                  />
+                ))}
+              </div>
             )}
+
+            {attachedTechs.map(techId => (
+              <div key={techId} className="flex items-center gap-1.5 w-full min-w-0">
+                <TechniqueBadge
+                  techniqueId={techId}
+                  size="sm"
+                  onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
+                />
+              </div>
+            ))}
+
+            {attachedTechs.length > 0 && recommendations.map(rec => (
+              <div key={rec.techniqueId} className="flex items-center gap-1.5 w-full min-w-0">
+                <RecommendationBadge
+                  recommendation={rec}
+                  size="sm"
+                  onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+                />
+              </div>
+            ))}
           </div>
         </td>
 
         {/* Significance Column */}
-        <td className="px-2.5 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors align-middle">
+        <td className="px-2.5 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors align-top">
           <CellWithCopy valueToCopy={finding.significance || ''} title={finding.significance || undefined}>
             <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
               {finding.significance || '-'}
@@ -503,15 +517,15 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
         </td>
 
         {/* Offset / Length Column */}
-        <td className="px-2.5 py-2 whitespace-nowrap text-text-muted text-[11px] align-middle">
+        <td className="px-2.5 py-2 whitespace-nowrap text-text-muted text-[11px] align-top">
           <CellWithCopy valueToCopy={`${finding.offset} / ${finding.length}`}>
             {finding.offset} / {finding.length}
           </CellWithCopy>
         </td>
 
         {/* Actions Column (Star / Favourite, Analyst Inspector Pencil, Expand/Collapse Drawer) */}
-        <td className="px-2 py-2 whitespace-nowrap text-center align-middle" onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-center gap-1.5 h-full w-full">
+        <td className="px-2 py-2 whitespace-nowrap text-center align-top" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-start justify-center gap-1.5 w-full">
             <button
               type="button"
               onClick={(e) => {
@@ -679,7 +693,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
     sourceFile: 125,
     field: 120,
     value: 220,
-    mitre: 95,
+    mitre: 125,
     significance: 170,
     offsetLen: 80,
     actions: 70
