@@ -27,7 +27,6 @@ import {
   Eye,
   BarChart3,
   Image as ImageIcon,
-  Save,
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
@@ -691,25 +690,7 @@ export default function App() {
           </h1>
         </button>
 
-        <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-xs font-mono">
-          <span className="text-text-primary font-bold truncate max-w-[150px]" title={currentCase.metadata.name}>
-            {currentCase.metadata.name}
-          </span>
-          {currentCase.isTemporary ? (
-            <button
-              onClick={() => saveTemporaryAsCase()}
-              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold transition-all shadow-xs cursor-pointer"
-              title="Save temporary investigation as persistent Case"
-            >
-              <Save className="w-3 h-3" />
-              Save as Case
-            </button>
-          ) : (
-            <span className="text-[10px] text-emerald-400 border border-emerald-800/60 bg-emerald-950/60 px-1.5 py-0.2 rounded">
-              Saved Case
-            </span>
-          )}
-        </div>
+
 
         {/* Center: View Switcher */}
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
