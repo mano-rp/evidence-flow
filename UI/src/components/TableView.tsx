@@ -152,7 +152,7 @@ const CellWithCopy: React.FC<{
     if (!valueToCopy || valueToCopy === '-') return;
     navigator.clipboard.writeText(valueToCopy);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    setTimeout(() => setCopied(false), 3000);
   };
 
   return (
@@ -164,13 +164,18 @@ const CellWithCopy: React.FC<{
         <button
           type="button"
           onClick={handleCopy}
-          className="opacity-0 group-hover/cell:opacity-100 transition-opacity p-0.5 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 shrink-0 cursor-pointer"
-          title="Copy cell value"
+          className={`transition-all duration-300 p-0.5 rounded shrink-0 cursor-pointer ${
+            copied 
+              ? 'opacity-100 text-emerald-400' 
+              : 'opacity-0 group-hover/cell:opacity-100 text-text-muted hover:text-white'
+          }`}
+          title={copied ? "Copied!" : "Copy cell value"}
         >
           {copied ? (
-            <span className="flex items-center gap-0.5 text-[9px] font-mono text-emerald-400 font-bold bg-emerald-500/20 px-1 py-0.2 rounded">
-              <Check className="w-2.5 h-2.5" />
-            </span>
+            <div className="relative flex items-center justify-center">
+              <Copy className="w-3 h-3 text-emerald-400" />
+              <Check className="w-2.5 h-2.5 text-emerald-400 absolute -bottom-1 -right-1 bg-bg-surface rounded-full p-0.2 stroke-[3]" />
+            </div>
           ) : (
             <Copy className="w-3 h-3" />
           )}
