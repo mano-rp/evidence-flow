@@ -377,25 +377,9 @@ export function useArtifactParser(onImageDetected?: () => void) {
     }
   }, [isParsing]);
 
-  // Directory Selection & Processing Workflow (Native showDirectoryPicker support)
-  const triggerDirectorySelect = useCallback(async () => {
+  // Directory Selection & Processing Workflow (Streamlined HTML directory intake)
+  const triggerDirectorySelect = useCallback(() => {
     if (isParsing) return;
-
-    if ('showDirectoryPicker' in window) {
-      try {
-        const handle = await (window as any).showDirectoryPicker();
-        if (handle) {
-          setPendingDirHandle(handle);
-          setPendingDirName(handle.name || 'Selected Folder');
-          setPendingFiles([]);
-          setIsDirModalOpen(true);
-          return;
-        }
-      } catch (err: any) {
-        if (err.name === 'AbortError') return; // User cancelled
-      }
-    }
-
     if (directoryInputRef.current) {
       directoryInputRef.current.value = '';
     }
