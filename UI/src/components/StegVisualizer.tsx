@@ -61,7 +61,8 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
 
   // Extract special findings
   const appendedFinding = findings.find(f => f.field === 'AppendedData');
-  const exifFindings = findings.filter(f => f.field.startsWith('EXIF.'));
+  // Filter metadata findings (exclude raw LSB statistical fields)
+  const metadataFindings = findings.filter(f => !f.field.startsWith('LSB.'));
   const gpsLat = findings.find(f => f.field === 'EXIF.GPSLatitude');
   const gpsLon = findings.find(f => f.field === 'EXIF.GPSLongitude');
   const hasGPS = gpsLat && gpsLon;
@@ -256,22 +257,22 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           </div>
 
           <div className="p-3 flex-1 space-y-2 overflow-y-auto max-h-[260px]">
-            {exifFindings.length > 0 ? (
-              exifFindings.map((f, i) => (
+            {metadataFindings.length > 0 ? (
+              metadataFindings.map((f, i) => (
                 <div key={i} className="flex items-baseline justify-between py-1 border-b border-border-subtle/40 last:border-0 font-mono text-[11px]">
                   <span className="text-text-muted uppercase text-[10px] shrink-0 mr-3">
                     {f.field.replace('EXIF.', '')}
                   </span>
-                  <span className="text-text-primary text-right truncate">
-                    {f.value}
+                  <span className="text-text-primary text-right truncate" title={String(f.value)}>
+                    {String(f.value)}
                   </span>
                 </div>
               ))
             ) : (
               <div className="text-center py-8 space-y-2">
                 <Camera className="w-7 h-7 text-text-muted/30 mx-auto" />
-                <p className="text-[11px] text-text-muted font-mono">No EXIF metadata found</p>
-                <p className="text-[9px] text-text-muted/60 font-mono">Camera tags removed or synthetic image</p>
+                <p className="text-[11px] text-text-muted font-mono">No metadata found</p>
+                <p className="text-[9px] text-text-muted/60 font-mono">Metadata removed or plain image</p>
               </div>
             )}
           </div>
