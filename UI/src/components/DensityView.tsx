@@ -27,6 +27,18 @@ interface DensityViewProps {
   onFilteredFindingsChange?: (findings: Finding[]) => void;
 }
 
+const DURATION_MS: Record<BucketResolution, number> = {
+  '1m': 60 * 1000,
+  '15m': 15 * 60 * 1000,
+  '1h': 60 * 60 * 1000,
+  '6h': 6 * 60 * 60 * 1000,
+  '1d': 24 * 60 * 60 * 1000,
+  '1w': 7 * 24 * 60 * 60 * 1000,
+  '1mo': 30 * 24 * 60 * 60 * 1000,
+};
+
+const BUCKET_RESOLUTIONS_ORDER: BucketResolution[] = ['1m', '15m', '1h', '6h', '1d', '1w', '1mo'];
+
 const DensityViewInner: React.FC<DensityViewProps> = ({
   findings,
   selectedFindingId,
@@ -41,15 +53,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const chartScrollRef = useRef<HTMLDivElement>(null);
 
-  // Handle Wheel Zoom Gestures
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
-      e.preventDefault();
-      const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
-      setZoomLevel(prev => Math.min(Math.max(parseFloat((prev * zoomFactor).toFixed(2)), 1), 15));
-    }
-  };
-
   // Derive activity density data
   const densityData = useMemo(() => {
     return deriveActivityDensity(findings, analystMetadata, {
@@ -57,6 +60,48 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       artifactFilter: selectedArtifactFilter,
     });
   }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
+
+  // Synchronize zoom level to target resolution
+  const handleZoomChange = (newZoom: number) => {
+    const clampedZoom = Math.min(Math.max(parseFloat(newZoom.toFixed(2)), 1), 15);
+    setZoomLevel(clampedZoom);
+
+    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
+      const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
+      const approxBucketMs = totalRange / (35 * clampedZoom);
+      let closestRes: BucketResolution = '1w';
+      let minDiff = Infinity;
+
+      for (const res of BUCKET_RESOLUTIONS_ORDER) {
+        const diff = Math.abs(DURATION_MS[res] - approxBucketMs);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closestRes = res;
+        }
+      }
+      setResolutionOverride(closestRes);
+    }
+  };
+
+  // Handle Wheel Zoom Gestures
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.2 : 0.8;
+      handleZoomChange(zoomLevel * zoomFactor);
+    }
+  };
+
+  // When dropdown selection changes, force zoom scale to match
+  const handleResolutionSelect = (res: BucketResolution) => {
+    setResolutionOverride(res);
+    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
+      const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
+      const targetBucketMs = DURATION_MS[res];
+      const targetZoom = Math.min(Math.max(parseFloat((totalRange / (35 * targetBucketMs)).toFixed(2)), 1), 15);
+      setZoomLevel(targetZoom);
+    }
+  };
 
   // Generate evenly distributed Visual Timeline Axis Ticks
   const timelineTicks = useMemo(() => {
@@ -143,14 +188,10 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               <span>Bucket Size:</span>
             </span>
             <select
-              value={resolutionOverride || 'AUTO'}
-              onChange={(e) => {
-                const val = e.target.value;
-                setResolutionOverride(val === 'AUTO' ? undefined : (val as BucketResolution));
-              }}
-              className="bg-bg-panel text-text-primary border border-border-subtle rounded-md px-2 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer"
+              value={resolutionOverride || densityData.resolution}
+              onChange={(e) => handleResolutionSelect(e.target.value as BucketResolution)}
+              className="bg-bg-panel text-text-primary border border-border-subtle rounded-md px-2 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer font-bold"
             >
-              <option value="AUTO">Adaptive Auto ({densityData.resolution})</option>
               <option value="1m">1 Minute</option>
               <option value="15m">15 Minutes</option>
               <option value="1h">1 Hour</option>
@@ -239,7 +280,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
               <button
                 type="button"
-                onClick={() => setZoomLevel(prev => Math.min(parseFloat((prev * 1.25).toFixed(2)), 15))}
+                onClick={() => handleZoomChange(zoomLevel * 1.25)}
                 title="Zoom In (Scroll Wheel Up)"
                 className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
               >
@@ -247,7 +288,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setZoomLevel(prev => Math.max(parseFloat((prev * 0.8).toFixed(2)), 1))}
+                onClick={() => handleZoomChange(zoomLevel * 0.8)}
                 title="Zoom Out (Scroll Wheel Down)"
                 className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
               >
@@ -256,7 +297,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               {zoomLevel > 1 && (
                 <button
                   type="button"
-                  onClick={() => setZoomLevel(1)}
+                  onClick={() => handleZoomChange(1)}
                   title="Reset Zoom Scale"
                   className="p-1 hover:bg-bg-surface text-amber-400 rounded transition-colors cursor-pointer"
                 >
