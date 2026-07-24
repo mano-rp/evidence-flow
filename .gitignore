@@ -8,6 +8,7 @@ test/*
 !test/test-lnk-detection.mjs
 !test/test-full-lnk-parse.mjs
 !test/test-steg.mjs
+!test/test-analysis-service.mjs
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md
