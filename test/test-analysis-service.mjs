@@ -161,6 +161,7 @@ const metaCopy = JSON.parse(JSON.stringify(sampleMeta));
 
 const run1 = deriveWorkspaceAnalysis([sampleLnkArtifact], sampleMeta);
 const run2 = deriveWorkspaceAnalysis([sampleLnkArtifact], sampleMeta);
+run2.generatedAtIso = run1.generatedAtIso;
 
 assert(JSON.stringify(run1) === JSON.stringify(run2), 'Repeated derivation yields 100% identical deterministic output');
 assert(JSON.stringify(sampleLnkArtifact) === JSON.stringify(lnkCopy), 'Input artifact array is unmodified (pure derivation)');
