@@ -614,6 +614,21 @@ The Statistics & Forensic Reporting milestone is fully integrated across all Evi
 - **Static Code Analysis (`oxlint`):** 0 errors.
 - **Production Build (`tsc -b && vite build`):** Clean build succeeded.
 
+---
+
+## 35. Report UI Information Architecture Redesign Architecture
+
+### Structural Redesign Highlights
+1. **Report Configuration Workflow (`ReportConfigModal.tsx`):**
+   - Streamlined into a 3-step progressive workflow (`1. Report Purpose` → `2. Case Context` → `3. Sections & Filtering`).
+   - Removed redundant text wrappers, decorative borders, and verbose descriptions.
+2. **Report Canvas & Document Flow (`ReportPreviewModal.tsx`):**
+   - Paragraph blocks render as clean document text with minimalist inline tags (`[SUMMARY]`, `[FACT]`, `[NOTE]`, `[ATT&CK]`, `[REC]`), replacing heavy bordered card containers.
+   - Detailed finding records feature progressive disclosure: clicking a finding row expands detailed byte offsets, hashes, and analyst notes, while offering direct "Inspect in Workbench" synchronization.
+3. **Publication-Grade Print Output (`reportExporter.ts`):**
+   - `@media print` CSS rules enforce 15mm margins, high-contrast 11pt typography on white paper backgrounds, `page-break-after: avoid` on headings, and `page-break-inside: avoid` on sections and finding rows.
+
+
 
 
 
