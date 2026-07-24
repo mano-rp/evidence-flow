@@ -283,6 +283,27 @@ export function getRegisteredRules(): RecommendationRule[] {
   return RECOMMENDATION_RULES;
 }
 
+// Rule lookup map by artifact type for O(1) rule dispatch
+const RULES_BY_ARTIFACT_TYPE = new Map<string, RecommendationRule[]>();
+RECOMMENDATION_RULES.forEach(rule => {
+  if (rule.targetArtifactTypes) {
+    rule.targetArtifactTypes.forEach(art => {
+      const typeKey = art.toUpperCase();
+      const existing = RULES_BY_ARTIFACT_TYPE.get(typeKey) || [];
+      existing.push(rule);
+      RULES_BY_ARTIFACT_TYPE.set(typeKey, existing);
+    });
+  }
+});
+
+// LRU Memoization Cache for recommendations
+const recommendationCache = new Map<string, ActiveRecommendation[]>();
+const MAX_CACHE_SIZE = 10000;
+
+export function clearRecommendationCache(): void {
+  recommendationCache.clear();
+}
+
 /**
  * Evaluates a single forensic finding against registered rules and returns
  * deduplicated, ATT&CK-validated technique recommendations excluding already-attached techniques.
@@ -294,11 +315,21 @@ export function getRecommendationsForFinding(
 ): ActiveRecommendation[] {
   if (!finding) return [];
 
+  const attachedKey = attachedTechniqueIds.length > 0 ? attachedTechniqueIds.slice().sort().join(',') : 'none';
+  const cacheKey = `${findingId}:${finding.value}:${attachedKey}`;
+
+  if (recommendationCache.has(cacheKey)) {
+    return recommendationCache.get(cacheKey)!;
+  }
+
   const attachedSet = new Set(attachedTechniqueIds);
   const matchesMap = new Map<string, ActiveRecommendation>();
+  const artType = (finding.artifactType || '').toUpperCase();
+  const rulesToEvaluate = RULES_BY_ARTIFACT_TYPE.get(artType) || RECOMMENDATION_RULES;
 
-  for (const rule of RECOMMENDATION_RULES) {
-    if (rule.targetArtifactTypes && !rule.targetArtifactTypes.includes(finding.artifactType as any)) {
+  for (let i = 0; i < rulesToEvaluate.length; i++) {
+    const rule = rulesToEvaluate[i];
+    if (rule.targetArtifactTypes && !rule.targetArtifactTypes.includes(artType as any)) {
       continue;
     }
 
@@ -337,5 +368,12 @@ export function getRecommendationsForFinding(
     }
   }
 
-  return Array.from(matchesMap.values());
+  const result = Array.from(matchesMap.values());
+
+  if (recommendationCache.size >= MAX_CACHE_SIZE) {
+    recommendationCache.clear();
+  }
+  recommendationCache.set(cacheKey, result);
+
+  return result;
 }

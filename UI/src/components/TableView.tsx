@@ -37,6 +37,7 @@ interface TableViewProps {
   onFocusInspector?: (id: string, finding: Finding) => void;
   showSourceColumn?: boolean;
   analystMetadata?: Record<string, AnalystFindingMetadata>;
+  getMetadata?: (id: string) => AnalystFindingMetadata;
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
@@ -392,13 +393,19 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const attachedTechs = meta?.mitreTechniques || [];
-  const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+  const attachedTechs = useMemo(() => meta?.mitreTechniques || [], [meta?.mitreTechniques]);
+  const recommendations = useMemo(
+    () => getRecommendationsForFinding(finding, rowKey, attachedTechs),
+    [finding, rowKey, attachedTechs]
+  );
   const confDot = getConfidenceDot(finding.confidence);
 
   const handleRowClick = () => {
-    setIsExpanded(prev => !prev);
-    onSelectFinding?.(rowKey, finding);
+    if (onFocusInspector) {
+      onFocusInspector(rowKey, finding);
+    } else {
+      onSelectFinding?.(rowKey, finding);
+    }
   };
 
   return (
@@ -502,13 +509,14 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
           </CellWithCopy>
         </td>
 
-        {/* Actions Column (Star / Favourite & Analyst Inspector Pencil) */}
+        {/* Actions Column (Star / Favourite, Analyst Inspector Pencil, Expand/Collapse Drawer) */}
         <td className="px-2 py-2 whitespace-nowrap text-center align-middle" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-center gap-1.5 h-full w-full">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                e.preventDefault();
                 onToggleStar?.(rowKey);
               }}
               className="p-1 rounded hover:bg-bg-panel transition-colors cursor-pointer"
@@ -525,6 +533,7 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                e.preventDefault();
                 if (onFocusInspector) {
                   onFocusInspector(rowKey, finding);
                 } else {
@@ -535,6 +544,23 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
               title="Focus Analyst Inspector"
             >
               <Pencil className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setIsExpanded(prev => !prev);
+              }}
+              className={`p-1 rounded transition-colors cursor-pointer ${
+                isExpanded 
+                  ? 'text-emerald-400 bg-emerald-500/10' 
+                  : 'text-text-muted hover:text-emerald-400 hover:bg-bg-panel'
+              }`}
+              title={isExpanded ? "Collapse full record payload" : "Expand full record payload"}
+            >
+              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           </div>
         </td>
@@ -555,18 +581,22 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
 
 const FindingRow = React.memo(FindingRowInner);
 
+const DEFAULT_META: AnalystFindingMetadata = Object.freeze({ noteText: '', mitreTechniques: [] });
+
 const TableViewInner: React.FC<TableViewProps> = ({ 
   findings,
   selectedFindingId,
   onSelectFinding,
   onFocusInspector,
   showSourceColumn = false,
-  analystMetadata = {},
+  analystMetadata,
+  getMetadata,
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
   onToggleStar,
 }) => {
+  const getMetadataStable = getMetadata || (() => DEFAULT_META);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(600);
@@ -680,23 +710,32 @@ const TableViewInner: React.FC<TableViewProps> = ({
   useEffect(() => {
     if (!activeResize) return;
 
+    let animId: number | null = null;
+
     const handleMouseMove = (e: MouseEvent) => {
-      let deltaX = e.clientX - startX.current;
-      const minWidth = 35;
-      
-      const maxDeltaForB = startWidthB.current - minWidth;
-      const minDeltaForA = minWidth - startWidthA.current;
-      
-      deltaX = Math.max(minDeltaForA, Math.min(maxDeltaForB, deltaX));
-      
-      setColWidths(prev => ({
-        ...prev,
-        [activeResize.colA]: startWidthA.current + deltaX,
-        [activeResize.colB]: startWidthB.current - deltaX
-      }));
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+      }
+
+      animId = requestAnimationFrame(() => {
+        let deltaX = e.clientX - startX.current;
+        const minWidth = 35;
+        
+        const maxDeltaForB = startWidthB.current - minWidth;
+        const minDeltaForA = minWidth - startWidthA.current;
+        
+        deltaX = Math.max(minDeltaForA, Math.min(maxDeltaForB, deltaX));
+        
+        setColWidths(prev => ({
+          ...prev,
+          [activeResize.colA]: startWidthA.current + deltaX,
+          [activeResize.colB]: startWidthB.current - deltaX
+        }));
+      });
     };
 
     const handleMouseUp = () => {
+      if (animId !== null) cancelAnimationFrame(animId);
       setActiveResize(null);
     };
 
@@ -704,6 +743,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
     document.addEventListener('mouseup', handleMouseUp);
 
     return () => {
+      if (animId !== null) cancelAnimationFrame(animId);
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
@@ -821,7 +861,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
                     onFocusInspector={onFocusInspector}
                     showSourceColumn={showSourceColumn}
                     rowKey={rowKey}
-                    meta={analystMetadata[rowKey]}
+                    meta={analystMetadata ? analystMetadata[rowKey] : getMetadataStable(rowKey)}
                     onOpenMitrePicker={onOpenMitrePicker}
                     onAttachTechnique={onAttachTechnique}
                     onDetachTechnique={onDetachTechnique}

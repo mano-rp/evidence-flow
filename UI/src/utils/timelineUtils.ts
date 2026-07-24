@@ -31,6 +31,8 @@ export interface TimelineDerivationResult {
   totalFindings: number;
 }
 
+const timestampCache = new Map<string | number, number | null>();
+
 /**
  * Safely parses any finding timestamp into epoch milliseconds or returns null if invalid/unset.
  */
@@ -44,12 +46,23 @@ export function parseFindingTimestamp(ts: number | string | null | undefined): n
   }
 
   if (typeof ts === 'string') {
-    // If numeric string
-    if (!isNaN(Number(ts)) && Number(ts) > 0) {
-      return Number(ts);
+    if (timestampCache.has(ts)) {
+      return timestampCache.get(ts)!;
     }
-    const parsed = Date.parse(ts);
-    return isNaN(parsed) || parsed <= 0 ? null : parsed;
+
+    let result: number | null = null;
+    if (!isNaN(Number(ts)) && Number(ts) > 0) {
+      result = Number(ts);
+    } else {
+      const parsed = Date.parse(ts);
+      result = isNaN(parsed) || parsed <= 0 ? null : parsed;
+    }
+
+    if (timestampCache.size > 5000) {
+      timestampCache.clear();
+    }
+    timestampCache.set(ts, result);
+    return result;
   }
 
   return null;
