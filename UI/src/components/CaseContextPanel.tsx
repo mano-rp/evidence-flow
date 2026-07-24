@@ -288,51 +288,51 @@ export function CaseContextPanel({
 
       {/* Settings Modal */}
       {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl w-full max-w-md shadow-2xl overflow-hidden animate-in fade-in duration-150">
-            <div className="px-5 py-3 border-b border-zinc-800 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-bg-surface border border-border-subtle rounded-lg w-full max-w-sm p-5 space-y-4 shadow-2xl animate-fade-in font-mono text-xs text-text-primary">
+            <div className="flex items-center justify-between border-b border-border-subtle pb-2">
               <div className="flex items-center gap-2">
                 <Settings className="w-4 h-4 text-emerald-400" />
-                <h3 className="font-mono text-xs font-semibold text-zinc-100 uppercase tracking-wider">
+                <span className="text-xs uppercase font-bold text-text-primary tracking-wider">
                   Case Settings
-                </h3>
+                </span>
               </div>
               <button
                 onClick={() => setIsSettingsOpen(false)}
-                className="text-zinc-400 hover:text-zinc-200 p-1 rounded"
+                className="text-text-muted hover:text-text-primary p-0.5 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSettingsSubmit} className="p-5 space-y-4 text-sm">
+            <form onSubmit={handleSettingsSubmit} className="space-y-3">
               <div className="space-y-1">
-                <label className="block text-xs font-mono text-zinc-400">Case Title</label>
+                <label className="block text-text-muted">Case Title *</label>
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={e => setEditName(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary placeholder-text-muted focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-mono text-zinc-400">Investigator</label>
+                <label className="block text-text-muted">Investigator</label>
                 <input
                   type="text"
                   value={editInvestigator}
                   onChange={e => setEditInvestigator(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary placeholder-text-muted focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-mono text-zinc-400">Status</label>
+                <label className="block text-text-muted">Status</label>
                 <select
                   value={editStatus}
                   onChange={e => setEditStatus(e.target.value as CaseStatus)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-emerald-500"
                 >
                   <option value="active">Active</option>
                   <option value="draft">Draft</option>
@@ -342,26 +342,26 @@ export function CaseContextPanel({
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-mono text-zinc-400">Scope Notes</label>
+                <label className="block text-text-muted">Scope Notes</label>
                 <textarea
                   rows={3}
                   value={editDescription}
                   onChange={e => setEditDescription(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-zinc-100 focus:outline-none focus:border-emerald-500 resize-none"
+                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary placeholder-text-muted focus:outline-none focus:border-emerald-500 resize-none"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-3 border-t border-zinc-800/80">
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-border-subtle">
                 <button
                   type="button"
                   onClick={() => setIsSettingsOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-medium cursor-pointer"
+                  className="px-3 py-1 rounded bg-bg-panel text-text-muted hover:text-text-primary cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold cursor-pointer"
+                  className="px-3.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold cursor-pointer"
                 >
                   Save Settings
                 </button>
