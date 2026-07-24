@@ -1036,9 +1036,7 @@ export default function App() {
                   Evidence Queue
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted text-[9px] font-mono border border-border-subtle">
-                  {queueFilterText.trim() 
-                    ? `Showing ${filteredQueueArtifacts.length} of ${artifacts.length} Files Loaded`
-                    : `${artifacts.length} Files Loaded`}
+                  Showing {filteredQueueArtifacts.length} of {artifacts.length} Files Loaded
                 </span>
                 {isParsing && (
                   <span className="flex items-center space-x-1 ml-2 text-[9px] font-mono text-emerald-500 animate-pulse bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
@@ -1046,20 +1044,20 @@ export default function App() {
                     <span>PARSING</span>
                   </span>
                 )}
-                {artifacts.length > 0 && (
-                  <div className="ml-3" onClick={e => e.stopPropagation()}>
-                    <input 
-                      type="text"
-                      value={queueFilterText}
-                      onChange={(e) => setQueueFilterText(e.target.value)}
-                      placeholder="Filter by file name..."
-                      className="px-2 py-0.5 bg-bg-panel border border-border-subtle rounded text-[10px] font-mono text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active w-36 sm:w-44"
-                    />
-                  </div>
-                )}
               </div>
 
               <div className="flex items-center space-x-2 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
+                {/* Evidence Queue Filter Input */}
+                {artifacts.length > 0 && (
+                  <input 
+                    type="text"
+                    value={queueFilterText}
+                    onChange={(e) => setQueueFilterText(e.target.value)}
+                    placeholder="Filter by file name..."
+                    className="px-2 py-0.5 bg-bg-panel border border-border-subtle rounded text-[10px] font-mono text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active w-36 sm:w-44"
+                  />
+                )}
+
                 {/* Intake browse control */}
                 <button 
                   onClick={triggerFileSelect}
