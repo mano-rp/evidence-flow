@@ -352,6 +352,24 @@ export function useArtifactParser(onImageDetected?: () => void) {
     });
   }, []);
 
+  const selectAllArtifacts = useCallback(() => {
+    setSelectedHashes(new Set(artifacts.map(a => a.fileHash)));
+  }, [artifacts]);
+
+  const deselectAllArtifacts = useCallback(() => {
+    setSelectedHashes(new Set());
+  }, []);
+
+  const toggleSelectAllArtifacts = useCallback(() => {
+    setSelectedHashes(prev => {
+      if (artifacts.length > 0 && prev.size === artifacts.length) {
+        return new Set();
+      } else {
+        return new Set(artifacts.map(a => a.fileHash));
+      }
+    });
+  }, [artifacts]);
+
   const removeArtifact = useCallback((hash: string) => {
     setArtifacts(prev => prev.filter(a => a.fileHash !== hash));
     setSelectedHashes(prev => {
@@ -412,6 +430,9 @@ export function useArtifactParser(onImageDetected?: () => void) {
     handleCopy,
     handleReset,
     toggleArtifactSelect,
+    selectAllArtifacts,
+    deselectAllArtifacts,
+    toggleSelectAllArtifacts,
     removeArtifact,
     handleReparse,
     handleReparseAll,
