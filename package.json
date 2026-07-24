@@ -10,6 +10,7 @@
     "test:analysis": "npx tsx test/test-analysis-service.mjs",
     "test:stats": "npx tsx test/test-statistics-view.mjs",
     "test:report-config": "npx tsx test/test-report-config.mjs",
+    "test:report-generator": "npx tsx test/test-report-generator.mjs",
     "fetch:mitre": "node scripts/fetch-mitre-data.mjs",
     "build:mitre": "node scripts/build-mitre-db.mjs",
     "test:steg": "node test/test-steg.mjs"
