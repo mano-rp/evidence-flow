@@ -1269,9 +1269,6 @@ export default function App() {
                     initialValue={currentFindingMeta.noteText}
                     onSave={(val) => updateNote(selectedFindingId!, val)}
                   />
-                  <div className="text-[10px] text-text-muted text-right">
-                    Saved in local state
-                  </div>
                 </div>
               </div>
             ) : (
