@@ -763,164 +763,165 @@ export default function App() {
         {/* LEFT COLUMN: ACTIVE VIEW + EVIDENCE QUEUE */}
         <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
           {/* VIEW 1: RAW PARSED VIEW */}
-          {activeView === 'raw' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden">
-              {/* View Sub-header / Filter Toolbar */}
-              <div className="flex items-center justify-between shrink-0 font-mono">
-                <div className="flex items-center space-x-3">
-                  <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
-                    <button
-                      onClick={() => setRawViewMode('grid')}
-                      className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
-                        rawViewMode === 'grid' 
-                          ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
-                          : 'text-text-muted hover:text-text-primary'
-                      }`}
-                    >
-                      <Table className="w-3 h-3" />
-                      <span>Table View</span>
-                    </button>
-                    <button
-                      onClick={() => setRawViewMode('json')}
-                      className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
-                        rawViewMode === 'json' 
-                          ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
-                          : 'text-text-muted hover:text-text-primary'
-                      }`}
-                    >
-                      <Braces className="w-3 h-3" />
-                      <span>JSON View</span>
-                    </button>
-                  </div>
-
-                  <AdvancedFilterDropdown 
-                    filters={advancedFilters}
-                    onFilterChange={setAdvancedFilters}
-                    filterMode={filterMode}
-                    onFilterModeChange={setFilterMode}
-                  />
-
-                  <div className="text-xs text-text-muted">
-                    Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
-                  </div>
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden ${
+            activeView === 'raw' ? '' : 'hidden'
+          }`}>
+            {/* View Sub-header / Filter Toolbar */}
+            <div className="flex items-center justify-between shrink-0 font-mono">
+              <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
+                  <button
+                    onClick={() => setRawViewMode('grid')}
+                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                      rawViewMode === 'grid' 
+                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    <Table className="w-3 h-3" />
+                    <span>Table View</span>
+                  </button>
+                  <button
+                    onClick={() => setRawViewMode('json')}
+                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                      rawViewMode === 'json' 
+                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    <Braces className="w-3 h-3" />
+                    <span>JSON View</span>
+                  </button>
                 </div>
 
-                {/* Search / Filter Input */}
-                <div className="flex items-center space-x-2">
-                  <input 
-                    ref={filterInputRef}
-                    type="text"
-                    value={filterText}
-                    onChange={(e) => setFilterText(e.target.value)}
-                    placeholder="Filter findings by text, value, field..."
-                    className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
-                  />
-                  
-                  {selectedArtifacts.length > 0 && (
-                    <button
-                      onClick={handleCopy}
-                      className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
-                      title="copy json"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
-                    </button>
-                  )}
+                <AdvancedFilterDropdown 
+                  filters={advancedFilters}
+                  onFilterChange={setAdvancedFilters}
+                  filterMode={filterMode}
+                  onFilterModeChange={setFilterMode}
+                />
+
+                <div className="text-xs text-text-muted">
+                  Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
                 </div>
               </div>
 
-              {/* Content Area */}
-              <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
-                {artifacts.length === 0 ? (
-                  <div 
-                    onClick={triggerFileSelect}
-                    className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+              {/* Search / Filter Input */}
+              <div className="flex items-center space-x-2">
+                <input 
+                  ref={filterInputRef}
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Filter findings by text, value, field..."
+                  className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
+                />
+                
+                {selectedArtifacts.length > 0 && (
+                  <button
+                    onClick={handleCopy}
+                    className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
+                    title="copy json"
                   >
-                    <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
-                      <Upload className="w-7 h-7 text-emerald-500" />
-                    </div>
-                    <div className="space-y-1.5 font-mono">
-                      <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
-                        No Forensic Evidence Loaded
-                      </h3>
-                      <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                        Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        triggerFileSelect();
-                      }}
-                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
-                    >
-                      Browse Local Files
-                    </button>
-                  </div>
-                ) : rawViewMode === 'grid' ? (
-                  <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
-                    {selectedArtifacts
-                      .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
-                      .map((a: any) => (
-                        <StegVisualizer
-                          key={a.fileHash}
-                          stegData={a._stegData}
-                          findings={a.findings || []}
-                        />
-                      ))
-                    }
-                    <TableView 
-                      findings={filteredFindings}
-                      selectedFindingId={selectedFindingId}
-                      onSelectFinding={handleSelectFinding}
-                      onFocusInspector={handleFocusInspector}
-                      showSourceColumn={selectedHashes.size > 1}
-                      analystMetadata={analystMetadata}
-                      onOpenMitrePicker={handleOpenMitrePicker}
-                      onAttachTechnique={attachTechnique}
-                      onDetachTechnique={detachTechnique}
-                      onToggleStar={toggleStar}
-                    />
-                  </div>
-                ) : (
-                  <ResultView artifacts={selectedArtifacts} />
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
+                  </button>
                 )}
               </div>
             </div>
-          )}
+
+            {/* Content Area */}
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+              {artifacts.length === 0 ? (
+                <div 
+                  onClick={triggerFileSelect}
+                  className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+                >
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
+                    <Upload className="w-7 h-7 text-emerald-500" />
+                  </div>
+                  <div className="space-y-1.5 font-mono">
+                    <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                      No Forensic Evidence Loaded
+                    </h3>
+                    <p className="text-xs text-text-muted max-w-md leading-relaxed">
+                      Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerFileSelect();
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                  >
+                    Browse Local Files
+                  </button>
+                </div>
+              ) : rawViewMode === 'grid' ? (
+                <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
+                  {selectedArtifacts
+                    .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                    .map((a: any) => (
+                      <StegVisualizer
+                        key={a.fileHash}
+                        stegData={a._stegData}
+                        findings={a.findings || []}
+                      />
+                    ))
+                  }
+                  <TableView 
+                    findings={filteredFindings}
+                    selectedFindingId={selectedFindingId}
+                    onSelectFinding={handleSelectFinding}
+                    onFocusInspector={handleFocusInspector}
+                    showSourceColumn={selectedHashes.size > 1}
+                    analystMetadata={analystMetadata}
+                    onOpenMitrePicker={handleOpenMitrePicker}
+                    onAttachTechnique={attachTechnique}
+                    onDetachTechnique={detachTechnique}
+                    onToggleStar={toggleStar}
+                  />
+                </div>
+              ) : (
+                <ResultView artifacts={selectedArtifacts} />
+              )}
+            </div>
+          </div>
 
           {/* VIEW 2: TIMELINE VIEW */}
-          {activeView === 'timeline' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
-              <TimelineView 
-                findings={combinedFindings}
-                selectedFindingId={selectedFindingId}
-                onSelectFinding={handleSelectFinding}
-                analystMetadata={analystMetadata}
-                onOpenMitrePicker={handleOpenMitrePicker}
-                onAttachTechnique={attachTechnique}
-                onDetachTechnique={detachTechnique}
-                onFilteredFindingsChange={setTimelineFilteredFindings}
-              />
-            </div>
-          )}
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden ${
+            activeView === 'timeline' ? '' : 'hidden'
+          }`}>
+            <TimelineView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              onOpenMitrePicker={handleOpenMitrePicker}
+              onAttachTechnique={attachTechnique}
+              onDetachTechnique={detachTechnique}
+              onFilteredFindingsChange={setTimelineFilteredFindings}
+            />
+          </div>
 
           {/* VIEW 3: DENSITY VIEW */}
-          {activeView === 'density' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
-              <DensityView 
-                findings={combinedFindings}
-                selectedFindingId={selectedFindingId}
-                onSelectFinding={handleSelectFinding}
-                analystMetadata={analystMetadata}
-                onFilteredFindingsChange={setDensityFilteredFindings}
-              />
-            </div>
-          )}
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden ${
+            activeView === 'density' ? '' : 'hidden'
+          }`}>
+            <DensityView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              onFilteredFindingsChange={setDensityFilteredFindings}
+            />
+          </div>
 
           {/* VIEW 4: STEGANOGRAPHY VIEW */}
-          {activeView === 'steganography' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto">
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto ${
+            activeView === 'steganography' ? '' : 'hidden'
+          }`}>
               {/* View Sub-header */}
               <div className="flex items-center justify-between font-mono shrink-0">
                 <div className="flex items-center space-x-2">
@@ -1033,7 +1034,6 @@ export default function App() {
                 </div>
               )}
             </div>
-          )}
 
           {/* 4. EVIDENCE QUEUE (COLLAPSIBLE BOTTOM AREA) */}
           <footer className="border-t border-border-subtle bg-bg-surface flex flex-col shrink-0 z-10 select-none">
