@@ -243,6 +243,14 @@ export default function App() {
   const debouncedFilterText = useDebouncedValue(filterText, 150);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterState>(INITIAL_FILTER_STATE);
 
+  const [queueFilterText, setQueueFilterText] = useState('');
+
+  const filteredQueueArtifacts = useMemo(() => {
+    if (!queueFilterText.trim()) return artifacts;
+    const q = queueFilterText.toLowerCase().trim();
+    return artifacts.filter(art => (art.fileName || '').toLowerCase().includes(q));
+  }, [artifacts, queueFilterText]);
+
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
     const rowKey = getFindingId(finding);
     const meta = analystMetadata[rowKey];
@@ -1030,6 +1038,17 @@ export default function App() {
                     <span>PARSING</span>
                   </span>
                 )}
+                {artifacts.length > 0 && (
+                  <div className="ml-3" onClick={e => e.stopPropagation()}>
+                    <input 
+                      type="text"
+                      value={queueFilterText}
+                      onChange={(e) => setQueueFilterText(e.target.value)}
+                      placeholder="Filter by file name..."
+                      className="px-2 py-0.5 bg-bg-panel border border-border-subtle rounded text-[10px] font-mono text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active w-36 sm:w-44"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center space-x-3 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
@@ -1103,7 +1122,14 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle/50 text-text-primary">
-                      {artifacts.map((art) => {
+                      {filteredQueueArtifacts.length === 0 ? (
+                        <tr>
+                          <td colSpan={10} className="py-4 text-center text-text-muted text-[10px]">
+                            No evidence files matching "{queueFilterText}"
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredQueueArtifacts.map((art) => {
                         const isChecked = selectedHashes.has(art.fileHash);
                         const formatSize = (bytes: number) => {
                           if (bytes === 0) return '0 B';
@@ -1197,7 +1223,7 @@ export default function App() {
                             </td>
                           </tr>
                         );
-                      })}
+                      }))}
                     </tbody>
                   </table>
                 </div>
