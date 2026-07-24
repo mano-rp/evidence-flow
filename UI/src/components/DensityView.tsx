@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { 
   Activity, 
   Clock,
@@ -52,10 +52,28 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const chartScrollRef = useRef<HTMLDivElement>(null);
+  const zoomAnchorRef = useRef<{ mouseX: number; oldScrollLeft: number; oldZoom: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartX, setDragStartX] = useState(0);
   const [dragScrollLeft, setDragScrollLeft] = useState(0);
   const [scrollState, setScrollState] = useState({ scrollLeft: 0, scrollWidth: 1, clientWidth: 1 });
+
+  // Synchronous Cursor-Anchored Zoom Alignment before Repaint
+  useLayoutEffect(() => {
+    if (zoomAnchorRef.current && chartScrollRef.current) {
+      const { mouseX, oldScrollLeft, oldZoom } = zoomAnchorRef.current;
+      const container = chartScrollRef.current;
+      
+      const scaleChange = zoomLevel / oldZoom;
+      const contentMouseX = oldScrollLeft + mouseX;
+      const targetScrollLeft = contentMouseX * scaleChange - mouseX;
+
+      container.scrollLeft = Math.max(0, targetScrollLeft);
+      zoomAnchorRef.current = null;
+      
+      handleScroll();
+    }
+  }, [zoomLevel]);
 
   // Handle Scroll Position Updates for Dynamic Timeline Axis
   const handleScroll = () => {
@@ -125,7 +143,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
   };
 
-  // Handle Wheel Zoom Gestures with Mouse-Anchored Zooming
+  // Handle Wheel Zoom Gestures with Synchronous Cursor-Anchored Zooming
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     // If Shift is pressed, handle horizontal scrolling
     if (e.shiftKey) {
@@ -143,7 +161,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
       const rect = container.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
-      const scrollLeft = container.scrollLeft;
 
       const zoomFactor = e.deltaY < 0 ? 1.2 : 0.8;
       const oldZoom = zoomLevel;
@@ -151,18 +168,14 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       
       if (newZoom === oldZoom) return;
 
-      const scaleChange = newZoom / oldZoom;
-      const contentMouseX = scrollLeft + mouseX;
-      const targetScrollLeft = contentMouseX * scaleChange - mouseX;
+      // Store anchor point for useLayoutEffect synchronous positioning
+      zoomAnchorRef.current = {
+        mouseX,
+        oldScrollLeft: container.scrollLeft,
+        oldZoom,
+      };
 
       handleZoomChange(newZoom);
-
-      requestAnimationFrame(() => {
-        if (chartScrollRef.current) {
-          chartScrollRef.current.scrollLeft = targetScrollLeft;
-          handleScroll();
-        }
-      });
     }
   };
 
@@ -204,7 +217,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       ticks.push({ timeMs: t, label, subLabel });
     }
     return ticks;
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, scrollState]);
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, scrollState.scrollLeft, scrollState.scrollWidth, scrollState.clientWidth]);
 
   // Selected bucket object
   const selectedBucket = useMemo(() => {
