@@ -84,6 +84,7 @@ export default function App() {
     handleCopy,
     handleReset: resetArtifacts,
     toggleArtifactSelect,
+    toggleSelectAllArtifacts,
     removeArtifact,
     handleReparse,
     handleReparseAll,
@@ -1037,8 +1038,18 @@ export default function App() {
                   <table className="w-full border-collapse text-left text-[11px] font-mono">
                     <thead>
                       <tr className="border-b border-border-subtle text-text-muted uppercase text-[9px] tracking-wider sticky top-0 bg-bg-surface pb-1.5">
-                        <th className="w-8 pb-1.5">Active</th>
-                        <th className="pb-1.5">Artifact Name</th>
+                        <th className="w-8 pb-1.5">
+                          {artifacts.length > 0 && (
+                            <input 
+                              type="checkbox"
+                              checked={artifacts.length > 0 && selectedHashes.size === artifacts.length}
+                              onChange={toggleSelectAllArtifacts}
+                              title={artifacts.length > 0 && selectedHashes.size === artifacts.length ? "Deselect All" : "Select All"}
+                              className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                          )}
+                        </th>
+                        <th className="pb-1.5">ACTIVE ARTIFACT NAME</th>
                         <th className="pb-1.5">Format</th>
                         <th className="pb-1.5">File Size</th>
                         <th className="pb-1.5">Latency</th>
@@ -1290,12 +1301,7 @@ export default function App() {
 
 
 
-      {/* Global circular loading spinner in bottom-right corner when parsing is active */}
-      {isParsing && (
-        <div className="fixed bottom-14 right-4 bg-bg-surface/90 border border-border-subtle p-2.5 rounded-full shadow-2xl flex items-center justify-center z-50 animate-pulse">
-          <Loader2 className="w-4 h-4 text-emerald-500 animate-spin" />
-        </div>
-      )}
+
 
       {/* Drag & Drop Visual Overlay */}
       <DropOverlay isDragging={isDragging} />
