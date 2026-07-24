@@ -546,11 +546,22 @@ const TableViewInner: React.FC<TableViewProps> = ({
     setScrollTop(e.currentTarget.scrollTop);
   }, []);
 
-  // Reset scroll to top when findings array changes
+  // Reset scroll to top ONLY when findings dataset identity or length changes (e.g. search filter or new file loaded), not on metadata updates
+  const prevFirstKeyRef = useRef<string | null>(null);
+  const prevLengthRef = useRef<number>(findings?.length || 0);
+
   useEffect(() => {
-    setScrollTop(0);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
+    const firstKey = findings && findings.length > 0 ? getFindingId(findings[0]) : null;
+    const isDatasetChanged = findings.length !== prevLengthRef.current || firstKey !== prevFirstKeyRef.current;
+
+    prevLengthRef.current = findings.length;
+    prevFirstKeyRef.current = firstKey;
+
+    if (isDatasetChanged) {
+      setScrollTop(0);
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
     }
   }, [findings]);
 
