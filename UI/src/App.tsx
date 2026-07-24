@@ -342,7 +342,12 @@ export default function App() {
   const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
-    setIsNotesExpanded(true); // Automatically expand the sidebar when clicked
+  }, []);
+
+  const handleFocusInspector = useCallback((id: string, finding: any) => {
+    setSelectedFindingId(id);
+    setActiveFinding(finding);
+    setIsNotesExpanded(true);
   }, []);
 
   const handleOpenMitrePicker = useCallback((id?: string, finding?: any) => {
@@ -851,6 +856,7 @@ export default function App() {
                       findings={filteredFindings}
                       selectedFindingId={selectedFindingId}
                       onSelectFinding={handleSelectFinding}
+                      onFocusInspector={handleFocusInspector}
                       showSourceColumn={selectedHashes.size > 1}
                       analystMetadata={analystMetadata}
                       onOpenMitrePicker={handleOpenMitrePicker}
