@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { 
   Activity, 
   Clock,
@@ -50,15 +50,20 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
   const [selectedBucketId, setSelectedBucketId] = useState<string | null>(null);
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
-  const [zoomScale, setZoomScale] = useState<number>(1);
-  const [zoomOriginX, setZoomOriginX] = useState<number>(0);
-  const [panOffset, setPanOffset] = useState<number>(0);
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
 
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartX, setDragStartX] = useState(0);
-  const [dragStartPan, setDragStartPan] = useState(0);
+  const [dragScrollLeft, setDragScrollLeft] = useState(0);
 
-  const chartScrollRef = useRef<HTMLDivElement>(null);
+  const [scrollMetrics, setScrollMetrics] = useState({ scrollLeft: 0, scrollWidth: 1, clientWidth: 1 });
+  const [isScrollDragging, setIsScrollDragging] = useState(false);
+  const [scrollDragStartX, setScrollDragStartX] = useState(0);
+  const [scrollDragStartLeft, setScrollDragStartLeft] = useState(0);
+
+  const chartViewportRef = useRef<HTMLDivElement>(null);
+  const scrollTrackRef = useRef<HTMLDivElement>(null);
+  const pendingZoomAnchor = useRef<{ mouseX: number; oldScrollLeft: number; oldZoom: number } | null>(null);
 
   // Derive activity density data
   const densityData = useMemo(() => {
@@ -68,19 +73,40 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     });
   }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
 
-  // Clamp Pan Offset within valid bounds
-  const clampPan = (pan: number, scale: number) => {
-    if (!chartScrollRef.current) return 0;
-    const width = chartScrollRef.current.clientWidth;
-    const maxPan = (width * (scale - 1)) / (2 * scale);
-    return Math.min(Math.max(pan, -maxPan), maxPan);
+  // Synchronize scroll metrics for scrollbar and timeline ticks
+  const updateScrollMetrics = () => {
+    if (chartViewportRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = chartViewportRef.current;
+      setScrollMetrics({ scrollLeft, scrollWidth: scrollWidth || 1, clientWidth: clientWidth || 1 });
+    }
   };
+
+  // Synchronous Mouse-Anchored Zoom Alignment before Repaint
+  useLayoutEffect(() => {
+    if (pendingZoomAnchor.current && chartViewportRef.current) {
+      const { mouseX, oldScrollLeft, oldZoom } = pendingZoomAnchor.current;
+      const container = chartViewportRef.current;
+
+      const scaleChange = zoomLevel / oldZoom;
+      const contentMouseX = oldScrollLeft + mouseX;
+      const targetScrollLeft = contentMouseX * scaleChange - mouseX;
+
+      container.scrollLeft = Math.max(0, targetScrollLeft);
+      pendingZoomAnchor.current = null;
+      updateScrollMetrics();
+    }
+  }, [zoomLevel]);
+
+  // Sync scroll metrics on data or zoom change
+  useEffect(() => {
+    updateScrollMetrics();
+  }, [densityData, zoomLevel]);
 
   // Calculate approximate resolution display label based on zoom scale
   const approxResolutionLabel = useMemo(() => {
     if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return densityData.resolution;
     const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
-    const approxBucketMs = totalRange / (35 * zoomScale);
+    const approxBucketMs = totalRange / (35 * zoomLevel);
     let closestRes: BucketResolution = '1w';
     let minDiff = Infinity;
 
@@ -92,74 +118,104 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       }
     }
     return closestRes;
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, densityData.resolution, zoomScale]);
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, densityData.resolution, zoomLevel]);
 
-  const handleZoomChange = (newScale: number) => {
-    const clampedScale = Math.min(Math.max(parseFloat(newScale.toFixed(2)), 1), 15);
-    if (chartScrollRef.current && zoomOriginX === 0) {
-      setZoomOriginX(chartScrollRef.current.clientWidth / 2);
-    }
-    setZoomScale(clampedScale);
-    setPanOffset(prev => clampPan(prev, clampedScale));
+  const handleZoomChange = (newZoom: number) => {
+    const clampedZoom = Math.min(Math.max(parseFloat(newZoom.toFixed(2)), 1), 15);
+    setZoomLevel(clampedZoom);
   };
 
-  // Mouse Drag Panning Handlers (GPU translateX)
+  // Mouse Drag Panning Handlers for Chart Viewport
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !chartViewportRef.current) return;
     setIsDragging(true);
     setDragStartX(e.clientX);
-    setDragStartPan(panOffset);
+    setDragScrollLeft(chartViewportRef.current.scrollLeft);
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragStartX;
-    setPanOffset(clampPan(dragStartPan + dx / zoomScale, zoomScale));
-  };
-
-  const handleMouseUp = () => {
-    if (isDragging) {
-      setIsDragging(false);
+    if (isDragging && chartViewportRef.current) {
+      const dx = e.clientX - dragStartX;
+      chartViewportRef.current.scrollLeft = dragScrollLeft - dx;
+      updateScrollMetrics();
+    }
+    if (isScrollDragging && chartViewportRef.current && scrollTrackRef.current) {
+      const trackWidth = scrollTrackRef.current.clientWidth;
+      const scrollWidth = chartViewportRef.current.scrollWidth;
+      const dx = e.clientX - scrollDragStartX;
+      const scrollRatioDelta = dx / trackWidth;
+      chartViewportRef.current.scrollLeft = scrollDragStartLeft + scrollRatioDelta * scrollWidth;
+      updateScrollMetrics();
     }
   };
 
-  // Handle Wheel Zoom Gestures with GPU transform-origin scaleX
+  const handleMouseUp = () => {
+    if (isDragging) setIsDragging(false);
+    if (isScrollDragging) setIsScrollDragging(false);
+  };
+
+  // Handle Wheel Zoom Gestures with Mouse-Anchored Scroll
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (e.shiftKey) {
-      e.preventDefault();
-      const panDelta = -(e.deltaY || e.deltaX) / zoomScale;
-      setPanOffset(prev => clampPan(prev + panDelta, zoomScale));
+      if (chartViewportRef.current) {
+        chartViewportRef.current.scrollLeft += e.deltaY || e.deltaX;
+        updateScrollMetrics();
+      }
       return;
     }
 
     if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
       e.preventDefault();
-      const container = chartScrollRef.current;
+      const container = chartViewportRef.current;
       if (!container) return;
 
       const rect = container.getBoundingClientRect();
       const mouseX = e.clientX - rect.left;
 
       const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
-      const newScale = Math.min(Math.max(parseFloat((zoomScale * zoomFactor).toFixed(2)), 1), 15);
+      const oldZoom = zoomLevel;
+      const newZoom = Math.min(Math.max(parseFloat((oldZoom * zoomFactor).toFixed(2)), 1), 15);
 
-      if (newScale === zoomScale) return;
+      if (newZoom === oldZoom) return;
 
-      // Anchor zoom origin to exact cursor position
-      setZoomOriginX(mouseX);
-      setZoomScale(newScale);
-      setPanOffset(prev => clampPan(prev, newScale));
+      pendingZoomAnchor.current = {
+        mouseX,
+        oldScrollLeft: container.scrollLeft,
+        oldZoom,
+      };
+
+      setZoomLevel(newZoom);
     }
   };
 
   // When dropdown selection changes, update resolution and reset scale
   const handleResolutionSelect = (res: BucketResolution) => {
     setResolutionOverride(res);
-    setZoomScale(1);
-    setPanOffset(0);
-    if (chartScrollRef.current) {
-      setZoomOriginX(chartScrollRef.current.clientWidth / 2);
+    setZoomLevel(1);
+    if (chartViewportRef.current) {
+      chartViewportRef.current.scrollLeft = 0;
+      updateScrollMetrics();
     }
+  };
+
+  // Custom Scrollbar Track Drag Start Handler
+  const handleScrollThumbMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (e.button !== 0 || !chartViewportRef.current) return;
+    setIsScrollDragging(true);
+    setScrollDragStartX(e.clientX);
+    setScrollDragStartLeft(chartViewportRef.current.scrollLeft);
+  };
+
+  // Custom Scrollbar Track Click Handler
+  const handleScrollTrackClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!scrollTrackRef.current || !chartViewportRef.current) return;
+    const rect = scrollTrackRef.current.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickRatio = clickX / rect.width;
+    const { scrollWidth, clientWidth } = chartViewportRef.current;
+    chartViewportRef.current.scrollLeft = clickRatio * scrollWidth - clientWidth / 2;
+    updateScrollMetrics();
   };
 
   // Generate Dynamic Ticks for CURRENTLY VISIBLE Time Window
@@ -170,12 +226,11 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     const max = densityData.timeRange.maxMs;
     const totalDuration = max - min;
 
-    const containerWidth = chartScrollRef.current?.clientWidth || 800;
-    const originRatio = Math.max(0, Math.min(1, (zoomOriginX - panOffset) / containerWidth));
-    const halfWindowRatio = 0.5 / zoomScale;
+    const startRatio = Math.max(0, scrollMetrics.scrollLeft / (scrollMetrics.scrollWidth || 1));
+    const endRatio = Math.min(1, (scrollMetrics.scrollLeft + scrollMetrics.clientWidth) / (scrollMetrics.scrollWidth || 1));
 
-    const visibleMinMs = min + totalDuration * Math.max(0, originRatio - halfWindowRatio);
-    const visibleMaxMs = min + totalDuration * Math.min(1, originRatio + halfWindowRatio);
+    const visibleMinMs = min + totalDuration * startRatio;
+    const visibleMaxMs = min + totalDuration * endRatio;
     const visibleDuration = Math.max(visibleMaxMs - visibleMinMs, 1000);
 
     const count = 6;
@@ -190,7 +245,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       ticks.push({ timeMs: t, label, subLabel });
     }
     return ticks;
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, zoomScale, zoomOriginX, panOffset]);
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, scrollMetrics]);
 
   // Selected bucket object
   const selectedBucket = useMemo(() => {
@@ -216,18 +271,18 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
   }, [currentFilteredFindings, onFilteredFindingsChange]);
 
-  const getArtifactFill = (type: string) => {
+  const getArtifactColor = (type: string) => {
     switch (type) {
       case 'LNK':
-        return '#10b981';
+        return 'bg-emerald-500';
       case 'PREFETCH':
-        return '#f59e0b';
+        return 'bg-amber-500';
       case 'EVTX':
-        return '#6366f1';
+        return 'bg-indigo-500';
       case 'REGISTRY':
-        return '#a855f7';
+        return 'bg-purple-500';
       default:
-        return '#0ea5e9';
+        return 'bg-sky-500';
     }
   };
 
@@ -329,9 +384,9 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           <span className="flex items-center gap-1.5 text-text-primary font-bold">
             <Sparkles className="w-4 h-4 text-emerald-400" />
             <span>ACTIVITY INTENSITY DISTRIBUTION</span>
-            {zoomScale > 1 && (
+            {zoomLevel > 1 && (
               <span className="px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
-                {zoomScale.toFixed(1)}x Zoom
+                {zoomLevel.toFixed(1)}x Zoom
               </span>
             )}
           </span>
@@ -351,7 +406,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
               <button
                 type="button"
-                onClick={() => handleZoomChange(zoomScale * 1.25)}
+                onClick={() => handleZoomChange(zoomLevel * 1.25)}
                 title="Zoom In (Scroll Wheel Up)"
                 className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
               >
@@ -359,7 +414,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleZoomChange(zoomScale * 0.8)}
+                onClick={() => handleZoomChange(zoomLevel * 0.8)}
                 title="Zoom Out (Scroll Wheel Down)"
                 className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
               >
@@ -367,11 +422,11 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={zoomScale <= 1}
+                disabled={zoomLevel <= 1}
                 onClick={() => handleZoomChange(1)}
-                title={zoomScale > 1 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
+                title={zoomLevel > 1 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
                 className={`p-1 rounded transition-colors ${
-                  zoomScale > 1
+                  zoomLevel > 1
                     ? 'text-amber-400 hover:bg-bg-surface cursor-pointer'
                     : 'text-text-muted/30 cursor-not-allowed disabled:opacity-40'
                 }`}
@@ -388,120 +443,109 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             <p>No dated activity matching current filter criteria.</p>
           </div>
         ) : (
-          <div className="relative">
-            {/* Chart Canvas Outer Window */}
+          <div className="relative flex flex-col gap-2">
+            {/* Scrollable Chart Columns Viewport */}
             <div 
-              ref={chartScrollRef}
+              ref={chartViewportRef}
               onWheel={handleWheel}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
-              className={`h-44 w-full bg-bg-base rounded-lg border border-border-subtle overflow-hidden select-none relative ${
+              className={`h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-hidden select-none relative scroll-smooth ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
-              {/* GPU Hardware-Accelerated ScaleX Inner Layer with Crisp Edge Vector Rendering */}
-              <div 
-                style={{
-                  transformOrigin: `${zoomOriginX}px 50%`,
-                  transform: `scaleX(${zoomScale}) translateX(${panOffset}px)`,
-                }}
-                className="w-full h-full p-3 flex items-end gap-1.5 transition-transform duration-75 ease-out will-change-transform [image-rendering:pixelated]"
-              >
-                <svg 
-                  className="w-full h-full overflow-visible"
-                  style={{ shapeRendering: 'crispEdges' }}
-                >
-                  {densityData.buckets.map((bucket, index) => {
-                    const isSelected = selectedBucket?.bucketId === bucket.bucketId;
-                    const hasMitre = bucket.mitreTechniques.length > 0;
-                    const tooltipHint = `${bucket.label} — ${bucket.totalCount} finding${bucket.totalCount !== 1 ? 's' : ''}${
-                      hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
-                    }`;
+              {densityData.buckets.map((bucket) => {
+                const isSelected = selectedBucket?.bucketId === bucket.bucketId;
+                const hasMitre = bucket.mitreTechniques.length > 0;
+                const tooltipHint = `${bucket.label} — ${bucket.totalCount} finding${bucket.totalCount !== 1 ? 's' : ''}${
+                  hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
+                }`;
 
-                    const totalBuckets = Math.max(densityData.buckets.length, 1);
-                    // Calculate exact vector width percent
-                    const bucketWidthPercent = 100 / totalBuckets;
-                    const xPercent = index * bucketWidthPercent;
-                    const heightPercent = Math.max(bucket.densityRatio * 90, bucket.totalCount > 0 ? 8 : 2);
-                    const yPercent = 100 - heightPercent;
+                const columnWidth = Math.max(14 * zoomLevel, 14);
 
-                    return (
-                      <g 
-                        key={bucket.bucketId} 
-                        onClick={() => setSelectedBucketId(bucket.bucketId)}
-                        className="cursor-pointer group"
-                      >
-                        <title>{tooltipHint}</title>
+                return (
+                  <div
+                    key={bucket.bucketId}
+                    onClick={() => setSelectedBucketId(bucket.bucketId)}
+                    title={tooltipHint}
+                    style={{ minWidth: `${columnWidth}px`, width: `${columnWidth}px` }}
+                    className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer relative shrink-0"
+                  >
+                    {/* MITRE Indicator Icon */}
+                    {hasMitre && (
+                      <div className="mb-1 text-[9px] font-mono text-amber-400 font-bold animate-pulse">
+                        🛡️
+                      </div>
+                    )}
 
-                        {/* MITRE Indicator Icon */}
-                        {hasMitre && (
-                          <text 
-                            x={`${xPercent + bucketWidthPercent / 2}%`} 
-                            y={`${yPercent - 4}%`} 
-                            textAnchor="middle" 
-                            className="fill-amber-400 text-[10px] font-mono font-bold"
-                          >
-                            🛡️
-                          </text>
-                        )}
-
-                        {/* Vector Histogram Bar Rectangle (Stacked Artifact Fills) */}
-                        {bucket.totalCount === 0 ? (
-                          <rect
-                            x={`${xPercent + 0.2}%`}
-                            y={`${yPercent}%`}
-                            width={`${Math.max(bucketWidthPercent - 0.4, 0.2)}%`}
-                            height={`${heightPercent}%`}
-                            rx="1"
-                            ry="1"
-                            shapeRendering="crispEdges"
-                            className="fill-border-subtle/30 hover:fill-border-subtle/50"
-                          />
-                        ) : (
-                          <g>
-                            {Object.entries(bucket.artifactCounts).reduce<{ elements: React.ReactNode[]; currentY: number }>((acc, [artType, count]) => {
-                              const segmentHeightPercent = (count / bucket.totalCount) * heightPercent;
-                              const segY = acc.currentY - segmentHeightPercent;
-                              acc.elements.push(
-                                <rect
-                                  key={artType}
-                                  x={`${xPercent + 0.2}%`}
-                                  y={`${segY}%`}
-                                  width={`${Math.max(bucketWidthPercent - 0.4, 0.2)}%`}
-                                  height={`${segmentHeightPercent}%`}
-                                  fill={getArtifactFill(artType)}
-                                  stroke={isSelected ? '#6ee7b7' : '#059669'}
-                                  strokeWidth="0.5"
-                                  shapeRendering="crispEdges"
-                                  className="transition-all duration-150 opacity-90 hover:opacity-100"
-                                />
-                              );
-                              acc.currentY = segY;
-                              return acc;
-                            }, { elements: [], currentY: 100 }).elements}
-                          </g>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              </div>
+                    {/* Vertical Stacked Bar Container with Crisp 4px Curved Top Cap */}
+                    <div
+                      style={{ height: `${Math.max(bucket.densityRatio * 100, bucket.totalCount > 0 ? 10 : 3)}%` }}
+                      className={`w-full rounded-t-md transition-all duration-150 flex flex-col-reverse overflow-hidden ${
+                        isSelected
+                          ? 'ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/20'
+                          : 'opacity-90 hover:opacity-100 hover:ring-1 hover:ring-indigo-400'
+                      }`}
+                    >
+                      {bucket.totalCount === 0 ? (
+                        <div className="w-full h-full bg-border-subtle/30 rounded-t-md" />
+                      ) : (
+                        Object.entries(bucket.artifactCounts).map(([artType, count], idx, arr) => {
+                          const segmentHeightPercent = (count / bucket.totalCount) * 100;
+                          const isTopSegment = idx === arr.length - 1;
+                          return (
+                            <div
+                              key={artType}
+                              style={{ height: `${segmentHeightPercent}%` }}
+                              className={`w-full ${getArtifactColor(artType)} ${
+                                isTopSegment ? 'rounded-t-md' : ''
+                              } border-t border-bg-base/30`}
+                              title={`${artType}: ${count} finding${count !== 1 ? 's' : ''} (${bucket.label})`}
+                            />
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
-            {/* VISUAL TIMELINE SCALE AXIS DIRECTLY BELOW GRAPH */}
-            {timelineTicks.length > 0 && (
-              <div className="mt-1 pt-1.5 border-t border-border-subtle/60 flex items-center justify-between text-[10px] font-mono text-text-muted bg-bg-base/40 rounded px-3 py-1">
-                {timelineTicks.map((tick, idx) => (
-                  <div key={idx} className="flex flex-col items-center text-center">
-                    <div className="w-px h-1.5 bg-border-subtle mb-0.5" />
-                    <span className="font-bold text-text-secondary">{tick.label}</span>
-                    <span className="text-[9px] text-text-muted/70">{tick.subLabel}</span>
-                  </div>
-                ))}
+            {/* DEDICATED CUSTOM INTERACTIVE TIMELINE SCROLLBAR TRACK */}
+            <div className="w-full flex flex-col gap-1">
+              <div
+                ref={scrollTrackRef}
+                onClick={handleScrollTrackClick}
+                className="h-2.5 w-full bg-bg-panel/60 border border-border-subtle/60 rounded-full relative cursor-pointer overflow-hidden transition-all hover:border-emerald-500/40"
+              >
+                {/* Custom Emerald Scrollbar Thumb */}
+                <div
+                  onMouseDown={handleScrollThumbMouseDown}
+                  style={{
+                    width: `${Math.min(Math.max((scrollMetrics.clientWidth / scrollMetrics.scrollWidth) * 100, 4), 100)}%`,
+                    left: `${Math.min(Math.max((scrollMetrics.scrollLeft / scrollMetrics.scrollWidth) * 100, 0), 96)}%`,
+                  }}
+                  className={`absolute top-0 bottom-0 rounded-full bg-emerald-500/50 hover:bg-emerald-400 border border-emerald-400/60 shadow-sm shadow-emerald-500/20 transition-colors ${
+                    isScrollDragging ? 'cursor-grabbing bg-emerald-400' : 'cursor-grab'
+                  }`}
+                />
               </div>
-            )}
+
+              {/* VISUAL TIMELINE SCALE AXIS DIRECTLY BELOW GRAPH */}
+              {timelineTicks.length > 0 && (
+                <div className="pt-1 flex items-center justify-between text-[10px] font-mono text-text-muted bg-bg-base/40 rounded px-3 py-1">
+                  {timelineTicks.map((tick, idx) => (
+                    <div key={idx} className="flex flex-col items-center text-center">
+                      <div className="w-px h-1.5 bg-border-subtle mb-0.5" />
+                      <span className="font-bold text-text-secondary">{tick.label}</span>
+                      <span className="text-[9px] text-text-muted/70">{tick.subLabel}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
