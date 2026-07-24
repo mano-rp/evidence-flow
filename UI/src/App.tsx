@@ -36,6 +36,7 @@ import { TableView } from './components/TableView';
 import { ResultView } from './components/ResultView';
 import { TimelineView } from './components/TimelineView';
 import { DensityView } from './components/DensityView';
+import { StatisticsView } from './components/StatisticsView';
 import { StegVisualizer } from './components/StegVisualizer';
 import { TechniqueBadge } from './components/TechniqueBadge';
 import { RecommendationBadge } from './components/RecommendationBadge';
@@ -944,7 +945,25 @@ export default function App() {
             />
           </div>
 
-          {/* VIEW 4: STEGANOGRAPHY VIEW */}
+          {/* VIEW 4: STATISTICS VIEW */}
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden ${activeView === 'stats' ? '' : 'hidden'
+            }`}>
+            <StatisticsView
+              artifacts={artifacts}
+              analystMetadata={analystMetadata}
+              selectedFindingId={activeView === 'stats' ? selectedFindingId : null}
+              onSelectFinding={handleSelectFinding}
+              onFocusInspector={handleFocusInspector}
+              onOpenMitrePicker={handleOpenMitrePicker}
+              onAttachTechnique={attachTechnique}
+              onDetachTechnique={detachTechnique}
+              onToggleStar={toggleStar}
+              onSwitchView={setActiveView}
+              isActive={activeView === 'stats'}
+            />
+          </div>
+
+          {/* VIEW 5: STEGANOGRAPHY VIEW */}
           <div className={`flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto ${activeView === 'steganography' ? '' : 'hidden'
             }`}>
             {/* View Sub-header */}

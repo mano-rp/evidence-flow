@@ -9,6 +9,7 @@ test/*
 !test/test-full-lnk-parse.mjs
 !test/test-steg.mjs
 !test/test-analysis-service.mjs
+!test/test-statistics-view.mjs
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md
