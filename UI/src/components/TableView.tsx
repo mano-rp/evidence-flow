@@ -388,14 +388,15 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
   const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
   const confDot = getConfidenceDot(finding.confidence);
 
-  const toggleExpand = () => {
+  const handleRowClick = () => {
     setIsExpanded(prev => !prev);
+    onSelectFinding?.(rowKey, finding);
   };
 
   return (
     <>
       <tr 
-        onClick={toggleExpand}
+        onClick={handleRowClick}
         className={`transition-colors cursor-pointer group select-text ${
           isSelected 
             ? 'bg-bg-selected border-l border-border-selected' 
