@@ -13,9 +13,9 @@
     "test:report-generator": "npx tsx test/test-report-generator.mjs",
     "test:report-previewer": "npx tsx test/test-report-previewer.mjs",
     "test:report-exporter": "npx tsx test/test-report-exporter.mjs",
+    "test:case": "npx tsx test/test-case-domain.mjs",
     "fetch:mitre": "node scripts/fetch-mitre-data.mjs",
-    "build:mitre": "node scripts/build-mitre-db.mjs",
-    "test:steg": "node test/test-steg.mjs"
+    "build:mitre": "node scripts/build-mitre-db.mjs"
   },
   "license": "MIT"
 }
