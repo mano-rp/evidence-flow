@@ -859,7 +859,7 @@ export default function App() {
                   </button>
                 </div>
               ) : rawViewMode === 'grid' ? (
-                <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
+                <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-hidden">
                   {selectedArtifacts
                     .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
                     .map((a: any) => (
