@@ -43,18 +43,18 @@ const TechniqueBadgeInner: React.FC<TechniqueBadgeProps> = ({
 
   return (
     <div 
-      className="group relative inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-indigo-500/30 bg-indigo-950/20 text-indigo-200 text-xs font-mono transition-all hover:border-indigo-500/50"
+      className="group relative flex w-full items-start justify-between gap-2 px-2.5 py-1.5 rounded border border-indigo-500/30 bg-indigo-950/20 text-indigo-200 text-xs font-mono transition-all hover:border-indigo-500/50 min-w-0"
     >
-      <div className="flex items-center gap-2 truncate">
-        <span className="font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[11px] border border-indigo-500/30">
+      <div className="flex items-start gap-2 flex-1 min-w-0">
+        <span className="font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[11px] border border-indigo-500/30 shrink-0 font-mono">
           {techniqueId}
         </span>
-        <span className="font-sans text-text-primary text-[12px] truncate max-w-[200px]" title={name}>
+        <span className="font-sans text-text-primary text-[12px] break-words whitespace-normal leading-snug flex-1 min-w-0" title={name}>
           {name}
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
         {tech?.url && (
           <a
             href={tech.url}
@@ -75,7 +75,7 @@ const TechniqueBadgeInner: React.FC<TechniqueBadgeProps> = ({
               e.stopPropagation();
               onRemove();
             }}
-            className="text-text-muted hover:text-red-400 p-1 transition-colors rounded"
+            className="text-text-muted hover:text-red-400 p-1 transition-colors rounded cursor-pointer"
             title="Detach technique from finding"
           >
             <X className="w-3.5 h-3.5" />

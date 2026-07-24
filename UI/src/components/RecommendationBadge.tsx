@@ -35,18 +35,18 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
   }
 
   return (
-    <div className="group relative flex flex-col gap-1 p-2 rounded-lg border border-amber-500/30 bg-amber-950/20 text-amber-200 text-xs font-mono transition-all hover:border-amber-500/50">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 truncate">
-          <span className="font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] border border-amber-500/30 flex items-center gap-1">
+    <div className="group relative flex flex-col gap-1 p-2 rounded-lg border border-amber-500/30 bg-amber-950/20 text-amber-200 text-xs font-mono transition-all hover:border-amber-500/50 min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-1.5 flex-1 min-w-0">
+          <span className="font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] border border-amber-500/30 flex items-center gap-1 shrink-0 font-mono">
             <span>{recommendation.techniqueId}</span>
           </span>
-          <span className="font-sans text-text-primary text-[12px] font-medium truncate" title={recommendation.fullName}>
+          <span className="font-sans text-text-primary text-[12px] font-medium break-words whitespace-normal leading-snug flex-1 min-w-0" title={recommendation.fullName}>
             {recommendation.techniqueName}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1 shrink-0 pt-0.5">
           <button
             type="button"
             onClick={(e) => {

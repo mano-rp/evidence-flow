@@ -47,6 +47,15 @@ import { HexViewerModal } from './components/HexViewerModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
+import { AdvancedFilterDropdown, type AdvancedFilterState } from './components/AdvancedFilterDropdown';
+
+const INITIAL_FILTER_STATE: AdvancedFilterState = {
+  recommendedMitre: true,
+  attachedMitre: true,
+  hasTimestamp: true,
+  hasNotes: true,
+  starredOnly: true,
+};
 
 export default function App() {
   const onImageDetected = useCallback(() => {
@@ -84,6 +93,7 @@ export default function App() {
     handleCopy,
     handleReset: resetArtifacts,
     toggleArtifactSelect,
+    toggleSelectFilteredArtifacts,
     removeArtifact,
     handleReparse,
     handleReparseAll,
@@ -94,6 +104,7 @@ export default function App() {
     metadata: analystMetadata,
     getMetadata,
     updateNote,
+    toggleStar,
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
@@ -230,8 +241,58 @@ export default function App() {
 
   const [filterText, setFilterText] = useState('');
   const debouncedFilterText = useDebouncedValue(filterText, 150);
+  const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterState>(INITIAL_FILTER_STATE);
+
+  const [queueFilterText, setQueueFilterText] = useState('');
+
+  const filteredQueueArtifacts = useMemo(() => {
+    if (!queueFilterText.trim()) return artifacts;
+    const q = queueFilterText.toLowerCase().trim();
+    return artifacts.filter(art => (art.fileName || '').toLowerCase().includes(q));
+  }, [artifacts, queueFilterText]);
 
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
+    const rowKey = getFindingId(finding);
+    const meta = analystMetadata[rowKey];
+    const attachedTechs = meta?.mitreTechniques || [];
+
+    const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
+
+    // Advanced Filters evaluation:
+    // When 0 filters selected (Hide all), show 0 findings.
+    if (activeFilterCount === 0) {
+      return false;
+    }
+
+    // When 1-4 filters selected, filter findings inclusively. When all 5 selected (Show all), show all findings.
+    if (activeFilterCount < 5) {
+      let matchesAdvanced = false;
+
+      if (advancedFilters.recommendedMitre) {
+        const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+        if (recs.length > 0) matchesAdvanced = true;
+      }
+
+      if (advancedFilters.attachedMitre) {
+        if (attachedTechs.length > 0) matchesAdvanced = true;
+      }
+
+      if (advancedFilters.hasTimestamp) {
+        const ts = finding.timestamp;
+        if (ts !== null && ts !== undefined && ts !== '' && ts !== '-') matchesAdvanced = true;
+      }
+
+      if (advancedFilters.hasNotes) {
+        if (meta?.noteText && meta.noteText.trim().length > 0) matchesAdvanced = true;
+      }
+
+      if (advancedFilters.starredOnly) {
+        if (meta?.starred) matchesAdvanced = true;
+      }
+
+      if (!matchesAdvanced) return false;
+    }
+
     if (!debouncedFilterText) return true;
     const query = debouncedFilterText.toLowerCase().trim();
     
@@ -244,8 +305,6 @@ export default function App() {
     const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
 
     // MITRE ATT&CK Attached Tag Filtering
-    const rowKey = getFindingId(finding);
-    const meta = analystMetadata[rowKey];
     let mitreMatch = false;
 
     if (meta && meta.mitreTechniques && meta.mitreTechniques.length > 0) {
@@ -278,7 +337,7 @@ export default function App() {
       offsetLenStr.includes(query) ||
       mitreMatch
     );
-  }), [combinedFindings, debouncedFilterText, analystMetadata]);
+  }), [combinedFindings, debouncedFilterText, analystMetadata, advancedFilters]);
 
   // View-scoped filtered findings state
   const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
@@ -297,7 +356,12 @@ export default function App() {
   const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
     setActiveFinding(finding);
-    setIsNotesExpanded(true); // Automatically expand the sidebar when clicked
+  }, []);
+
+  const handleFocusInspector = useCallback((id: string, finding: any) => {
+    setSelectedFindingId(id);
+    setActiveFinding(finding);
+    setIsNotesExpanded(true);
   }, []);
 
   const handleOpenMitrePicker = useCallback((id?: string, finding?: any) => {
@@ -695,273 +759,501 @@ export default function App() {
       {/* 2. MAIN WORKBENCH CANVAS */}
       <main className="flex-1 flex min-h-0 relative overflow-hidden">
         
-        {/* VIEW 1: RAW PARSED VIEW */}
-        {activeView === 'raw' && (
-          <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden">
-            {/* View Sub-header / Filter Toolbar */}
-            <div className="flex items-center justify-between shrink-0 font-mono">
-              <div className="flex items-center space-x-3">
-                <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
-                  <button
-                    onClick={() => setRawViewMode('grid')}
-                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
-                      rawViewMode === 'grid' 
-                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
-                        : 'text-text-muted hover:text-text-primary'
-                    }`}
-                  >
-                    <Table className="w-3 h-3" />
-                    <span>Table View</span>
-                  </button>
-                  <button
-                    onClick={() => setRawViewMode('json')}
-                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
-                      rawViewMode === 'json' 
-                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
-                        : 'text-text-muted hover:text-text-primary'
-                    }`}
-                  >
-                    <Braces className="w-3 h-3" />
-                    <span>JSON View</span>
-                  </button>
+        {/* LEFT COLUMN: ACTIVE VIEW + EVIDENCE QUEUE */}
+        <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+          {/* VIEW 1: RAW PARSED VIEW */}
+          {activeView === 'raw' && (
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden">
+              {/* View Sub-header / Filter Toolbar */}
+              <div className="flex items-center justify-between shrink-0 font-mono">
+                <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
+                    <button
+                      onClick={() => setRawViewMode('grid')}
+                      className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                        rawViewMode === 'grid' 
+                          ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                          : 'text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      <Table className="w-3 h-3" />
+                      <span>Table View</span>
+                    </button>
+                    <button
+                      onClick={() => setRawViewMode('json')}
+                      className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                        rawViewMode === 'json' 
+                          ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                          : 'text-text-muted hover:text-text-primary'
+                      }`}
+                    >
+                      <Braces className="w-3 h-3" />
+                      <span>JSON View</span>
+                    </button>
+                  </div>
+
+                  <AdvancedFilterDropdown 
+                    filters={advancedFilters}
+                    onFilterChange={setAdvancedFilters}
+                  />
+
+                  <div className="text-xs text-text-muted">
+                    Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
+                  </div>
                 </div>
 
-                <div className="text-xs text-text-muted">
-                  Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
+                {/* Search / Filter Input */}
+                <div className="flex items-center space-x-2">
+                  <input 
+                    ref={filterInputRef}
+                    type="text"
+                    value={filterText}
+                    onChange={(e) => setFilterText(e.target.value)}
+                    placeholder="Filter findings by text, value, field..."
+                    className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
+                  />
+                  
+                  {selectedArtifacts.length > 0 && (
+                    <button
+                      onClick={handleCopy}
+                      className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
+                      title="copy json"
+                    >
+                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* Search / Filter Input */}
-              <div className="flex items-center space-x-2">
-                <input 
-                  ref={filterInputRef}
-                  type="text"
-                  value={filterText}
-                  onChange={(e) => setFilterText(e.target.value)}
-                  placeholder="Filter findings by text, value, field..."
-                  className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
-                />
-                
-                {selectedArtifacts.length > 0 && (
-                  <button
-                    onClick={handleCopy}
-                    className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
-                    title="copy json"
+              {/* Content Area */}
+              <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+                {artifacts.length === 0 ? (
+                  <div 
+                    onClick={triggerFileSelect}
+                    className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
-                  </button>
+                    <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
+                      <Upload className="w-7 h-7 text-emerald-500" />
+                    </div>
+                    <div className="space-y-1.5 font-mono">
+                      <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                        No Forensic Evidence Loaded
+                      </h3>
+                      <p className="text-xs text-text-muted max-w-md leading-relaxed">
+                        Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        triggerFileSelect();
+                      }}
+                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                    >
+                      Browse Local Files
+                    </button>
+                  </div>
+                ) : rawViewMode === 'grid' ? (
+                  <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
+                    {selectedArtifacts
+                      .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                      .map((a: any) => (
+                        <StegVisualizer
+                          key={a.fileHash}
+                          stegData={a._stegData}
+                          findings={a.findings || []}
+                        />
+                      ))
+                    }
+                    <TableView 
+                      findings={filteredFindings}
+                      selectedFindingId={selectedFindingId}
+                      onSelectFinding={handleSelectFinding}
+                      onFocusInspector={handleFocusInspector}
+                      showSourceColumn={selectedHashes.size > 1}
+                      analystMetadata={analystMetadata}
+                      onOpenMitrePicker={handleOpenMitrePicker}
+                      onAttachTechnique={attachTechnique}
+                      onDetachTechnique={detachTechnique}
+                      onToggleStar={toggleStar}
+                    />
+                  </div>
+                ) : (
+                  <ResultView artifacts={selectedArtifacts} />
                 )}
               </div>
             </div>
+          )}
 
-            {/* Content Area */}
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
-              {artifacts.length === 0 ? (
-                <div 
-                  onClick={triggerFileSelect}
-                  className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+          {/* VIEW 2: TIMELINE VIEW */}
+          {activeView === 'timeline' && (
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
+              <TimelineView 
+                findings={combinedFindings}
+                selectedFindingId={selectedFindingId}
+                onSelectFinding={handleSelectFinding}
+                analystMetadata={analystMetadata}
+                onOpenMitrePicker={handleOpenMitrePicker}
+                onAttachTechnique={attachTechnique}
+                onDetachTechnique={detachTechnique}
+                onFilteredFindingsChange={setTimelineFilteredFindings}
+              />
+            </div>
+          )}
+
+          {/* VIEW 3: DENSITY VIEW */}
+          {activeView === 'density' && (
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
+              <DensityView 
+                findings={combinedFindings}
+                selectedFindingId={selectedFindingId}
+                onSelectFinding={handleSelectFinding}
+                analystMetadata={analystMetadata}
+                onFilteredFindingsChange={setDensityFilteredFindings}
+              />
+            </div>
+          )}
+
+          {/* VIEW 4: STEGANOGRAPHY VIEW */}
+          {activeView === 'steganography' && (
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto">
+              {/* View Sub-header */}
+              <div className="flex items-center justify-between font-mono shrink-0">
+                <div className="flex items-center space-x-2">
+                  <Eye className="w-4 h-4 text-emerald-400" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-text-primary">
+                    Steganography Analysis & LSB Bit Plane Inspector
+                  </h2>
+                </div>
+                <div className="flex items-center space-x-2">
+                  {stegArtifacts.length > 0 && (
+                    <button
+                      onClick={clearStegArtifacts}
+                      className="px-2.5 py-1 text-xs font-mono rounded bg-bg-panel border border-border-subtle hover:border-red-500/40 text-red-400 hover:text-red-300 transition-colors cursor-pointer flex items-center space-x-1"
+                      title="Clear temporal image artifacts"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear Images</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={triggerStegSelect}
+                    className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors cursor-pointer flex items-center space-x-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Load Image Artifact</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Steganography Content */}
+              {stegArtifacts.length > 0 ? (
+                <div className="space-y-6">
+                  {/* Multi-image tab pills if more than 1 temporal image loaded */}
+                  {stegArtifacts.length > 1 && (
+                    <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 font-mono text-xs">
+                      {stegArtifacts.map((art) => (
+                        <button
+                          key={art.fileHash}
+                          onClick={() => setSelectedStegHash(art.fileHash)}
+                          className={`px-3 py-1.5 rounded-lg border flex items-center space-x-2 transition-all cursor-pointer whitespace-nowrap ${
+                            (selectedStegHash === art.fileHash || !selectedStegHash)
+                              ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 font-bold'
+                              : 'bg-bg-panel border-border-subtle text-text-muted hover:text-text-primary'
+                          }`}
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          <span>{art.fileName}</span>
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeStegArtifact(art.fileHash);
+                            }}
+                            className="hover:text-red-400 p-0.5 rounded"
+                          >
+                            <X className="w-3 h-3" />
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {stegArtifacts
+                    .filter((a: any) => !selectedStegHash || a.fileHash === selectedStegHash || stegArtifacts.length === 1)
+                    .map((a: any) => (
+                      <div key={a.fileHash} className="space-y-2">
+                        <div className="flex items-center justify-between font-mono text-xs font-bold text-emerald-400 border-b border-border-subtle pb-1">
+                          <span>{a.fileName} ({(a.fileSize / 1024).toFixed(1)} KB)</span>
+                          <button
+                            onClick={() => removeStegArtifact(a.fileHash)}
+                            className="text-text-muted hover:text-red-400 font-mono text-[10px] font-normal cursor-pointer flex items-center space-x-1"
+                          >
+                            <X className="w-3 h-3" />
+                            <span>Remove</span>
+                          </button>
+                        </div>
+                        <StegVisualizer
+                          stegData={a._stegData}
+                          findings={a.findings || []}
+                        />
+                      </div>
+                    ))
+                  }
+                </div>
+              ) : (
+                <div
+                  onClick={triggerStegSelect}
+                  className="w-full flex-1 min-h-[300px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4 cursor-pointer hover:border-emerald-500/40 transition-all group select-none"
                 >
-                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
-                    <Upload className="w-7 h-7 text-emerald-500" />
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-all">
+                    <Eye className="w-7 h-7 text-emerald-400" />
                   </div>
-                  <div className="space-y-1.5 font-mono">
+                  <div className="space-y-1 font-mono">
                     <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
-                      No Forensic Evidence Loaded
+                      No Image Loaded for Steganography Analysis
                     </h3>
                     <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                      Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
+                      Drag & drop, browse, or press <kbd className="px-1 py-0.5 rounded bg-bg-base border border-border-subtle text-emerald-400 text-[10px] font-mono mx-1">Ctrl+V</kbd> to paste PNG, JPEG, BMP, or GIF images to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      triggerFileSelect();
+                      triggerStegSelect();
                     }}
                     className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
                   >
-                    Browse Local Files
+                    Select Image File
                   </button>
                 </div>
-              ) : rawViewMode === 'grid' ? (
-                <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
-                  {selectedArtifacts
-                    .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
-                    .map((a: any) => (
-                      <StegVisualizer
-                        key={a.fileHash}
-                        stegData={a._stegData}
-                        findings={a.findings || []}
-                      />
-                    ))
-                  }
-                  <TableView 
-                    findings={filteredFindings}
-                    selectedFindingId={selectedFindingId}
-                    onSelectFinding={handleSelectFinding}
-                    showSourceColumn={selectedHashes.size > 1}
-                    analystMetadata={analystMetadata}
-                    onOpenMitrePicker={handleOpenMitrePicker}
-                    onAttachTechnique={attachTechnique}
-                    onDetachTechnique={detachTechnique}
-                  />
-                </div>
-              ) : (
-                <ResultView artifacts={selectedArtifacts} />
               )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* VIEW 2: TIMELINE VIEW */}
-        {activeView === 'timeline' && (
-          <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
-            <TimelineView 
-              findings={combinedFindings}
-              selectedFindingId={selectedFindingId}
-              onSelectFinding={handleSelectFinding}
-              analystMetadata={analystMetadata}
-              onOpenMitrePicker={handleOpenMitrePicker}
-              onAttachTechnique={attachTechnique}
-              onDetachTechnique={detachTechnique}
-              onFilteredFindingsChange={setTimelineFilteredFindings}
-            />
-          </div>
-        )}
-
-        {/* VIEW 3: DENSITY VIEW */}
-        {activeView === 'density' && (
-          <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
-            <DensityView 
-              findings={combinedFindings}
-              selectedFindingId={selectedFindingId}
-              onSelectFinding={handleSelectFinding}
-              analystMetadata={analystMetadata}
-              onFilteredFindingsChange={setDensityFilteredFindings}
-            />
-          </div>
-        )}
-
-        {/* VIEW 4: STEGANOGRAPHY VIEW */}
-        {activeView === 'steganography' && (
-          <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto">
-            {/* View Sub-header */}
-            <div className="flex items-center justify-between font-mono shrink-0">
+          {/* 4. EVIDENCE QUEUE (COLLAPSIBLE BOTTOM AREA) */}
+          <footer className="border-t border-border-subtle bg-bg-surface flex flex-col shrink-0 z-10 select-none">
+            
+            {/* Toggle bar / header */}
+            <div 
+              onClick={() => setIsQueueExpanded(!isQueueExpanded)}
+              className="h-10 px-4 flex items-center justify-between border-b border-border-subtle cursor-pointer hover:bg-bg-panel/40 transition-colors"
+            >
               <div className="flex items-center space-x-2">
-                <Eye className="w-4 h-4 text-emerald-400" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-text-primary">
-                  Steganography Analysis & LSB Bit Plane Inspector
-                </h2>
+                {isQueueExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
+                ) : (
+                  <ChevronUp className="w-3.5 h-3.5 text-text-muted" />
+                )}
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-primary">
+                  Evidence Queue
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted text-[9px] font-mono border border-border-subtle">
+                  Showing {filteredQueueArtifacts.length} of {artifacts.length} Files Loaded
+                </span>
+                {isParsing && (
+                  <span className="flex items-center space-x-1 ml-2 text-[9px] font-mono text-emerald-500 animate-pulse bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
+                    <Loader2 className="w-2.5 h-2.5 animate-spin mr-1 text-emerald-500" />
+                    <span>PARSING</span>
+                  </span>
+                )}
               </div>
-              <div className="flex items-center space-x-2">
-                {stegArtifacts.length > 0 && (
-                  <button
-                    onClick={clearStegArtifacts}
-                    className="px-2.5 py-1 text-xs font-mono rounded bg-bg-panel border border-border-subtle hover:border-red-500/40 text-red-400 hover:text-red-300 transition-colors cursor-pointer flex items-center space-x-1"
-                    title="Clear temporal image artifacts"
+
+              <div className="flex items-center space-x-2 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
+                {/* Evidence Queue Filter Input */}
+                {artifacts.length > 0 && (
+                  <input 
+                    type="text"
+                    value={queueFilterText}
+                    onChange={(e) => setQueueFilterText(e.target.value)}
+                    placeholder="Filter by file name..."
+                    className="px-2 py-0.5 bg-bg-panel border border-border-subtle rounded text-[10px] font-mono text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active w-36 sm:w-44"
+                  />
+                )}
+
+                {/* Intake browse control */}
+                <button 
+                  onClick={triggerFileSelect}
+                  className="p-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel border border-border-subtle rounded text-text-muted hover:border-border-active flex items-center justify-center"
+                  title="Load Files"
+                >
+                  <Plus className="w-3.5 h-3.5 text-text-muted" />
+                </button>
+
+                {/* Reparse All control */}
+                {artifacts.length > 0 && (
+                  <button 
+                    onClick={handleReparseAll}
+                    className="p-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel border border-border-subtle rounded text-emerald-500 hover:border-emerald-500/50 flex items-center justify-center"
+                    title="Reparse All"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear Images</span>
+                    <RotateCw className="w-3.5 h-3.5 text-emerald-500" />
                   </button>
                 )}
-                <button
-                  onClick={triggerStegSelect}
-                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors cursor-pointer flex items-center space-x-1.5"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Load Image Artifact</span>
-                </button>
+
+                {/* Clear control */}
+                {artifacts.length > 0 && (
+                  <button 
+                    onClick={handleReset}
+                    className="p-1 hover:text-red-500 transition-colors cursor-pointer bg-bg-panel border border-border-subtle rounded text-red-400 hover:border-red-500/50 flex items-center justify-center"
+                    title="Clear All"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Steganography Content */}
-            {stegArtifacts.length > 0 ? (
-              <div className="space-y-6">
-                {/* Multi-image tab pills if more than 1 temporal image loaded */}
-                {stegArtifacts.length > 1 && (
-                  <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 font-mono text-xs">
-                    {stegArtifacts.map((art) => (
-                      <button
-                        key={art.fileHash}
-                        onClick={() => setSelectedStegHash(art.fileHash)}
-                        className={`px-3 py-1.5 rounded-lg border flex items-center space-x-2 transition-all cursor-pointer whitespace-nowrap ${
-                          (selectedStegHash === art.fileHash || !selectedStegHash)
-                            ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400 font-bold'
-                            : 'bg-bg-panel border-border-subtle text-text-muted hover:text-text-primary'
-                        }`}
-                      >
-                        <ImageIcon className="w-3.5 h-3.5" />
-                        <span>{art.fileName}</span>
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeStegArtifact(art.fileHash);
-                          }}
-                          className="hover:text-red-400 p-0.5 rounded"
-                        >
-                          <X className="w-3 h-3" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+            {/* Queue body content */}
+            <div className={`overflow-y-auto transition-all duration-300 ease-in-out ${
+              isQueueExpanded ? 'h-40 p-3' : 'h-0 overflow-hidden'
+            }`}>
+              {artifacts.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-center text-text-muted font-mono text-[10px]">
+                  No evidence artifacts loaded. Drag & drop files or click 'Load Files' to begin ingestion.
+                </div>
+              ) : (
+                <div className="overflow-x-auto h-full">
+                  <table className="w-full border-collapse text-left text-[11px] font-mono">
+                    <thead>
+                      <tr className="border-b border-border-subtle text-text-muted uppercase text-[9px] tracking-wider sticky top-0 bg-bg-surface pb-1.5">
+                        <th className="w-8 pb-1.5">
+                          {filteredQueueArtifacts.length > 0 && (
+                            <input 
+                              type="checkbox"
+                              checked={filteredQueueArtifacts.length > 0 && filteredQueueArtifacts.every(art => selectedHashes.has(art.fileHash))}
+                              onChange={() => toggleSelectFilteredArtifacts(filteredQueueArtifacts.map(a => a.fileHash))}
+                              title={filteredQueueArtifacts.length > 0 && filteredQueueArtifacts.every(art => selectedHashes.has(art.fileHash)) ? "Deselect All" : "Select All"}
+                              className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                          )}
+                        </th>
+                        <th className="pb-1.5">ACTIVE ARTIFACT NAME</th>
+                        <th className="pb-1.5">Format</th>
+                        <th className="pb-1.5">File Size</th>
+                        <th className="pb-1.5">Latency</th>
+                        <th className="pb-1.5">Detection</th>
+                        <th className="pb-1.5">Findings</th>
+                        <th className="pb-1.5">Errors</th>
+                        <th className="pb-1.5">Status</th>
+                        <th className="pb-1.5 text-right pr-3">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-subtle/50 text-text-primary">
+                      {filteredQueueArtifacts.length === 0 ? (
+                        <tr>
+                          <td colSpan={10} className="py-4 text-center text-text-muted text-[10px]">
+                            No evidence files matching "{queueFilterText}"
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredQueueArtifacts.map((art) => {
+                        const isChecked = selectedHashes.has(art.fileHash);
+                        const formatSize = (bytes: number) => {
+                          if (bytes === 0) return '0 B';
+                          const k = 1024;
+                          const sizes = ['B', 'KB', 'MB'];
+                          const i = Math.floor(Math.log(bytes) / Math.log(k));
+                          return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+                        };
+                        const formatLatency = (ms?: number) => {
+                          if (ms === undefined || ms === null) return '-';
+                          if (ms < 1) {
+                            return `${Math.round(ms * 1000).toLocaleString()} μs`;
+                          }
+                          return `${ms.toFixed(2)} ms`;
+                        };
+                        return (
+                          <tr 
+                            key={art.fileHash} 
+                            onClick={() => toggleArtifactSelect(art.fileHash)}
+                            className="hover:bg-bg-panel/40 select-none cursor-pointer"
+                          >
+                            <td className="py-2">
+                              <input 
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleArtifactSelect(art.fileHash)}
+                                onClick={(e) => e.stopPropagation()}
+                                className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                              />
+                            </td>
+                            <td className="py-2 max-w-[200px] truncate font-medium" title={art.fileName}>
+                              {art.fileName}
+                            </td>
+                            <td className="py-2 text-[10px] text-text-muted uppercase">{art.artifactType || 'Unknown'}</td>
+                            <td className="py-2 text-text-muted">{formatSize(art.fileSize)}</td>
+                            <td className="py-2 text-text-muted">{formatLatency(art.stats?.durationMs)}</td>
+                            <td className="py-2 text-text-muted text-[10px]">{art.detectionMethod || 'N/A'}</td>
+                            <td className="py-2 text-text-secondary">{art.findings?.length || 0}</td>
+                            <td className="py-2">
+                              <span className={art.errors?.length > 0 ? 'text-red-500' : 'text-text-muted'}>
+                                {art.errors?.length || 0}
+                              </span>
+                            </td>
+                            <td className="py-2">
+                              <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                art.status === 'OK' ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' :
+                                art.status === 'PARTIAL' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                                'bg-red-500/10 text-red-500 border border-red-500/20'
+                              }`}>
+                                {art.status}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right pr-3" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end space-x-1.5">
+                                {/* Info */}
+                                <button
+                                  onClick={() => handleOpenInfo(art)}
+                                  className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
+                                  title="Forensic file information"
+                                >
+                                  <Info className="w-3.5 h-3.5" />
+                                </button>
 
-                {stegArtifacts
-                  .filter((a: any) => !selectedStegHash || a.fileHash === selectedStegHash || stegArtifacts.length === 1)
-                  .map((a: any) => (
-                    <div key={a.fileHash} className="space-y-2">
-                      <div className="flex items-center justify-between font-mono text-xs font-bold text-emerald-400 border-b border-border-subtle pb-1">
-                        <span>{a.fileName} ({(a.fileSize / 1024).toFixed(1)} KB)</span>
-                        <button
-                          onClick={() => removeStegArtifact(a.fileHash)}
-                          className="text-text-muted hover:text-red-400 font-mono text-[10px] font-normal cursor-pointer flex items-center space-x-1"
-                        >
-                          <X className="w-3 h-3" />
-                          <span>Remove</span>
-                        </button>
-                      </div>
-                      <StegVisualizer
-                        stegData={a._stegData}
-                        findings={a.findings || []}
-                      />
-                    </div>
-                  ))
-                }
-              </div>
-            ) : (
-              <div
-                onClick={triggerStegSelect}
-                className="w-full flex-1 min-h-[300px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4 cursor-pointer hover:border-emerald-500/40 transition-all group select-none"
-              >
-                <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-all">
-                  <Eye className="w-7 h-7 text-emerald-400" />
+                                {/* Reparse */}
+                                <button
+                                  onClick={() => handleReparse(art.fileHash)}
+                                  className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 transition-colors cursor-pointer"
+                                  title="Reparse file"
+                                >
+                                  <RotateCw className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Hex Viewer */}
+                                <button
+                                  onClick={() => handleOpenHex(art)}
+                                  className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
+                                  title="View raw hex"
+                                >
+                                  <Binary className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Delete */}
+                                <button 
+                                  onClick={() => removeArtifact(art.fileHash)}
+                                  className="p-1 hover:bg-bg-panel rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
+                                  title="Delete artifact"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      }))}
+                    </tbody>
+                  </table>
                 </div>
-                <div className="space-y-1 font-mono">
-                  <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
-                    No Image Loaded for Steganography Analysis
-                  </h3>
-                  <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                    Drag & drop, browse, or press <kbd className="px-1 py-0.5 rounded bg-bg-base border border-border-subtle text-emerald-400 text-[10px] font-mono mx-1">Ctrl+V</kbd> to paste PNG, JPEG, BMP, or GIF images to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    triggerStegSelect();
-                  }}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
-                >
-                  Select Image File
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          </footer>
+        </div>
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
-        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-all duration-300 ease-in-out will-change-[width] ${
-          isNotesExpanded ? 'w-80 border-border-subtle' : 'w-0 border-transparent overflow-hidden'
+        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-[width] duration-200 ease-out overflow-hidden ${
+          isNotesExpanded ? 'w-80 border-border-subtle' : 'w-0 border-transparent'
         }`}>
           <div className="w-80 h-full flex flex-col overflow-hidden shrink-0">
             {/* Panel Header */}
@@ -1075,9 +1367,6 @@ export default function App() {
                     initialValue={currentFindingMeta.noteText}
                     onSave={(val) => updateNote(selectedFindingId!, val)}
                   />
-                  <div className="text-[10px] text-text-muted text-right">
-                    Saved in local state
-                  </div>
                 </div>
               </div>
             ) : (
@@ -1097,203 +1386,9 @@ export default function App() {
       </div>
     </main>
 
-      {/* 4. EVIDENCE QUEUE (COLLAPSIBLE BOTTOM AREA) */}
-      <footer className="border-t border-border-subtle bg-bg-surface flex flex-col shrink-0 z-10 select-none">
-        
-        {/* Toggle bar / header */}
-        <div 
-          onClick={() => setIsQueueExpanded(!isQueueExpanded)}
-          className="h-10 px-4 flex items-center justify-between border-b border-border-subtle cursor-pointer hover:bg-bg-panel/40 transition-colors"
-        >
-          <div className="flex items-center space-x-2">
-            {isQueueExpanded ? (
-              <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
-            ) : (
-              <ChevronUp className="w-3.5 h-3.5 text-text-muted" />
-            )}
-            <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-primary">
-              Evidence Queue
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted text-[9px] font-mono border border-border-subtle">
-              {artifacts.length} Files Loaded
-            </span>
-            {isParsing && (
-              <span className="flex items-center space-x-1 ml-2 text-[9px] font-mono text-emerald-500 animate-pulse bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
-                <Loader2 className="w-2.5 h-2.5 animate-spin mr-1 text-emerald-500" />
-                <span>PARSING</span>
-              </span>
-            )}
-          </div>
 
-          <div className="flex items-center space-x-3 text-[10px] font-mono text-text-muted" onClick={e => e.stopPropagation()}>
-            {/* Intake browse control */}
-            <button 
-              onClick={triggerFileSelect}
-              className="flex items-center space-x-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel px-2 py-0.5 border border-border-subtle rounded"
-            >
-              <Plus className="w-3 h-3 text-text-muted" />
-              <span>Load Files</span>
-            </button>
 
-            {/* Reparse All control */}
-            {artifacts.length > 0 && (
-              <button 
-                onClick={handleReparseAll}
-                className="flex items-center space-x-1 hover:text-text-primary transition-colors cursor-pointer bg-bg-panel px-2 py-0.5 border border-border-subtle rounded text-emerald-500"
-                title="Reparse all currently loaded evidence files"
-              >
-                <RotateCw className="w-3 h-3 text-emerald-500" />
-                <span>Reparse All</span>
-              </button>
-            )}
 
-            {/* Clear control */}
-            {artifacts.length > 0 && (
-              <button 
-                onClick={handleReset}
-                className="flex items-center space-x-1 text-red-400 hover:text-red-500 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3 h-3 text-red-400" />
-                <span>Clear All</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Queue body content */}
-        <div className={`overflow-y-auto transition-all duration-300 ease-in-out ${
-          isQueueExpanded ? 'h-40 p-3' : 'h-0 overflow-hidden'
-        }`}>
-          {artifacts.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-center text-text-muted font-mono text-[10px]">
-              No evidence artifacts loaded. Drag & drop files or click 'Load Files' to begin ingestion.
-            </div>
-          ) : (
-            <div className="overflow-x-auto h-full">
-              <table className="w-full border-collapse text-left text-[11px] font-mono">
-                <thead>
-                  <tr className="border-b border-border-subtle text-text-muted uppercase text-[9px] tracking-wider sticky top-0 bg-bg-surface pb-1.5">
-                    <th className="w-8 pb-1.5">Active</th>
-                    <th className="pb-1.5">Artifact Name</th>
-                    <th className="pb-1.5">Format</th>
-                    <th className="pb-1.5">File Size</th>
-                    <th className="pb-1.5">Latency</th>
-                    <th className="pb-1.5">Detection</th>
-                    <th className="pb-1.5">Findings</th>
-                    <th className="pb-1.5">Errors</th>
-                    <th className="pb-1.5">Status</th>
-                    <th className="w-12 pb-1.5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle/50 text-text-primary">
-                  {artifacts.map((art) => {
-                    const isChecked = selectedHashes.has(art.fileHash);
-                    const formatSize = (bytes: number) => {
-                      if (bytes === 0) return '0 B';
-                      const k = 1024;
-                      const sizes = ['B', 'KB', 'MB'];
-                      const i = Math.floor(Math.log(bytes) / Math.log(k));
-                      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-                    };
-                    const formatLatency = (ms?: number) => {
-                      if (ms === undefined || ms === null) return '-';
-                      if (ms < 1) {
-                        return `${Math.round(ms * 1000).toLocaleString()} μs`;
-                      }
-                      return `${ms.toFixed(2)} ms`;
-                    };
-                    return (
-                      <tr 
-                        key={art.fileHash} 
-                        onClick={() => toggleArtifactSelect(art.fileHash)}
-                        className="hover:bg-bg-panel/40 select-none cursor-pointer"
-                      >
-                        <td className="py-2">
-                          <input 
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => toggleArtifactSelect(art.fileHash)}
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                          />
-                        </td>
-                        <td className="py-2 max-w-[200px] truncate font-medium" title={art.fileName}>
-                          {art.fileName}
-                        </td>
-                        <td className="py-2 text-[10px] text-text-muted uppercase">{art.artifactType || 'Unknown'}</td>
-                        <td className="py-2 text-text-muted">{formatSize(art.fileSize)}</td>
-                        <td className="py-2 text-text-muted">{formatLatency(art.stats?.durationMs)}</td>
-                        <td className="py-2 text-text-muted text-[10px]">{art.detectionMethod || 'N/A'}</td>
-                        <td className="py-2 text-text-secondary">{art.findings?.length || 0}</td>
-                        <td className="py-2">
-                          <span className={art.errors?.length > 0 ? 'text-red-500' : 'text-text-muted'}>
-                            {art.errors?.length || 0}
-                          </span>
-                        </td>
-                        <td className="py-2">
-                          <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                            art.status === 'OK' ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' :
-                            art.status === 'PARTIAL' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
-                            'bg-red-500/10 text-red-500 border border-red-500/20'
-                          }`}>
-                            {art.status}
-                          </span>
-                        </td>
-                        <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-end space-x-1.5">
-                            {/* Info */}
-                            <button
-                              onClick={() => handleOpenInfo(art)}
-                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
-                              title="Forensic file information"
-                            >
-                              <Info className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Reparse */}
-                            <button
-                              onClick={() => handleReparse(art.fileHash)}
-                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 transition-colors cursor-pointer"
-                              title="Reparse file"
-                            >
-                              <RotateCw className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Hex Viewer */}
-                            <button
-                              onClick={() => handleOpenHex(art)}
-                              className="p-1 hover:bg-bg-panel rounded text-text-muted hover:text-indigo-400 transition-colors cursor-pointer"
-                              title="View raw hex"
-                            >
-                              <Binary className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Delete */}
-                            <button 
-                              onClick={() => removeArtifact(art.fileHash)}
-                              className="p-1 hover:bg-bg-panel rounded text-red-400 hover:text-red-500 transition-colors cursor-pointer"
-                              title="Delete artifact"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </footer>
-
-      {/* Global circular loading spinner in bottom-right corner when parsing is active */}
-      {isParsing && (
-        <div className="fixed bottom-14 right-4 bg-bg-surface/90 border border-border-subtle p-2.5 rounded-full shadow-2xl flex items-center justify-center z-50 animate-pulse">
-          <Loader2 className="w-4 h-4 text-emerald-500 animate-spin" />
-        </div>
-      )}
 
       {/* Drag & Drop Visual Overlay */}
       <DropOverlay isDragging={isDragging} />
