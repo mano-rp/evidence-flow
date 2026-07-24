@@ -8,6 +8,7 @@
     "test:prefetch": "node test/test-prefetch.mjs",
     "test:mitre": "npx tsx test/test-mitre-recommendations.mjs",
     "test:analysis": "npx tsx test/test-analysis-service.mjs",
+    "test:stats": "npx tsx test/test-statistics-view.mjs",
     "fetch:mitre": "node scripts/fetch-mitre-data.mjs",
     "build:mitre": "node scripts/build-mitre-db.mjs",
     "test:steg": "node test/test-steg.mjs"
