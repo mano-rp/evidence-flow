@@ -1252,8 +1252,8 @@ export default function App() {
         </div>
 
         {/* 3. RIGHT INSPECTOR / NOTES DRAWER */}
-        <div className={`border-l bg-bg-surface flex flex-col z-10 shrink-0 transition-all duration-300 ease-in-out will-change-[width] ${
-          isNotesExpanded ? 'w-80 border-border-subtle' : 'w-0 border-transparent overflow-hidden'
+        <div className={`absolute top-0 right-0 bottom-0 w-80 bg-bg-surface border-l flex flex-col z-30 shadow-2xl transition-transform duration-200 ease-out transform will-change-transform ${
+          isNotesExpanded ? 'translate-x-0 border-border-subtle' : 'translate-x-full border-transparent pointer-events-none'
         }`}>
           <div className="w-80 h-full flex flex-col overflow-hidden shrink-0">
             {/* Panel Header */}
