@@ -47,6 +47,15 @@ import { HexViewerModal } from './components/HexViewerModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
+import { AdvancedFilterDropdown, type AdvancedFilterState } from './components/AdvancedFilterDropdown';
+
+const INITIAL_FILTER_STATE: AdvancedFilterState = {
+  recommendedMitre: false,
+  attachedMitre: false,
+  hasTimestamp: false,
+  hasNotes: false,
+  starredOnly: false,
+};
 
 export default function App() {
   const onImageDetected = useCallback(() => {
@@ -95,6 +104,7 @@ export default function App() {
     metadata: analystMetadata,
     getMetadata,
     updateNote,
+    toggleStar,
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
@@ -231,8 +241,36 @@ export default function App() {
 
   const [filterText, setFilterText] = useState('');
   const debouncedFilterText = useDebouncedValue(filterText, 150);
+  const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterState>(INITIAL_FILTER_STATE);
 
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
+    const rowKey = getFindingId(finding);
+    const meta = analystMetadata[rowKey];
+    const attachedTechs = meta?.mitreTechniques || [];
+
+    // Advanced Filters evaluation
+    if (advancedFilters.recommendedMitre) {
+      const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+      if (recs.length === 0) return false;
+    }
+
+    if (advancedFilters.attachedMitre) {
+      if (attachedTechs.length === 0) return false;
+    }
+
+    if (advancedFilters.hasTimestamp) {
+      const ts = finding.timestamp;
+      if (ts === null || ts === undefined || ts === '' || ts === '-') return false;
+    }
+
+    if (advancedFilters.hasNotes) {
+      if (!meta?.noteText || meta.noteText.trim().length === 0) return false;
+    }
+
+    if (advancedFilters.starredOnly) {
+      if (!meta?.starred) return false;
+    }
+
     if (!debouncedFilterText) return true;
     const query = debouncedFilterText.toLowerCase().trim();
     
@@ -245,8 +283,6 @@ export default function App() {
     const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
 
     // MITRE ATT&CK Attached Tag Filtering
-    const rowKey = getFindingId(finding);
-    const meta = analystMetadata[rowKey];
     let mitreMatch = false;
 
     if (meta && meta.mitreTechniques && meta.mitreTechniques.length > 0) {
@@ -279,7 +315,7 @@ export default function App() {
       offsetLenStr.includes(query) ||
       mitreMatch
     );
-  }), [combinedFindings, debouncedFilterText, analystMetadata]);
+  }), [combinedFindings, debouncedFilterText, analystMetadata, advancedFilters]);
 
   // View-scoped filtered findings state
   const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
@@ -729,6 +765,11 @@ export default function App() {
                     </button>
                   </div>
 
+                  <AdvancedFilterDropdown 
+                    filters={advancedFilters}
+                    onFilterChange={setAdvancedFilters}
+                  />
+
                   <div className="text-xs text-text-muted">
                     Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
                   </div>
@@ -807,6 +848,7 @@ export default function App() {
                       onOpenMitrePicker={handleOpenMitrePicker}
                       onAttachTechnique={attachTechnique}
                       onDetachTechnique={detachTechnique}
+                      onToggleStar={toggleStar}
                     />
                   </div>
                 ) : (

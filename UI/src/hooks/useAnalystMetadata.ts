@@ -3,6 +3,7 @@ import { useState, useCallback } from 'react';
 export interface AnalystFindingMetadata {
   noteText: string;
   mitreTechniques: string[]; // Array of attached ATT&CK technique IDs (e.g. ["T1204.002", "T1059.001"])
+  starred?: boolean;
 }
 
 export function useAnalystMetadata() {
@@ -18,6 +19,20 @@ export function useAnalystMetadata() {
       return {
         ...prev,
         [findingId]: { ...existing, noteText }
+      };
+    });
+  }, []);
+
+  const toggleStar = useCallback((findingId: string) => {
+    if (!findingId) return;
+    setMetadata(prev => {
+      const existing = prev[findingId] || { noteText: '', mitreTechniques: [] };
+      return {
+        ...prev,
+        [findingId]: {
+          ...existing,
+          starred: !existing.starred
+        }
       };
     });
   }, []);
@@ -68,6 +83,7 @@ export function useAnalystMetadata() {
     metadata,
     getMetadata,
     updateNote,
+    toggleStar,
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
