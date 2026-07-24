@@ -48,6 +48,7 @@ import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { ReportConfigModal } from './components/ReportConfigModal';
 import { ReportPreviewModal } from './components/ReportPreviewModal';
+import { CaseSettingsModal } from './components/CaseSettingsModal';
 import { type ReportConfig, type ReportType } from './services/reportService';
 import { generateReportDocument, type ReportDocument } from './services/reportGenerator';
 import { deriveWorkspaceAnalysis } from './services/analysisService';
@@ -213,6 +214,7 @@ export default function App() {
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [isReportConfigOpen, setIsReportConfigOpen] = useState(false);
+  const [isCaseSettingsOpen, setIsCaseSettingsOpen] = useState(false);
   const [isReportPreviewOpen, setIsReportPreviewOpen] = useState(false);
   const [reportConfigType, setReportConfigType] = useState<ReportType>('OVERALL_INVESTIGATION');
   const [activeReportConfig, setActiveReportConfig] = useState<ReportConfig | null>(null);
@@ -681,13 +683,17 @@ export default function App() {
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
         {/* Brand Header */}
         <button
+          type="button"
           onClick={closeCase}
           title="Return to Home Screen"
-          className="group flex items-center space-x-2 cursor-pointer transition-all duration-150"
+          className="group flex items-center space-x-2 cursor-pointer select-none"
         >
-          <Activity className="w-4.5 h-4.5 text-emerald-500 group-hover:scale-110 transition-transform shrink-0" />
-          <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider text-text-primary group-hover:text-emerald-400 transition-colors">
-            EvidenceFlow
+          <Activity className="w-4.5 h-4.5 text-emerald-500 shrink-0" />
+          <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider">
+            <span className="text-text-primary group-hover:text-emerald-400 transition-colors duration-200">
+              EVIDENCE
+            </span>
+            <span className="text-emerald-400">FLOW</span>
           </h1>
         </button>
 
@@ -896,7 +902,7 @@ export default function App() {
             isCollapsed={isCasePanelCollapsed}
             onToggleCollapse={() => setIsCasePanelCollapsed(prev => !prev)}
             onSaveTemporaryAsCase={saveTemporaryAsCase}
-            onUpdateMetadata={updateCaseMetadata}
+            onOpenSettings={() => setIsCaseSettingsOpen(true)}
             onOpenFileSelect={triggerFileSelect}
           />
         </div>
@@ -1636,6 +1642,14 @@ export default function App() {
         }}
         onSelectFinding={handleSelectFinding}
         onFocusInspector={handleFocusInspector}
+      />
+
+      {/* Case Settings Modal */}
+      <CaseSettingsModal
+        isOpen={isCaseSettingsOpen}
+        onClose={() => setIsCaseSettingsOpen(false)}
+        currentCase={currentCase}
+        onUpdateMetadata={updateCaseMetadata}
       />
     </div>
   );

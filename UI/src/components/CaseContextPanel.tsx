@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -7,10 +7,9 @@ import {
   Zap,
   Save,
   Settings,
-  X,
   Plus,
 } from 'lucide-react';
-import type { EFCase, CaseMetadata, CaseStatus } from '../types/case';
+import type { EFCase, CaseStatus } from '../types/case';
 import { deriveWorkspaceAnalysis } from '../services/analysisService';
 
 interface CaseContextPanelProps {
@@ -18,7 +17,7 @@ interface CaseContextPanelProps {
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   onSaveTemporaryAsCase: () => void;
-  onUpdateMetadata: (updates: Partial<CaseMetadata>) => void;
+  onOpenSettings?: () => void;
   onOpenFileSelect?: () => void;
 }
 
@@ -27,14 +26,9 @@ export function CaseContextPanel({
   isCollapsed,
   onToggleCollapse,
   onSaveTemporaryAsCase,
-  onUpdateMetadata,
+  onOpenSettings,
   onOpenFileSelect,
 }: CaseContextPanelProps) {
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [editName, setEditName] = useState(currentCase.metadata.name);
-  const [editInvestigator, setEditInvestigator] = useState(currentCase.metadata.investigator || '');
-  const [editDescription, setEditDescription] = useState(currentCase.metadata.description || '');
-  const [editStatus, setEditStatus] = useState<CaseStatus>(currentCase.metadata.status);
   const [isEvidenceExpanded, setIsEvidenceExpanded] = useState(true);
 
   // Derive quantitative metrics from the case state (memoized for performance)
@@ -53,17 +47,6 @@ export function CaseContextPanel({
   const noteCount = analysis.analyst.annotatedFindingsCount;
   const starredCount = analysis.analyst.starredFindingsCount;
   const highSignalCount = analysis.highSignalQueue.length;
-
-  const handleSettingsSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateMetadata({
-      name: editName.trim() || currentCase.metadata.name,
-      investigator: editInvestigator.trim(),
-      description: editDescription.trim(),
-      status: editStatus,
-    });
-    setIsSettingsOpen(false);
-  };
 
   const getStatusBadge = (statusVal: CaseStatus) => {
     switch (statusVal) {
@@ -131,13 +114,7 @@ export function CaseContextPanel({
 
         <div className="flex items-center gap-1">
           <button
-            onClick={() => {
-              setEditName(currentCase.metadata.name);
-              setEditInvestigator(currentCase.metadata.investigator || '');
-              setEditDescription(currentCase.metadata.description || '');
-              setEditStatus(currentCase.metadata.status);
-              setIsSettingsOpen(true);
-            }}
+            onClick={onOpenSettings}
             className="p-1 rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
             title="Case Settings"
           >
@@ -286,90 +263,6 @@ export function CaseContextPanel({
         )}
       </div>
 
-      {/* Settings Modal */}
-      {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-bg-surface border border-border-subtle rounded-lg w-full max-w-sm p-5 space-y-4 shadow-2xl animate-fade-in font-mono text-xs text-text-primary">
-            <div className="flex items-center justify-between border-b border-border-subtle pb-2">
-              <div className="flex items-center gap-2">
-                <Settings className="w-4 h-4 text-emerald-400" />
-                <span className="text-xs uppercase font-bold text-text-primary tracking-wider">
-                  Case Settings
-                </span>
-              </div>
-              <button
-                onClick={() => setIsSettingsOpen(false)}
-                className="text-text-muted hover:text-text-primary p-0.5 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSettingsSubmit} className="space-y-3">
-              <div className="space-y-1">
-                <label className="block text-text-muted">Case Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={editName}
-                  onChange={e => setEditName(e.target.value)}
-                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary placeholder-text-muted focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-text-muted">Investigator</label>
-                <input
-                  type="text"
-                  value={editInvestigator}
-                  onChange={e => setEditInvestigator(e.target.value)}
-                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary placeholder-text-muted focus:outline-none focus:border-emerald-500"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-text-muted">Status</label>
-                <select
-                  value={editStatus}
-                  onChange={e => setEditStatus(e.target.value as CaseStatus)}
-                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="active">Active</option>
-                  <option value="draft">Draft</option>
-                  <option value="completed">Completed</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-text-muted">Scope Notes</label>
-                <textarea
-                  rows={3}
-                  value={editDescription}
-                  onChange={e => setEditDescription(e.target.value)}
-                  className="w-full bg-bg-base border border-border-subtle rounded px-2.5 py-1.5 text-text-primary placeholder-text-muted focus:outline-none focus:border-emerald-500 resize-none"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-border-subtle">
-                <button
-                  type="button"
-                  onClick={() => setIsSettingsOpen(false)}
-                  className="px-3 py-1 rounded bg-bg-panel text-text-muted hover:text-text-primary cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-3.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold cursor-pointer"
-                >
-                  Save Settings
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </aside>
   );
 }
