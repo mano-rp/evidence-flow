@@ -23,6 +23,7 @@ interface DensityViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[]; starred?: boolean }>;
   getMetadata?: (id: string) => { noteText: string; mitreTechniques: string[] };
   isActive?: boolean;
@@ -46,14 +47,18 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
+  onFocusInspector,
   analystMetadata,
   getMetadata,
   isActive = true,
 }) => {
-  const getMeta = getMetadata || (() => DENSITY_EMPTY_META);
-  if (!isActive) {
-    return <div className="w-full h-full bg-bg-base" />;
+  const activeSelectedIdRef = useRef(selectedFindingId);
+  if (isActive) {
+    activeSelectedIdRef.current = selectedFindingId;
   }
+  const effectiveSelectedId = isActive ? selectedFindingId : activeSelectedIdRef.current;
+
+  const getMeta = getMetadata || (() => DENSITY_EMPTY_META);
 
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
@@ -81,14 +86,30 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const hoveredBucketRef = useRef<any | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
-  // Derive activity density data — does NOT depend on metadata object reference;
-  // MITRE bucket aggregation reads from analystMetadata at derivation time only.
-  const densityData = useMemo(() => {
-    return deriveActivityDensity(findings, analystMetadata || {}, {
+  // Bucket geometry and finding order are independent of analyst metadata. Keep
+  // this expensive derivation stable while notes/tags are being edited.
+  const baseDensityData = useMemo(() => {
+    return deriveActivityDensity(findings, {}, {
       resolutionOverride,
       artifactFilter: selectedArtifactFilter,
     });
-  }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
+  }, [findings, resolutionOverride, selectedArtifactFilter]);
+
+  // Refresh only the lightweight MITRE badge data when analyst metadata changes.
+  const densityData = useMemo(() => {
+    if (!analystMetadata || baseDensityData.buckets.length === 0) return baseDensityData;
+
+    const buckets = baseDensityData.buckets.map(bucket => {
+      const techniques = new Set<string>();
+      bucket.findings.forEach(finding => {
+        const meta = analystMetadata[getFindingId(finding)];
+        meta?.mitreTechniques.forEach(techniqueId => techniques.add(techniqueId));
+      });
+      return { ...bucket, mitreTechniques: Array.from(techniques) };
+    });
+
+    return { ...baseDensityData, buckets };
+  }, [baseDensityData, analystMetadata]);
 
   // Overall dataset range bounds
   const totalMinMs = useMemo(() => {
@@ -105,16 +126,16 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
   const totalSpan = useMemo(() => Math.max(totalMaxMs - totalMinMs, 1000), [totalMinMs, totalMaxMs]);
 
-  // Initialize View Range when dataset loads
+  // Always initialize a new dataset at the full padded range. Keeping an old
+  // range here makes the UI report 1x while the graph is still positioned on
+  // the previous dataset's viewport.
   useEffect(() => {
-    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
-      const min = densityData.timeRange.minMs;
-      const max = densityData.timeRange.maxMs;
-      const span = max - min || 86400000;
-      const pad = span * 0.05;
-      setViewRange(prev => prev ? prev : { minMs: min - pad, maxMs: max + pad });
+    if (densityData.timeRange.minMs !== null && densityData.timeRange.maxMs !== null) {
+      setViewRange({ minMs: totalMinMs, maxMs: totalMaxMs });
+    } else {
+      setViewRange(null);
     }
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
+  }, [findings, selectedArtifactFilter, resolutionOverride, densityData.timeRange.minMs, densityData.timeRange.maxMs, totalMinMs, totalMaxMs]);
 
   const activeViewRange = useMemo(() => {
     return viewRange || { minMs: totalMinMs, maxMs: totalMaxMs };
@@ -286,6 +307,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
   // High-DPI 60FPS Canvas 2D Render Loop
   useEffect(() => {
+    if (!isActive) return;
     const canvas = canvasRef.current;
     if (!canvas || !containerRef.current) return;
 
@@ -371,7 +393,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
         ctx.fillText('🛡️', x + bucketW / 2, Math.max(y - 6, 12));
       }
     });
-  }, [densityData, activeViewRange, selectedBucket, hoveredBucket]);
+  }, [densityData, activeViewRange, selectedBucket, hoveredBucket, isActive]);
 
   // Mouse Move over Canvas to Detect Hovered Bucket
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -673,14 +695,20 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               ) : (
                 selectedBucket.findings.map((finding) => {
                   const eventId = getFindingId(finding);
-                  const isSelected = selectedFindingId === eventId;
+                  const isSelected = effectiveSelectedId === eventId;
                   const artType = (finding.artifactType || 'UNKNOWN').toUpperCase();
                   const meta = analystMetadata ? (analystMetadata[eventId] || DENSITY_EMPTY_META) : getMeta(eventId);
 
                   return (
                     <div
                       key={eventId}
-                      onClick={() => onSelectFinding?.(eventId, finding)}
+                      onClick={() => {
+                        if (onFocusInspector) {
+                          onFocusInspector(eventId, finding);
+                        } else {
+                          onSelectFinding?.(eventId, finding);
+                        }
+                      }}
                       className={`p-3 rounded-lg border transition-all cursor-pointer select-text ${
                         isSelected
                           ? 'bg-bg-selected border-border-selected shadow-md ring-1 ring-indigo-500/30'
@@ -764,12 +792,18 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           ) : (
             densityData.undatedFindings.map((finding, idx) => {
               const eventId = getFindingId(finding);
-              const isSelected = selectedFindingId === eventId;
+              const isSelected = effectiveSelectedId === eventId;
 
               return (
                 <div
                   key={`${eventId}-${idx}`}
-                  onClick={() => onSelectFinding?.(eventId, finding)}
+                  onClick={() => {
+                    if (onFocusInspector) {
+                      onFocusInspector(eventId, finding);
+                    } else {
+                      onSelectFinding?.(eventId, finding);
+                    }
+                  }}
                   className={`py-2 px-2 rounded flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     isSelected ? 'bg-bg-selected' : 'hover:bg-bg-panel/50'
                   }`}
