@@ -1123,7 +1123,7 @@ export default function App() {
                         <th className="pb-1.5">Findings</th>
                         <th className="pb-1.5">Errors</th>
                         <th className="pb-1.5">Status</th>
-                        <th className="w-12 pb-1.5 text-right">Action</th>
+                        <th className="pb-1.5 text-left">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle/50 text-text-primary">
@@ -1187,8 +1187,8 @@ export default function App() {
                                 {art.status}
                               </span>
                             </td>
-                            <td className="py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end space-x-1.5">
+                            <td className="py-2 text-left" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-start space-x-1.5">
                                 {/* Info */}
                                 <button
                                   onClick={() => handleOpenInfo(art)}
