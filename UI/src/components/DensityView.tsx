@@ -216,18 +216,18 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
   }, [currentFilteredFindings, onFilteredFindingsChange]);
 
-  const getArtifactColor = (type: string) => {
+  const getArtifactFill = (type: string) => {
     switch (type) {
       case 'LNK':
-        return 'bg-emerald-500';
+        return '#10b981';
       case 'PREFETCH':
-        return 'bg-amber-500';
+        return '#f59e0b';
       case 'EVTX':
-        return 'bg-indigo-500';
+        return '#6366f1';
       case 'REGISTRY':
-        return 'bg-purple-500';
+        return '#a855f7';
       default:
-        return 'bg-sky-500';
+        return '#0ea5e9';
     }
   };
 
@@ -401,64 +401,92 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
-              {/* GPU Hardware-Accelerated ScaleX Inner Layer */}
+              {/* GPU Hardware-Accelerated ScaleX Inner Layer with Crisp Edge Vector Rendering */}
               <div 
                 style={{
                   transformOrigin: `${zoomOriginX}px 50%`,
                   transform: `scaleX(${zoomScale}) translateX(${panOffset}px)`,
                 }}
-                className="w-full h-full p-3 flex items-end gap-1.5 transition-transform duration-75 ease-out will-change-transform"
+                className="w-full h-full p-3 flex items-end gap-1.5 transition-transform duration-75 ease-out will-change-transform [image-rendering:pixelated]"
               >
-                {densityData.buckets.map((bucket) => {
-                  const isSelected = selectedBucket?.bucketId === bucket.bucketId;
-                  const hasMitre = bucket.mitreTechniques.length > 0;
-                  const tooltipHint = `${bucket.label} — ${bucket.totalCount} finding${bucket.totalCount !== 1 ? 's' : ''}${
-                    hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
-                  }`;
+                <svg 
+                  className="w-full h-full overflow-visible"
+                  style={{ shapeRendering: 'crispEdges' }}
+                >
+                  {densityData.buckets.map((bucket, index) => {
+                    const isSelected = selectedBucket?.bucketId === bucket.bucketId;
+                    const hasMitre = bucket.mitreTechniques.length > 0;
+                    const tooltipHint = `${bucket.label} — ${bucket.totalCount} finding${bucket.totalCount !== 1 ? 's' : ''}${
+                      hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
+                    }`;
+
+                    const totalBuckets = Math.max(densityData.buckets.length, 1);
+                    // Calculate exact vector width percent
+                    const bucketWidthPercent = 100 / totalBuckets;
+                    const xPercent = index * bucketWidthPercent;
+                    const heightPercent = Math.max(bucket.densityRatio * 90, bucket.totalCount > 0 ? 8 : 2);
+                    const yPercent = 100 - heightPercent;
 
                     return (
-                      <div
-                        key={bucket.bucketId}
+                      <g 
+                        key={bucket.bucketId} 
                         onClick={() => setSelectedBucketId(bucket.bucketId)}
-                        title={tooltipHint}
-                        style={{ minWidth: '12px' }}
-                        className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer relative transition-all"
+                        className="cursor-pointer group"
                       >
-                    {/* MITRE Indicator Icon */}
-                    {hasMitre && (
-                      <div className="mb-1 text-[9px] font-mono text-amber-400 font-bold animate-pulse">
-                        🛡️
-                      </div>
-                    )}
+                        <title>{tooltipHint}</title>
 
-                    {/* Stacked Vertical Density Bar */}
-                    <div
-                      style={{ height: `${Math.max(bucket.densityRatio * 100, bucket.totalCount > 0 ? 10 : 3)}%` }}
-                      className={`w-full rounded-t-xs transition-all duration-150 flex flex-col-reverse overflow-hidden ${
-                        isSelected
-                          ? 'ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/20'
-                          : 'opacity-85 hover:opacity-100 hover:ring-1 hover:ring-indigo-400'
-                      }`}
-                    >
-                      {bucket.totalCount === 0 ? (
-                        <div className="w-full h-full bg-border-subtle/30" />
-                      ) : (
-                        Object.entries(bucket.artifactCounts).map(([artType, count]) => {
-                          const segmentHeightPercent = (count / bucket.totalCount) * 100;
-                          return (
-                            <div
-                              key={artType}
-                              style={{ height: `${segmentHeightPercent}%` }}
-                              className={`w-full ${getArtifactColor(artType)} border-t border-bg-base/30`}
-                              title={`${artType}: ${count} finding${count !== 1 ? 's' : ''} (${bucket.label})`}
-                            />
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                  );
-                })}
+                        {/* MITRE Indicator Icon */}
+                        {hasMitre && (
+                          <text 
+                            x={`${xPercent + bucketWidthPercent / 2}%`} 
+                            y={`${yPercent - 4}%`} 
+                            textAnchor="middle" 
+                            className="fill-amber-400 text-[10px] font-mono font-bold"
+                          >
+                            🛡️
+                          </text>
+                        )}
+
+                        {/* Vector Histogram Bar Rectangle (Stacked Artifact Fills) */}
+                        {bucket.totalCount === 0 ? (
+                          <rect
+                            x={`${xPercent + 0.2}%`}
+                            y={`${yPercent}%`}
+                            width={`${Math.max(bucketWidthPercent - 0.4, 0.2)}%`}
+                            height={`${heightPercent}%`}
+                            rx="1"
+                            ry="1"
+                            shapeRendering="crispEdges"
+                            className="fill-border-subtle/30 hover:fill-border-subtle/50"
+                          />
+                        ) : (
+                          <g>
+                            {Object.entries(bucket.artifactCounts).reduce<{ elements: React.ReactNode[]; currentY: number }>((acc, [artType, count]) => {
+                              const segmentHeightPercent = (count / bucket.totalCount) * heightPercent;
+                              const segY = acc.currentY - segmentHeightPercent;
+                              acc.elements.push(
+                                <rect
+                                  key={artType}
+                                  x={`${xPercent + 0.2}%`}
+                                  y={`${segY}%`}
+                                  width={`${Math.max(bucketWidthPercent - 0.4, 0.2)}%`}
+                                  height={`${segmentHeightPercent}%`}
+                                  fill={getArtifactFill(artType)}
+                                  stroke={isSelected ? '#6ee7b7' : '#059669'}
+                                  strokeWidth="0.5"
+                                  shapeRendering="crispEdges"
+                                  className="transition-all duration-150 opacity-90 hover:opacity-100"
+                                />
+                              );
+                              acc.currentY = segY;
+                              return acc;
+                            }, { elements: [], currentY: 100 }).elements}
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
               </div>
             </div>
 
