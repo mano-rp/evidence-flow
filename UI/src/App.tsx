@@ -27,7 +27,6 @@ import {
   Eye,
   BarChart3,
   Image as ImageIcon,
-  Home,
   Save,
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
@@ -680,47 +679,38 @@ export default function App() {
 
       {/* 1. TOP NAVBAR / HEADER */}
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
-        {/* Brand & Case Context Header */}
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={closeCase}
-            className="p-1.5 rounded-lg bg-bg-panel hover:bg-bg-surface text-text-muted hover:text-text-primary border border-border-subtle transition-colors flex items-center gap-1.5 text-xs font-mono cursor-pointer"
-            title="Return to Home Screen"
-          >
-            <Home className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Home</span>
-          </button>
-
-          <div className="w-px h-4 bg-border-subtle"></div>
-
-          <div className="flex items-center space-x-2">
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
-              <Activity className="w-4 h-4 text-emerald-500" />
-            </div>
-            <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider text-text-primary">
-              EvidenceFlow
-            </h1>
+        {/* Brand Header */}
+        <button
+          onClick={closeCase}
+          title="Return to Home Screen"
+          className="group flex items-center space-x-2 cursor-pointer transition-all duration-150"
+        >
+          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:border-emerald-500/60 transition-colors">
+            <Activity className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
           </div>
+          <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider text-text-primary group-hover:text-emerald-400 transition-colors">
+            EvidenceFlow
+          </h1>
+        </button>
 
-          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-xs font-mono">
-            <span className="text-text-primary font-bold truncate max-w-[150px]" title={currentCase.metadata.name}>
-              {currentCase.metadata.name}
+        <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-xs font-mono">
+          <span className="text-text-primary font-bold truncate max-w-[150px]" title={currentCase.metadata.name}>
+            {currentCase.metadata.name}
+          </span>
+          {currentCase.isTemporary ? (
+            <button
+              onClick={() => saveTemporaryAsCase()}
+              className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold transition-all shadow-xs cursor-pointer"
+              title="Save temporary investigation as persistent Case"
+            >
+              <Save className="w-3 h-3" />
+              Save as Case
+            </button>
+          ) : (
+            <span className="text-[10px] text-emerald-400 border border-emerald-800/60 bg-emerald-950/60 px-1.5 py-0.2 rounded">
+              Saved Case
             </span>
-            {currentCase.isTemporary ? (
-              <button
-                onClick={() => saveTemporaryAsCase()}
-                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold transition-all shadow-xs cursor-pointer"
-                title="Save temporary investigation as persistent Case"
-              >
-                <Save className="w-3 h-3" />
-                Save as Case
-              </button>
-            ) : (
-              <span className="text-[10px] text-emerald-400 border border-emerald-800/60 bg-emerald-950/60 px-1.5 py-0.2 rounded">
-                Saved Case
-              </span>
-            )}
-          </div>
+          )}
         </div>
 
         {/* Center: View Switcher */}
