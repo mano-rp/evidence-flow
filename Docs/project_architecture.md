@@ -628,6 +628,19 @@ The Statistics & Forensic Reporting milestone is fully integrated across all Evi
 3. **Publication-Grade Print Output (`reportExporter.ts`):**
    - `@media print` CSS rules enforce 15mm margins, high-contrast 11pt typography on white paper backgrounds, `page-break-after: avoid` on headings, and `page-break-inside: avoid` on sections and finding rows.
 
+---
+
+## 36. Statistics View Visual & UX Refinement Architecture
+
+### Visual System & UX Enhancements (`StatisticsView.tsx`)
+1. **Restrained Emerald Theme:** Aligned Statistics View header, derivation badges, executive summary cards, and action buttons with EvidenceFlow's signature emerald (`emerald-500` / `emerald-400` / `emerald-600`) terminal identity. Reserved secondary semantic colors (`amber-400`, `rose-400`, `purple-400`) exclusively for priority tiers, warnings, and confidence levels.
+2. **Report Entry-Point Refinement:** Removed the decorative icon adjacent to the "Generate Forensic Report" header action button while preserving full button functionality and configuration modal triggering.
+3. **Collapsible Analytical Sections:**
+   - **Prioritized High-Signal Findings Attention Queue:** Implemented expandable/collapsible toggle control with a summary badge (`X Prioritized Findings`).
+   - **Deterministic Cross-Artifact Context & Correlations:** Implemented expandable/collapsible toggle control with a summary badge (`Y Correlations`).
+4. **Preserved Inspector Synchronization:** All finding selection handlers, Inspector drawer focus triggers (`onSelectFinding`, `onFocusInspector`), and MITRE recommendation accept/detach actions remain fully active and synchronized across collapsed/expanded section states.
+
+
 
 
 
