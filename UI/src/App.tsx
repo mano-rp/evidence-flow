@@ -1137,7 +1137,7 @@ export default function App() {
                         <th className="pb-1.5">Findings</th>
                         <th className="pb-1.5">Errors</th>
                         <th className="pb-1.5">Status</th>
-                        <th className="pb-1.5 text-left pr-3">Action</th>
+                        <th className="pb-1.5 text-right pr-3">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-subtle/50 text-text-primary">
