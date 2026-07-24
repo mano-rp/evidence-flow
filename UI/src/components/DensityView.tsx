@@ -369,7 +369,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           </div>
         ) : (
           <div className="relative">
-            {/* Chart Grid Lines & Columns Container */}
+            {/* Chart Grid Lines & Columns Container (Dedicated Scrollbar Space) */}
             <div 
               ref={chartScrollRef}
               onWheel={handleWheel}
@@ -377,7 +377,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               onMouseMove={handleMouseMove}
               onMouseUp={handleMouseUp}
               onMouseLeave={handleMouseUp}
-              className={`h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-auto select-none transition-all ${
+              className={`h-48 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-scroll select-none transition-all scrollbar-thin scrollbar-thumb-border-active/60 scrollbar-track-bg-panel/20 ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
