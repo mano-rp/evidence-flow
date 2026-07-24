@@ -27,9 +27,14 @@ import {
   Eye,
   BarChart3,
   Image as ImageIcon,
+  Home,
+  Save,
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
+import { useCaseContext } from './hooks/useCaseContext';
+import { HomeScreen } from './components/HomeScreen';
+import { CaseContextPanel } from './components/CaseContextPanel';
 import { useKeyboardShortcuts, type ShortcutHandlerMap } from './hooks/useKeyboardShortcuts';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
@@ -124,6 +129,7 @@ export default function App() {
     removeArtifact,
     handleReparse,
     handleReparseAll,
+    restoreWorkspace,
   } = useArtifactParser(onImageDetected);
 
   // Analyst Metadata (Notes & MITRE ATT&CK Associations)
@@ -135,7 +141,64 @@ export default function App() {
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
+    restoreMetadata,
   } = useAnalystMetadata();
+
+  // Case context lifecycle & storage
+  const {
+    currentCase,
+    recentCases,
+    isLoadingCases,
+    startNewCase,
+    startTemporaryInvestigation,
+    loadCase,
+    closeCase,
+    saveTemporaryAsCase,
+    deleteCase,
+    updateMetadata: updateCaseMetadata,
+    syncWorkbenchState,
+  } = useCaseContext();
+
+  const [isCasePanelCollapsed, setIsCasePanelCollapsed] = useState(false);
+  const activeCaseIdRef = useRef<string | null>(null);
+
+  // Synchronize case data when active case changes (e.g. opened or created)
+  useEffect(() => {
+    if (!currentCase) {
+      activeCaseIdRef.current = null;
+      resetArtifacts();
+      resetAllMetadata();
+      return;
+    }
+
+    if (activeCaseIdRef.current !== currentCase.metadata.id) {
+      activeCaseIdRef.current = currentCase.metadata.id;
+      if (currentCase.findingsData) {
+        restoreWorkspace(
+          currentCase.findingsData.artifacts || [],
+          currentCase.findingsData.selectedHashes || [],
+          currentCase.findingsData.stegArtifacts || [],
+          currentCase.findingsData.selectedStegHash || null
+        );
+      }
+      if (currentCase.analystNotes) {
+        restoreMetadata(currentCase.analystNotes);
+      }
+    }
+  }, [currentCase, restoreWorkspace, restoreMetadata, resetArtifacts, resetAllMetadata]);
+
+  // Synchronize changes from workbench (artifacts, analystNotes) back to case state
+  useEffect(() => {
+    if (currentCase) {
+      syncWorkbenchState(
+        artifacts,
+        stegArtifacts,
+        selectedHashes,
+        selectedStegHash,
+        analystMetadata
+      );
+    }
+  }, [artifacts, stegArtifacts, selectedHashes, selectedStegHash, analystMetadata, syncWorkbenchState]);
 
   // Workbench view states
   const [activeView, setActiveView] = useState<'raw' | 'timeline' | 'density' | 'stats' | 'steganography'>('raw');
@@ -567,6 +630,19 @@ export default function App() {
 
   const currentFindingMeta = selectedFindingId ? (analystMetadata[selectedFindingId] || { noteText: '', mitreTechniques: [] }) : { noteText: '', mitreTechniques: [] };
 
+  if (!currentCase) {
+    return (
+      <HomeScreen
+        recentCases={recentCases}
+        isLoading={isLoadingCases}
+        onStartNewCase={startNewCase}
+        onStartTemporaryInvestigation={startTemporaryInvestigation}
+        onOpenCase={loadCase}
+        onDeleteCase={deleteCase}
+      />
+    );
+  }
+
   return (
     <div
       className="h-screen w-full flex flex-col font-sans select-none bg-bg-base text-text-primary transition-colors duration-300 overflow-hidden"
@@ -594,14 +670,47 @@ export default function App() {
 
       {/* 1. TOP NAVBAR / HEADER */}
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
-        {/* Brand */}
-        <div className="flex items-center space-x-2.5">
-          <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
-            <Activity className="w-4.5 h-4.5 text-emerald-500" />
+        {/* Brand & Case Context Header */}
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={closeCase}
+            className="p-1.5 rounded-lg bg-bg-panel hover:bg-bg-surface text-text-muted hover:text-text-primary border border-border-subtle transition-colors flex items-center gap-1.5 text-xs font-mono cursor-pointer"
+            title="Return to Home Screen"
+          >
+            <Home className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
+
+          <div className="w-px h-4 bg-border-subtle"></div>
+
+          <div className="flex items-center space-x-2">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <Activity className="w-4 h-4 text-emerald-500" />
+            </div>
+            <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider text-text-primary">
+              EvidenceFlow
+            </h1>
           </div>
-          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary translate-y-[2px]">
-            EvidenceFlow
-          </h1>
+
+          <div className="hidden lg:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-xs font-mono">
+            <span className="text-text-primary font-bold truncate max-w-[150px]" title={currentCase.metadata.name}>
+              {currentCase.metadata.name}
+            </span>
+            {currentCase.isTemporary ? (
+              <button
+                onClick={() => saveTemporaryAsCase()}
+                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold transition-all shadow-xs cursor-pointer"
+                title="Save temporary investigation as persistent Case"
+              >
+                <Save className="w-3 h-3" />
+                Save as Case
+              </button>
+            ) : (
+              <span className="text-[10px] text-emerald-400 border border-emerald-800/60 bg-emerald-950/60 px-1.5 py-0.2 rounded">
+                Saved Case
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Center: View Switcher */}
@@ -796,6 +905,15 @@ export default function App() {
 
       {/* 2. MAIN WORKBENCH CANVAS */}
       <main className="flex-1 flex min-h-0 relative overflow-hidden">
+        {/* COLLAPSIBLE CASE CONTEXT PANEL */}
+        <CaseContextPanel
+          currentCase={currentCase}
+          isCollapsed={isCasePanelCollapsed}
+          onToggleCollapse={() => setIsCasePanelCollapsed(prev => !prev)}
+          onSaveTemporaryAsCase={saveTemporaryAsCase}
+          onUpdateMetadata={updateCaseMetadata}
+          onOpenFileSelect={triggerFileSelect}
+        />
 
         {/* LEFT COLUMN: ACTIVE VIEW + EVIDENCE QUEUE */}
         <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">

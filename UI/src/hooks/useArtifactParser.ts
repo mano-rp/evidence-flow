@@ -554,9 +554,16 @@ export function useArtifactParser(onImageDetected?: () => void) {
     }
   }, [artifacts]);
 
-  const restoreWorkspace = useCallback((savedArts: any[], savedHashes: string[]) => {
+  const restoreWorkspace = useCallback((
+    savedArts: any[],
+    savedHashes: string[],
+    savedStegArts?: any[],
+    savedStegHash?: string | null
+  ) => {
     setArtifacts(savedArts || []);
     setSelectedHashes(new Set(savedHashes || []));
+    setStegArtifacts(savedStegArts || []);
+    setSelectedStegHash(savedStegHash || null);
   }, []);
 
   return {
