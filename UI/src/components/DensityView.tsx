@@ -53,9 +53,8 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [selectedBucketId, setSelectedBucketId] = useState<string | null>(null);
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
 
-  // Hover & Mouse Position State
+  // Hover State
   const [hoveredBucket, setHoveredBucket] = useState<any | null>(null);
-  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
 
   // Drag Panning State
   const [isDragging, setIsDragging] = useState(false);
@@ -359,9 +358,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     if (!rect || !densityData.buckets.length) return;
 
     const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    setMousePos({ x: mouseX, y: mouseY });
-
     const width = rect.width || 1;
     const mouseRatio = Math.max(0, Math.min(1, mouseX / width));
     const targetMs = activeViewRange.minMs + currentSpan * mouseRatio;
@@ -372,7 +368,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 
   const handleCanvasMouseLeave = () => {
     setHoveredBucket(null);
-    setMousePos(null);
   };
 
   const handleCanvasClick = () => {
@@ -593,35 +588,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
                 onClick={handleCanvasClick}
                 className={`w-full h-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
               />
-
-              {/* Floating Tooltip Badge for Hovered Bucket */}
-              {hoveredBucket && mousePos && (
-                <div
-                  style={{
-                    left: `${Math.min(Math.max(mousePos.x - 90, 10), (containerRef.current?.clientWidth || 800) - 210)}px`,
-                    top: `${Math.max(mousePos.y - 65, 10)}px`,
-                  }}
-                  className="absolute z-20 pointer-events-none bg-bg-surface/95 border border-emerald-500/40 rounded-lg p-2 shadow-xl shadow-black/40 font-mono text-[11px] backdrop-blur-md transition-all duration-75 flex flex-col gap-1 min-w-[180px]"
-                >
-                  <div className="flex items-center justify-between text-text-primary font-bold border-b border-border-subtle pb-1">
-                    <span>{hoveredBucket.label}</span>
-                    <span className="text-emerald-400">{hoveredBucket.totalCount} event{hoveredBucket.totalCount !== 1 ? 's' : ''}</span>
-                  </div>
-                  {hoveredBucket.mitreTechniques.length > 0 && (
-                    <div className="text-[10px] text-amber-400 flex items-center gap-1 font-bold">
-                      <span>🛡️ ATT&CK:</span>
-                      <span>{hoveredBucket.mitreTechniques.join(', ')}</span>
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-1 text-[10px] text-text-muted pt-0.5">
-                    {Object.entries(hoveredBucket.artifactCounts).map(([type, count]) => (
-                      <span key={type} className="px-1 py-0.2 rounded bg-bg-panel border border-border-subtle">
-                        {type}: <strong className="text-text-primary">{count as number}</strong>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* DEDICATED CUSTOM INTERACTIVE TIMELINE SCROLLBAR TRACK */}
