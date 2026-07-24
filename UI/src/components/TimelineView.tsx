@@ -17,28 +17,39 @@ import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
 import { getRecommendationsForFinding } from '../services/mitreRecommendationEngine';
 import { getTechniqueById } from '../services/mitreService';
+import { getFindingId } from '../utils/findingUtils';
 
 interface TimelineViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
-  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
+  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[]; starred?: boolean }>;
+  getMetadata?: (id: string) => { noteText: string; mitreTechniques: string[] };
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
-  onFilteredFindingsChange?: (findings: Finding[]) => void;
+  isActive?: boolean;
 }
+
+const EMPTY_META = Object.freeze({ noteText: '', mitreTechniques: [] as string[] });
 
 const TimelineViewInner: React.FC<TimelineViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
-  analystMetadata = {},
+  analystMetadata,
+  getMetadata,
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
-  onFilteredFindingsChange,
+  isActive = true,
 }) => {
+  // Stable fallback so we never do object-prop lookups in hot paths
+  const getMeta = getMetadata || (() => EMPTY_META);
+  if (!isActive) {
+    return <div className="w-full h-full bg-bg-base" />;
+  }
+
   const [filterText, setFilterText] = useState('');
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
   const [sortOrder, setSortOrder] = useState<'ASC' | 'DESC'>('ASC');
@@ -98,8 +109,8 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
         const valueMatch = String(typeof e.value === 'object' ? JSON.stringify(e.value) : e.value).toLowerCase().includes(q);
         const sigMatch = e.significance.toLowerCase().includes(q);
 
-        // MITRE tag match
-        const meta = analystMetadata[e.eventId];
+        // MITRE tag match — read through stable fn, not captured object
+        const meta = getMeta(e.eventId);
         let mitreMatch = false;
         if (meta && meta.mitreTechniques) {
           for (const techId of meta.mitreTechniques) {
@@ -124,7 +135,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
     }
 
     return list;
-  }, [derivedData.datedEvents, selectedArtifactFilter, filterText, sortOrder, analystMetadata]);
+  }, [derivedData.datedEvents, selectedArtifactFilter, filterText, sortOrder]);
 
   // Filter undated findings
   const filteredUndated = useMemo(() => {
@@ -147,16 +158,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
     return list;
   }, [derivedData.undatedFindings, selectedArtifactFilter, filterText]);
 
-  const currentFilteredFindings = useMemo(() => {
-    const dated = filteredEvents.map(e => e.rawFinding);
-    return [...dated, ...filteredUndated];
-  }, [filteredEvents, filteredUndated]);
 
-  useEffect(() => {
-    if (onFilteredFindingsChange) {
-      onFilteredFindingsChange(currentFilteredFindings);
-    }
-  }, [currentFilteredFindings, onFilteredFindingsChange]);
 
   // Group events by YYYY-MM-DD Date headers
   const groupedEvents = useMemo(() => {
@@ -386,7 +388,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
                 {group.events.map((evt) => {
                   const isSelected = selectedFindingId === evt.eventId;
                   const isExpanded = expandedEventId === evt.eventId;
-                  const meta = analystMetadata[evt.eventId] || { noteText: '', mitreTechniques: [] };
+                  const meta = analystMetadata ? (analystMetadata[evt.eventId] || EMPTY_META) : getMeta(evt.eventId);
                   const attachedTechs = meta.mitreTechniques || [];
                   const recommendations = getRecommendationsForFinding(evt.rawFinding, evt.eventId, attachedTechs);
 
@@ -540,7 +542,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
             </div>
           ) : (
             filteredUndated.map((finding, idx) => {
-              const eventId = `${finding.fileHash || finding.artifactType || 'finding'}-${finding.field}-${finding.offset}`;
+              const eventId = getFindingId(finding);
               const isSelected = selectedFindingId === eventId;
 
               return (

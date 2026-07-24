@@ -23,6 +23,7 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            e.preventDefault();
             onAccept(recommendation.techniqueId);
           }}
           className="hover:bg-amber-500/20 p-0.5 rounded transition-colors text-emerald-400 font-bold ml-0.5 cursor-pointer"
@@ -51,6 +52,7 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              e.preventDefault();
               setShowReason(!showReason);
             }}
             className="text-text-muted hover:text-amber-300 p-1 transition-colors rounded cursor-pointer"
@@ -63,6 +65,7 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              e.preventDefault();
               onAccept(recommendation.techniqueId);
             }}
             className="flex items-center gap-1 px-2 py-1 text-[11px] font-mono font-bold rounded bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs active:scale-95"
