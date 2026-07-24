@@ -79,6 +79,26 @@ export interface ReportSectionDocument {
   blocks: ReportBlock[];
 }
 
+export interface ReportSourceFileRef {
+  fileName: string;
+  fileHash: string;
+  artifactType: string;
+  status: string;
+  fileSize: number;
+  findingsCount: number;
+}
+
+export interface ReportProvenanceMetadata {
+  toolName: string;
+  mitreDatabaseVersion: string;
+  configId: string;
+  scope: 'ALL_WORKSPACE' | 'SELECTED_FILES_ONLY';
+  sourceFiles: ReportSourceFileRef[];
+  totalDatedFindings: number;
+  totalUndatedFindings: number;
+  totalByteSize: number;
+}
+
 export interface ReportDocument {
   id: string;
   reportType: ReportType;
@@ -86,6 +106,7 @@ export interface ReportDocument {
   generatedAtIso: string;
   caseMetadata: CaseMetadata;
   sections: ReportSectionDocument[];
+  provenanceMetadata: ReportProvenanceMetadata;
   summary: {
     totalSectionsIncluded: number;
     totalFindingsReferenced: number;
@@ -179,6 +200,26 @@ export function generateReportDocument(
     sections.push(generateWorkflowCompletenessSection(analysis));
   }
 
+  const sourceFiles: ReportSourceFileRef[] = artifacts.map((art) => ({
+    fileName: art.fileName || 'Unknown File',
+    fileHash: art.fileHash || 'no-hash',
+    artifactType: art.artifactType || 'UNKNOWN',
+    status: art.status || 'PARSED',
+    fileSize: art.stats?.fileSize || (art as any).fileSize || 0,
+    findingsCount: Array.isArray(art.findings) ? art.findings.length : 0,
+  }));
+
+  const provenanceMetadata: ReportProvenanceMetadata = {
+    toolName: 'EvidenceFlow Digital Forensic Workbench',
+    mitreDatabaseVersion: 'v14.1',
+    configId: config.id || `cfg-${config.reportType.toLowerCase()}`,
+    scope: config.scope || 'ALL_WORKSPACE',
+    sourceFiles,
+    totalDatedFindings: analysis.temporal.datedFindingsCount,
+    totalUndatedFindings: analysis.temporal.undatedFindingsCount,
+    totalByteSize: analysis.inventory.totalByteSize,
+  };
+
   return {
     id: `report-doc-${Date.now()}`,
     reportType: config.reportType,
@@ -186,6 +227,7 @@ export function generateReportDocument(
     generatedAtIso: new Date().toISOString(),
     caseMetadata: { ...config.caseMetadata },
     sections,
+    provenanceMetadata,
     summary: {
       totalSectionsIncluded: sections.length,
       totalFindingsReferenced,
