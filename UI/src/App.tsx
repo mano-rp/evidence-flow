@@ -47,15 +47,35 @@ import { HexViewerModal } from './components/HexViewerModal';
 import { getTechniqueById } from './services/mitreService';
 import { getRecommendationsForFinding } from './services/mitreRecommendationEngine';
 import { getFindingId } from './utils/findingUtils';
-import { AdvancedFilterDropdown, type AdvancedFilterState } from './components/AdvancedFilterDropdown';
+import { AdvancedFilterDropdown, type AdvancedFilterState, type FilterMode } from './components/AdvancedFilterDropdown';
 
 const INITIAL_FILTER_STATE: AdvancedFilterState = {
-  recommendedMitre: true,
-  attachedMitre: true,
-  hasTimestamp: true,
-  hasNotes: true,
-  starredOnly: true,
+  recommendedMitre: false,
+  attachedMitre: false,
+  hasTimestamp: false,
+  hasNotes: false,
+  starredOnly: false,
 };
+
+const findingSearchTextCache = new WeakMap<object, string>();
+
+function getFindingSearchText(finding: any): string {
+  if (!finding || typeof finding !== 'object') return '';
+  let cached = findingSearchTextCache.get(finding);
+  if (cached !== undefined) return cached;
+
+  const timestampStr = finding.timestamp ? (typeof finding.timestamp === 'number' ? new Date(finding.timestamp).toISOString() : String(finding.timestamp)) : '';
+  const filenameStr = finding.fileName || '';
+  const fieldStr = finding.field || '';
+  const valueStr = finding.value !== undefined && finding.value !== null ? (typeof finding.value === 'object' ? JSON.stringify(finding.value) : String(finding.value)) : '';
+  const significanceStr = finding.significance || '';
+  const confidenceStr = finding.confidence || '';
+  const offsetLenStr = `${finding.offset} ${finding.length}`;
+
+  cached = `${timestampStr} ${filenameStr} ${fieldStr} ${valueStr} ${significanceStr} ${confidenceStr} ${offsetLenStr}`.toLowerCase();
+  findingSearchTextCache.set(finding, cached);
+  return cached;
+}
 
 export default function App() {
   const onImageDetected = useCallback(() => {
@@ -242,6 +262,7 @@ export default function App() {
   const [filterText, setFilterText] = useState('');
   const debouncedFilterText = useDebouncedValue(filterText, 150);
   const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilterState>(INITIAL_FILTER_STATE);
+  const [filterMode, setFilterMode] = useState<FilterMode>('union');
 
   const [queueFilterText, setQueueFilterText] = useState('');
 
@@ -251,6 +272,12 @@ export default function App() {
     return artifacts.filter(art => (art.fileName || '').toLowerCase().includes(q));
   }, [artifacts, queueFilterText]);
 
+  // Keep a ref to analystMetadata so filteredFindings/views don't recompute
+  // on every technique attachment — only recomputes when the filter query or
+  // advanced-filter toggles change (which are the user's explicit intent).
+  const analystMetadataRef = useRef(analystMetadata);
+  analystMetadataRef.current = analystMetadata;
+
   const filteredFindings = useMemo(() => combinedFindings.filter((finding) => {
     const rowKey = getFindingId(finding);
     const meta = analystMetadata[rowKey];
@@ -259,59 +286,51 @@ export default function App() {
     const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
 
     // Advanced Filters evaluation:
-    // When 0 filters selected (Hide all), show 0 findings.
-    if (activeFilterCount === 0) {
-      return false;
-    }
-
-    // When 1-4 filters selected, filter findings inclusively. When all 5 selected (Show all), show all findings.
-    if (activeFilterCount < 5) {
-      let matchesAdvanced = false;
+    if (activeFilterCount > 0) {
+      const activeMatches: boolean[] = [];
 
       if (advancedFilters.recommendedMitre) {
         const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
-        if (recs.length > 0) matchesAdvanced = true;
+        activeMatches.push(recs.length > 0);
       }
 
       if (advancedFilters.attachedMitre) {
-        if (attachedTechs.length > 0) matchesAdvanced = true;
+        activeMatches.push(attachedTechs.length > 0);
       }
 
       if (advancedFilters.hasTimestamp) {
         const ts = finding.timestamp;
-        if (ts !== null && ts !== undefined && ts !== '' && ts !== '-') matchesAdvanced = true;
+        activeMatches.push(ts !== null && ts !== undefined && ts !== '' && ts !== '-');
       }
 
       if (advancedFilters.hasNotes) {
-        if (meta?.noteText && meta.noteText.trim().length > 0) matchesAdvanced = true;
+        activeMatches.push(Boolean(meta?.noteText && meta.noteText.trim().length > 0));
       }
 
       if (advancedFilters.starredOnly) {
-        if (meta?.starred) matchesAdvanced = true;
+        activeMatches.push(Boolean(meta?.starred));
       }
 
-      if (!matchesAdvanced) return false;
+      if (filterMode === 'union') {
+        if (!activeMatches.some(Boolean)) return false;
+      } else {
+        if (!activeMatches.every(Boolean)) return false;
+      }
     }
 
     if (!debouncedFilterText) return true;
     const query = debouncedFilterText.toLowerCase().trim();
     
-    const timestampStr = finding.timestamp ? new Date(finding.timestamp).toISOString().toLowerCase() : '';
-    const filenameStr = finding.fileName ? finding.fileName.toLowerCase() : '';
-    const fieldStr = finding.field ? finding.field.toLowerCase() : '';
-    const valueStr = finding.value ? String(typeof finding.value === 'object' ? JSON.stringify(finding.value) : finding.value).toLowerCase() : '';
-    const significanceStr = finding.significance ? finding.significance.toLowerCase() : '';
-    const confidenceStr = finding.confidence ? finding.confidence.toLowerCase() : '';
-    const offsetLenStr = `${finding.offset} ${finding.length}`.toLowerCase();
+    // Check cached search text representation
+    const searchText = getFindingSearchText(finding);
+    if (searchText.includes(query)) return true;
 
     // MITRE ATT&CK Attached Tag Filtering
-    let mitreMatch = false;
-
     if (meta && meta.mitreTechniques && meta.mitreTechniques.length > 0) {
-      for (const techId of meta.mitreTechniques) {
+      for (let i = 0; i < meta.mitreTechniques.length; i++) {
+        const techId = meta.mitreTechniques[i];
         if (techId.toLowerCase().includes(query)) {
-          mitreMatch = true;
-          break;
+          return true;
         }
         const tech = getTechniqueById(techId);
         if (tech) {
@@ -320,38 +339,16 @@ export default function App() {
             tech.fullName.toLowerCase().includes(query) ||
             tech.tacticNames.some(t => t.toLowerCase().includes(query))
           ) {
-            mitreMatch = true;
-            break;
+            return true;
           }
         }
       }
     }
 
-    return (
-      timestampStr.includes(query) ||
-      filenameStr.includes(query) ||
-      fieldStr.includes(query) ||
-      valueStr.includes(query) ||
-      significanceStr.includes(query) ||
-      confidenceStr.includes(query) ||
-      offsetLenStr.includes(query) ||
-      mitreMatch
-    );
-  }), [combinedFindings, debouncedFilterText, analystMetadata, advancedFilters]);
+    return false;
+  }), [combinedFindings, debouncedFilterText, advancedFilters, filterMode, analystMetadata]);
 
-  // View-scoped filtered findings state
-  const [timelineFilteredFindings, setTimelineFilteredFindings] = useState<any[] | null>(null);
-  const [densityFilteredFindings, setDensityFilteredFindings] = useState<any[] | null>(null);
-
-  const currentViewFilteredFindings = useMemo(() => {
-    if (activeView === 'timeline' && timelineFilteredFindings !== null) {
-      return timelineFilteredFindings;
-    }
-    if (activeView === 'density' && densityFilteredFindings !== null) {
-      return densityFilteredFindings;
-    }
-    return filteredFindings;
-  }, [activeView, timelineFilteredFindings, densityFilteredFindings, filteredFindings]);
+  const currentViewFilteredFindings = filteredFindings;
 
   const handleSelectFinding = useCallback((id: string, finding: any) => {
     setSelectedFindingId(id);
@@ -373,6 +370,18 @@ export default function App() {
       setIsMitrePickerOpen(true);
     }
   }, [selectedFindingId, activeFinding]);
+
+  const handleAttachTechniqueInModal = useCallback((techId: string) => {
+    if (mitrePickerFindingId) {
+      attachTechnique(mitrePickerFindingId, techId);
+    }
+  }, [mitrePickerFindingId, attachTechnique]);
+
+  const handleDetachTechniqueInModal = useCallback((techId: string) => {
+    if (mitrePickerFindingId) {
+      detachTechnique(mitrePickerFindingId, techId);
+    }
+  }, [mitrePickerFindingId, detachTechnique]);
 
   // Helper for JSON download
   const downloadJSON = useCallback((artifactsList: any[], filename: string) => {
@@ -503,6 +512,9 @@ export default function App() {
     }
   }, [selectedArtifacts, combinedFindings, artifacts, currentViewFilteredFindings, downloadJSON, downloadFindingsJSON, downloadCSV]);
 
+  const modalStateRef = useRef({ isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, hasArtifacts: artifacts.length > 0 });
+  modalStateRef.current = { isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, hasArtifacts: artifacts.length > 0 };
+
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────────
   const shortcutHandlers: ShortcutHandlerMap = useMemo(() => ({
     'view-timeline':  () => setActiveView('timeline'),
@@ -511,20 +523,23 @@ export default function App() {
     'view-steg':      () => setActiveView('steganography'),
     'load-files':     () => triggerFileSelect(),
     'load-directory': () => triggerDirectorySelect(),
-    'clear-all':      () => { if (artifacts.length > 0) handleReset(); },
+    'clear-all':      () => { if (modalStateRef.current.hasArtifacts) handleReset(); },
     'toggle-queue':   () => setIsQueueExpanded(prev => !prev),
     'focus-filter':   () => {
-      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      const { isHexOpen: h, isMitrePickerOpen: m, isShortcutsOpen: s, isInfoOpen: i } = modalStateRef.current;
+      if (h || m || s || i) return;
       filterInputRef.current?.focus();
     },
     'focus-filter-alt': () => {
-      if (isHexOpen || isMitrePickerOpen || isShortcutsOpen || isInfoOpen) return;
+      const { isHexOpen: h, isMitrePickerOpen: m, isShortcutsOpen: s, isInfoOpen: i } = modalStateRef.current;
+      if (h || m || s || i) return;
       filterInputRef.current?.focus();
     },
     'toggle-notes':   () => setIsNotesExpanded(prev => !prev),
     'close-panel':    () => {
-      if (isMitrePickerOpen) return; // Let MitrePicker handle its own Escape
-      if (isShortcutsOpen) { setIsShortcutsOpen(false); return; }
+      const { isMitrePickerOpen: m, isShortcutsOpen: s } = modalStateRef.current;
+      if (m) return; // Let MitrePicker handle its own Escape
+      if (s) { setIsShortcutsOpen(false); return; }
       setIsNotesExpanded(false);
       setSelectedFindingId(null);
       setActiveFinding(null);
@@ -534,11 +549,11 @@ export default function App() {
     'copy-json':      () => handleCopy(),
     'toggle-theme':   () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
     'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
-  }), [isHexOpen, isMitrePickerOpen, isShortcutsOpen, isInfoOpen, artifacts.length, handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
+  }), [handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
 
   useKeyboardShortcuts(shortcutHandlers);
 
-  const currentFindingMeta = useMemo(() => selectedFindingId ? getMetadata(selectedFindingId) : { noteText: '', mitreTechniques: [] }, [selectedFindingId, getMetadata]);
+  const currentFindingMeta = selectedFindingId ? (analystMetadata[selectedFindingId] || { noteText: '', mitreTechniques: [] }) : { noteText: '', mitreTechniques: [] };
 
   return (
     <div 
@@ -762,162 +777,168 @@ export default function App() {
         {/* LEFT COLUMN: ACTIVE VIEW + EVIDENCE QUEUE */}
         <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
           {/* VIEW 1: RAW PARSED VIEW */}
-          {activeView === 'raw' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden">
-              {/* View Sub-header / Filter Toolbar */}
-              <div className="flex items-center justify-between shrink-0 font-mono">
-                <div className="flex items-center space-x-3">
-                  <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
-                    <button
-                      onClick={() => setRawViewMode('grid')}
-                      className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
-                        rawViewMode === 'grid' 
-                          ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
-                          : 'text-text-muted hover:text-text-primary'
-                      }`}
-                    >
-                      <Table className="w-3 h-3" />
-                      <span>Table View</span>
-                    </button>
-                    <button
-                      onClick={() => setRawViewMode('json')}
-                      className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
-                        rawViewMode === 'json' 
-                          ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
-                          : 'text-text-muted hover:text-text-primary'
-                      }`}
-                    >
-                      <Braces className="w-3 h-3" />
-                      <span>JSON View</span>
-                    </button>
-                  </div>
-
-                  <AdvancedFilterDropdown 
-                    filters={advancedFilters}
-                    onFilterChange={setAdvancedFilters}
-                  />
-
-                  <div className="text-xs text-text-muted">
-                    Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
-                  </div>
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-3 overflow-hidden ${
+            activeView === 'raw' ? '' : 'hidden'
+          }`}>
+            {/* View Sub-header / Filter Toolbar */}
+            <div className="flex items-center justify-between shrink-0 font-mono">
+              <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
+                  <button
+                    onClick={() => setRawViewMode('grid')}
+                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                      rawViewMode === 'grid' 
+                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    <Table className="w-3 h-3" />
+                    <span>Table View</span>
+                  </button>
+                  <button
+                    onClick={() => setRawViewMode('json')}
+                    className={`px-2.5 py-1 text-xs rounded flex items-center space-x-1 ${
+                      rawViewMode === 'json' 
+                        ? 'bg-bg-surface text-text-primary font-bold shadow-xs' 
+                        : 'text-text-muted hover:text-text-primary'
+                    }`}
+                  >
+                    <Braces className="w-3 h-3" />
+                    <span>JSON View</span>
+                  </button>
                 </div>
 
-                {/* Search / Filter Input */}
-                <div className="flex items-center space-x-2">
-                  <input 
-                    ref={filterInputRef}
-                    type="text"
-                    value={filterText}
-                    onChange={(e) => setFilterText(e.target.value)}
-                    placeholder="Filter findings by text, value, field..."
-                    className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
-                  />
-                  
-                  {selectedArtifacts.length > 0 && (
-                    <button
-                      onClick={handleCopy}
-                      className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
-                      title="copy json"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
-                    </button>
-                  )}
+                <AdvancedFilterDropdown 
+                  filters={advancedFilters}
+                  onFilterChange={setAdvancedFilters}
+                  filterMode={filterMode}
+                  onFilterModeChange={setFilterMode}
+                />
+
+                <div className="text-xs text-text-muted">
+                  Showing <span className="text-text-primary font-bold">{filteredFindings.length}</span> of {combinedFindings.length} findings
                 </div>
               </div>
 
-              {/* Content Area */}
-              <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
-                {artifacts.length === 0 ? (
-                  <div 
-                    onClick={triggerFileSelect}
-                    className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+              {/* Search / Filter Input */}
+              <div className="flex items-center space-x-2">
+                <input 
+                  ref={filterInputRef}
+                  type="text"
+                  value={filterText}
+                  onChange={(e) => setFilterText(e.target.value)}
+                  placeholder="Filter findings by text, value, field..."
+                  className="w-64 px-3 py-1 bg-bg-panel border border-border-subtle rounded text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-border-active font-mono"
+                />
+                
+                {selectedArtifacts.length > 0 && (
+                  <button
+                    onClick={handleCopy}
+                    className="p-1.5 bg-bg-panel border border-border-subtle hover:border-border-active rounded text-text-primary transition-colors cursor-pointer"
+                    title="copy json"
                   >
-                    <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
-                      <Upload className="w-7 h-7 text-emerald-500" />
-                    </div>
-                    <div className="space-y-1.5 font-mono">
-                      <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
-                        No Forensic Evidence Loaded
-                      </h3>
-                      <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                        Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        triggerFileSelect();
-                      }}
-                      className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
-                    >
-                      Browse Local Files
-                    </button>
-                  </div>
-                ) : rawViewMode === 'grid' ? (
-                  <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-y-auto">
-                    {selectedArtifacts
-                      .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
-                      .map((a: any) => (
-                        <StegVisualizer
-                          key={a.fileHash}
-                          stegData={a._stegData}
-                          findings={a.findings || []}
-                        />
-                      ))
-                    }
-                    <TableView 
-                      findings={filteredFindings}
-                      selectedFindingId={selectedFindingId}
-                      onSelectFinding={handleSelectFinding}
-                      onFocusInspector={handleFocusInspector}
-                      showSourceColumn={selectedHashes.size > 1}
-                      analystMetadata={analystMetadata}
-                      onOpenMitrePicker={handleOpenMitrePicker}
-                      onAttachTechnique={attachTechnique}
-                      onDetachTechnique={detachTechnique}
-                      onToggleStar={toggleStar}
-                    />
-                  </div>
-                ) : (
-                  <ResultView artifacts={selectedArtifacts} />
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-text-muted" />}
+                  </button>
                 )}
               </div>
             </div>
-          )}
+
+            {/* Content Area */}
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+              {artifacts.length === 0 ? (
+                <div 
+                  onClick={triggerFileSelect}
+                  className="w-full h-full flex-1 flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-5 cursor-pointer hover:border-emerald-500/40 hover:bg-bg-surface/80 transition-all group select-none"
+                >
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 group-hover:bg-emerald-500/20 transition-all">
+                    <Upload className="w-7 h-7 text-emerald-500" />
+                  </div>
+                  <div className="space-y-1.5 font-mono">
+                    <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                      No Forensic Evidence Loaded
+                    </h3>
+                    <p className="text-xs text-text-muted max-w-md leading-relaxed">
+                      Drag & drop .lnk, Prefetch (.pf), Registry hive (.dat/.hiv), EVTX event logs, or image files onto this window to begin local parsing.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      triggerFileSelect();
+                    }}
+                    className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                  >
+                    Browse Local Files
+                  </button>
+                </div>
+              ) : rawViewMode === 'grid' ? (
+                <div className="flex-1 min-h-0 flex flex-col space-y-4 overflow-hidden">
+                  {selectedArtifacts
+                    .filter((a: any) => a.artifactType === 'IMAGE_STEG' && a._stegData)
+                    .map((a: any) => (
+                      <StegVisualizer
+                        key={a.fileHash}
+                        stegData={a._stegData}
+                        findings={a.findings || []}
+                      />
+                    ))
+                  }
+                  <TableView 
+                    findings={filteredFindings}
+                    selectedFindingId={selectedFindingId}
+                    onSelectFinding={handleSelectFinding}
+                    onFocusInspector={handleFocusInspector}
+                    showSourceColumn={selectedHashes.size > 1}
+                    analystMetadata={analystMetadata}
+                    getMetadata={getMetadata}
+                    onOpenMitrePicker={handleOpenMitrePicker}
+                    onAttachTechnique={attachTechnique}
+                    onDetachTechnique={detachTechnique}
+                    onToggleStar={toggleStar}
+                  />
+                </div>
+              ) : (
+                <ResultView artifacts={selectedArtifacts} />
+              )}
+            </div>
+          </div>
 
           {/* VIEW 2: TIMELINE VIEW */}
-          {activeView === 'timeline' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
-              <TimelineView 
-                findings={combinedFindings}
-                selectedFindingId={selectedFindingId}
-                onSelectFinding={handleSelectFinding}
-                analystMetadata={analystMetadata}
-                onOpenMitrePicker={handleOpenMitrePicker}
-                onAttachTechnique={attachTechnique}
-                onDetachTechnique={detachTechnique}
-                onFilteredFindingsChange={setTimelineFilteredFindings}
-              />
-            </div>
-          )}
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden ${
+            activeView === 'timeline' ? '' : 'hidden'
+          }`}>
+            <TimelineView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              getMetadata={getMetadata}
+              onOpenMitrePicker={handleOpenMitrePicker}
+              onAttachTechnique={attachTechnique}
+              onDetachTechnique={detachTechnique}
+              isActive={activeView === 'timeline'}
+            />
+          </div>
 
           {/* VIEW 3: DENSITY VIEW */}
-          {activeView === 'density' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden">
-              <DensityView 
-                findings={combinedFindings}
-                selectedFindingId={selectedFindingId}
-                onSelectFinding={handleSelectFinding}
-                analystMetadata={analystMetadata}
-                onFilteredFindingsChange={setDensityFilteredFindings}
-              />
-            </div>
-          )}
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 h-full overflow-hidden ${
+            activeView === 'density' ? '' : 'hidden'
+          }`}>
+            <DensityView 
+              findings={combinedFindings}
+              selectedFindingId={selectedFindingId}
+              onSelectFinding={handleSelectFinding}
+              analystMetadata={analystMetadata}
+              getMetadata={getMetadata}
+              isActive={activeView === 'density'}
+            />
+          </div>
 
           {/* VIEW 4: STEGANOGRAPHY VIEW */}
-          {activeView === 'steganography' && (
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto">
+          <div className={`flex-1 flex flex-col min-h-0 min-w-0 p-4 space-y-4 overflow-y-auto ${
+            activeView === 'steganography' ? '' : 'hidden'
+          }`}>
               {/* View Sub-header */}
               <div className="flex items-center justify-between font-mono shrink-0">
                 <div className="flex items-center space-x-2">
@@ -1030,7 +1051,6 @@ export default function App() {
                 </div>
               )}
             </div>
-          )}
 
           {/* 4. EVIDENCE QUEUE (COLLAPSIBLE BOTTOM AREA) */}
           <footer className="border-t border-border-subtle bg-bg-surface flex flex-col shrink-0 z-10 select-none">
@@ -1422,9 +1442,9 @@ export default function App() {
         <MitrePickerModal
           isOpen={isMitrePickerOpen}
           onClose={() => setIsMitrePickerOpen(false)}
-          attachedTechniqueIds={getMetadata(mitrePickerFindingId).mitreTechniques}
-          onAttachTechnique={(techId) => attachTechnique(mitrePickerFindingId, techId)}
-          onDetachTechnique={(techId) => detachTechnique(mitrePickerFindingId, techId)}
+          attachedTechniqueIds={(analystMetadata[mitrePickerFindingId]?.mitreTechniques) || []}
+          onAttachTechnique={handleAttachTechniqueInModal}
+          onDetachTechnique={handleDetachTechniqueInModal}
           findingField={mitrePickerFindingField}
         />
       )}
@@ -1463,10 +1483,16 @@ const NotesTextArea: React.FC<NotesTextAreaProps> = ({ initialValue, onSave }) =
     setVal(initialValue);
   }, [initialValue]);
 
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const text = e.target.value;
+    setVal(text);
+    onSave(text);
+  };
+
   return (
     <textarea 
       value={val}
-      onChange={(e) => setVal(e.target.value)}
+      onChange={handleChange}
       onBlur={() => onSave(val)}
       placeholder="Enter analyst observations, forensic context, or hypothesis..."
       className="w-full h-32 bg-bg-panel border border-border-subtle text-text-primary text-[11px] p-2.5 rounded-lg resize-none focus:outline-none focus:border-indigo-500 placeholder:text-text-muted/40 leading-relaxed font-mono"

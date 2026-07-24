@@ -188,19 +188,21 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
     return lines;
   }, [buffer, offset]);
 
-  // Read full buffer for search
+  // Read full buffer for search ONLY when modal is open
   const [fullBuffer, setFullBuffer] = useState<ArrayBuffer | null>(null);
   useEffect(() => {
-    if (file) {
+    if (isOpen && file && searchQuery.trim()) {
+      let canceled = false;
       file.arrayBuffer().then(buf => {
-        setFullBuffer(buf);
+        if (!canceled) setFullBuffer(buf);
       }).catch(err => {
         console.error("Failed to read full file buffer for search:", err);
       });
+      return () => { canceled = true; };
     } else {
       setFullBuffer(null);
     }
-  }, [file]);
+  }, [isOpen, file, searchQuery]);
 
   // Find all absolute byte offsets matching the query in the entire file
   const globalMatches = useMemo(() => {
@@ -209,31 +211,55 @@ const HexViewerModalInner: React.FC<HexViewerModalProps> = ({
     if (!q) return [];
 
     const bytes = new Uint8Array(fullBuffer);
-    // latin1 decodes each byte to a single unique char code 0-255 matching byte value
-    const latin1Str = new TextDecoder('latin1').decode(bytes);
-    const latin1StrLower = latin1Str.toLowerCase();
-
+    const maxMatches = 2000; // Cap matches to preserve UI responsiveness
     const offsetsSet = new Set<number>();
 
-    // 1. Text search
-    let pos = latin1StrLower.indexOf(q);
-    while (pos !== -1) {
-      offsetsSet.add(pos);
-      pos = latin1StrLower.indexOf(q, pos + 1);
-    }
-
-    // 2. Hex search
+    // 1. Hex search if query is hex
     const hexClean = searchQuery.replace(/\s+/g, '').toLowerCase();
     if (/^[0-9a-f]+$/.test(hexClean) && hexClean.length % 2 === 0) {
-      let hexLatin1 = '';
+      const targetBytes = new Uint8Array(hexClean.length / 2);
       for (let i = 0; i < hexClean.length; i += 2) {
-        hexLatin1 += String.fromCharCode(parseInt(hexClean.substr(i, 2), 16));
+        targetBytes[i / 2] = parseInt(hexClean.substr(i, 2), 16);
       }
-      
-      let hexPos = latin1Str.indexOf(hexLatin1);
-      while (hexPos !== -1) {
-        offsetsSet.add(hexPos);
-        hexPos = latin1Str.indexOf(hexLatin1, hexPos + 1);
+
+      const matchLen = targetBytes.length;
+      for (let i = 0; i <= bytes.length - matchLen; i++) {
+        let match = true;
+        for (let j = 0; j < matchLen; j++) {
+          if (bytes[i + j] !== targetBytes[j]) {
+            match = false;
+            break;
+          }
+        }
+        if (match) {
+          offsetsSet.add(i);
+          if (offsetsSet.size >= maxMatches) break;
+        }
+      }
+    }
+
+    // 2. Case-insensitive ASCII text search
+    if (offsetsSet.size < maxMatches) {
+      const qLowerBytes = new Uint8Array(q.length);
+      for (let i = 0; i < q.length; i++) {
+        qLowerBytes[i] = q.charCodeAt(i);
+      }
+      const matchLen = qLowerBytes.length;
+
+      for (let i = 0; i <= bytes.length - matchLen; i++) {
+        let match = true;
+        for (let j = 0; j < matchLen; j++) {
+          let b = bytes[i + j];
+          if (b >= 65 && b <= 90) b += 32; // Lowercase A-Z ASCII
+          if (b !== qLowerBytes[j]) {
+            match = false;
+            break;
+          }
+        }
+        if (match) {
+          offsetsSet.add(i);
+          if (offsetsSet.size >= maxMatches) break;
+        }
       }
     }
 
