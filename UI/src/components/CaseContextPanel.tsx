@@ -78,10 +78,16 @@ export function CaseContextPanel({
     }
   };
 
-  if (isCollapsed) {
-    return (
-      <div className="w-10 h-full bg-bg-surface border-r border-border-subtle flex flex-col items-center py-3 gap-4 shrink-0 font-mono">
+  return (
+    <aside className="w-80 h-full bg-bg-surface flex flex-col shrink-0 select-none overflow-hidden font-mono relative">
+      {/* Collapsed Bar Overlay (fades in when panel shrinks to w-10) */}
+      <div
+        className={`absolute inset-y-0 left-0 w-10 bg-bg-surface flex flex-col items-center py-3 gap-4 z-20 transition-opacity duration-200 ${
+          isCollapsed ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
         <button
+          type="button"
           onClick={onToggleCollapse}
           className="p-1 rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
           title="Expand Case Context Panel"
@@ -101,35 +107,37 @@ export function CaseContextPanel({
           </span>
         </div>
       </div>
-    );
-  }
 
-  return (
-    <aside className="w-80 h-full bg-bg-surface flex flex-col shrink-0 select-none overflow-hidden font-mono">
-      {/* Panel Header */}
-      <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
-        <h3 className="text-xs font-semibold text-text-primary uppercase tracking-wider truncate">
-          Case Context
-        </h3>
+      {/* Expanded Content Wrapper (fades smoothly during collapse & expand) */}
+      <div
+        className={`w-80 h-full flex flex-col shrink-0 transition-opacity duration-200 ${
+          isCollapsed ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
+        }`}
+      >
+        {/* Panel Header */}
+        <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
+          <h3 className="text-xs font-semibold text-text-primary uppercase tracking-wider truncate">
+            Case Context
+          </h3>
 
-        <div className="flex items-center gap-1">
-          <button
-            onClick={onOpenSettings}
-            className="p-1 rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-            title="Case Settings"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={onOpenSettings}
+              className="p-1 rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+              title="Case Settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
 
-          <button
-            onClick={onToggleCollapse}
-            className="p-1 rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
-            title="Collapse Case Context Panel"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
+            <button
+              onClick={onToggleCollapse}
+              className="p-1 rounded text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+              title="Collapse Case Context Panel"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Case Identity & Status */}
       <div className="p-4 border-b border-border-subtle space-y-3">
@@ -262,7 +270,7 @@ export function CaseContextPanel({
           </div>
         )}
       </div>
-
+      </div>
     </aside>
   );
 }

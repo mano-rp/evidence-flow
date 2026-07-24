@@ -690,7 +690,7 @@ export default function App() {
         >
           <Activity className="w-4.5 h-4.5 text-emerald-500 shrink-0" />
           <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider">
-            <span className="text-text-primary group-hover:text-emerald-400 transition-colors duration-200">
+            <span className="text-text-primary group-hover:text-emerald-500/80 transition-colors duration-300 ease-out">
               EVIDENCE
             </span>
             <span className="text-emerald-400">FLOW</span>
