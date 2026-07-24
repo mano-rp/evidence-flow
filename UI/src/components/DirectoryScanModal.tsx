@@ -1,12 +1,12 @@
-import React from 'react';
-import { Folder, FolderTree, X, ArrowRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Folder, FolderTree, X, ArrowRight, Image } from 'lucide-react';
 
 interface DirectoryScanModalProps {
   isOpen: boolean;
   dirName: string;
   onClose: () => void;
-  onScanTopLevel: () => void;
-  onScanRecursive: () => void;
+  onScanTopLevel: (scanForImages: boolean) => void;
+  onScanRecursive: (scanForImages: boolean) => void;
 }
 
 const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
@@ -16,6 +16,14 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
   onScanTopLevel,
   onScanRecursive,
 }) => {
+  const [scanForImages, setScanForImages] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setScanForImages(false);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -57,11 +65,11 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
             EvidenceFlow will scan the directory and automatically parse supported forensic artifacts (.lnk, .pf, .evtx, registry hives).
           </p>
 
-          {/* Option Buttons */}
+          {/* Option Buttons & Toggles */}
           <div className="space-y-2.5">
             {/* Option 1: Top-level Only */}
             <button
-              onClick={onScanTopLevel}
+              onClick={() => onScanTopLevel(scanForImages)}
               className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-emerald-500/40 transition-all text-left group cursor-pointer flex items-center justify-between"
             >
               <div className="flex items-start space-x-3">
@@ -85,7 +93,7 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
 
             {/* Option 2: Recursive Subdirectories */}
             <button
-              onClick={onScanRecursive}
+              onClick={() => onScanRecursive(scanForImages)}
               className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-indigo-500/40 transition-all text-left group cursor-pointer flex items-center justify-between"
             >
               <div className="flex items-start space-x-3">
@@ -106,6 +114,27 @@ const DirectoryScanModalInner: React.FC<DirectoryScanModalProps> = ({
               </div>
               <ArrowRight className="w-4 h-4 text-text-muted group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
             </button>
+
+            {/* Option 3: Image Scan Toggle Card */}
+            <label className="w-full p-3.5 rounded-lg border border-border-subtle bg-bg-panel/50 hover:bg-bg-panel hover:border-emerald-500/40 transition-all cursor-pointer group flex items-center justify-between select-none">
+              <div className="flex items-start space-x-3">
+                <div className="p-2 rounded bg-bg-base text-emerald-400 border border-border-subtle group-hover:border-emerald-500/30">
+                  <Image className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="font-bold text-text-primary text-xs font-mono">Scan for images</span>
+                  <p className="text-text-muted text-[11px] font-sans mt-0.5">
+                    Include PNG, JPG, BMP & GIF files for steganography inspection.
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={scanForImages}
+                onChange={(e) => setScanForImages(e.target.checked)}
+                className="w-4 h-4 rounded border border-border-active bg-bg-base accent-emerald-500 text-emerald-500 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500 shrink-0 ml-3"
+              />
+            </label>
           </div>
         </div>
 

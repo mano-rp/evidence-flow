@@ -261,7 +261,7 @@ export function useArtifactParser(onImageDetected?: () => void) {
     }
   };
 
-  const handleScanTopLevel = async () => {
+  const handleScanTopLevel = async (scanForImages: boolean = false) => {
     let filesToProcess: File[] = [];
     if (pendingDirHandle) {
       filesToProcess = await collectFilesFromDirHandle(pendingDirHandle, false);
@@ -273,18 +273,26 @@ export function useArtifactParser(onImageDetected?: () => void) {
       });
     }
 
+    if (!scanForImages) {
+      filesToProcess = filesToProcess.filter(f => !isImageFile(f));
+    }
+
     closeDirModal();
     if (filesToProcess.length > 0) {
       await Promise.all(filesToProcess.map(file => processFile(file)));
     }
   };
 
-  const handleScanRecursive = async () => {
+  const handleScanRecursive = async (scanForImages: boolean = false) => {
     let filesToProcess: File[] = [];
     if (pendingDirHandle) {
       filesToProcess = await collectFilesFromDirHandle(pendingDirHandle, true);
     } else if (pendingFiles.length > 0) {
       filesToProcess = pendingFiles;
+    }
+
+    if (!scanForImages) {
+      filesToProcess = filesToProcess.filter(f => !isImageFile(f));
     }
 
     closeDirModal();
