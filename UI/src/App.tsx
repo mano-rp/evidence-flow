@@ -256,27 +256,36 @@ export default function App() {
     const meta = analystMetadata[rowKey];
     const attachedTechs = meta?.mitreTechniques || [];
 
-    // Advanced Filters evaluation
-    if (advancedFilters.recommendedMitre) {
-      const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
-      if (recs.length === 0) return false;
-    }
+    const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
+    const isAllSelected = activeFilterCount === 5;
 
-    if (advancedFilters.attachedMitre) {
-      if (attachedTechs.length === 0) return false;
-    }
+    // Advanced Filters evaluation (When 1-4 filters are selected, filter inclusively; when 0 or all 5 are selected, show all)
+    if (activeFilterCount > 0 && !isAllSelected) {
+      let matchesAdvanced = false;
 
-    if (advancedFilters.hasTimestamp) {
-      const ts = finding.timestamp;
-      if (ts === null || ts === undefined || ts === '' || ts === '-') return false;
-    }
+      if (advancedFilters.recommendedMitre) {
+        const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+        if (recs.length > 0) matchesAdvanced = true;
+      }
 
-    if (advancedFilters.hasNotes) {
-      if (!meta?.noteText || meta.noteText.trim().length === 0) return false;
-    }
+      if (advancedFilters.attachedMitre) {
+        if (attachedTechs.length > 0) matchesAdvanced = true;
+      }
 
-    if (advancedFilters.starredOnly) {
-      if (!meta?.starred) return false;
+      if (advancedFilters.hasTimestamp) {
+        const ts = finding.timestamp;
+        if (ts !== null && ts !== undefined && ts !== '' && ts !== '-') matchesAdvanced = true;
+      }
+
+      if (advancedFilters.hasNotes) {
+        if (meta?.noteText && meta.noteText.trim().length > 0) matchesAdvanced = true;
+      }
+
+      if (advancedFilters.starredOnly) {
+        if (meta?.starred) matchesAdvanced = true;
+      }
+
+      if (!matchesAdvanced) return false;
     }
 
     if (!debouncedFilterText) return true;
