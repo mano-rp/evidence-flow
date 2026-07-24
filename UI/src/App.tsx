@@ -200,9 +200,17 @@ export default function App() {
     }
   }, [artifacts, stegArtifacts, selectedHashes, selectedStegHash, analystMetadata, currentCase, syncWorkbenchState]);
 
-  // Workbench view states
   const [activeView, setActiveView] = useState<'raw' | 'timeline' | 'density' | 'stats' | 'steganography'>('raw');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
+  // Synchronize document light-theme class
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.classList.add('light-theme');
+    } else {
+      document.documentElement.classList.remove('light-theme');
+    }
+  }, [theme]);
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -635,6 +643,8 @@ export default function App() {
       <HomeScreen
         recentCases={recentCases}
         isLoading={isLoadingCases}
+        theme={theme}
+        onToggleTheme={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
         onStartNewCase={startNewCase}
         onStartTemporaryInvestigation={startTemporaryInvestigation}
         onOpenCase={loadCase}
