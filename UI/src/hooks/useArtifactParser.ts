@@ -28,7 +28,7 @@ function isSupportedExtension(file: File, scanForImages: boolean = true): boolea
 
   // 1. Check MIME type or OS shortcut type
   const type = (file.type || '').toLowerCase();
-  if (type === 'application/x-ms-shortcut' || type === 'application/x-shortcut') {
+  if (type === 'application/x-ms-shortcut' || type === 'application/x-shortcut' || type.includes('shortcut')) {
     return true;
   }
 
@@ -36,19 +36,21 @@ function isSupportedExtension(file: File, scanForImages: boolean = true): boolea
   const name = (file.name || '').trim().replace(/\.+$/, '').toLowerCase();
   if (!name) return false;
 
-  // 3. Direct LNK check anywhere in extension or name (e.g. .LNK, .lnk.bak, .lnk.old)
-  if (name.endsWith('.lnk') || name.includes('.lnk.')) {
+  // 3. Direct LNK check anywhere in filename or extension (e.g. .LNK, .lnk.bak, .lnk.old, sample_lnk)
+  if (name.endsWith('.lnk') || name.includes('.lnk.') || name.includes('.lnk')) {
     return true;
   }
 
   const parts = name.split('.');
   if (parts.length < 2) {
     const base = name.toUpperCase();
-    return base === 'SYSTEM' || base === 'SOFTWARE' || base === 'SAM' || base === 'SECURITY' || base === 'NTUSER' || base === 'LNK';
+    return base === 'SYSTEM' || base === 'SOFTWARE' || base === 'SAM' || base === 'SECURITY' || base === 'NTUSER' || base === 'LNK' || base.includes('LNK');
   }
 
   const ext = parts[parts.length - 1].trim();
-  return SUPPORTED_EXTENSIONS.has(ext);
+  if (SUPPORTED_EXTENSIONS.has(ext) || ext.includes('lnk')) return true;
+
+  return false;
 }
 
 export function useArtifactParser(onImageDetected?: () => void) {

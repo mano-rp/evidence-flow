@@ -916,6 +916,7 @@ export default function App() {
               findings={combinedFindings}
               selectedFindingId={selectedFindingId}
               onSelectFinding={handleSelectFinding}
+              onFocusInspector={handleFocusInspector}
               analystMetadata={analystMetadata}
               getMetadata={getMetadata}
               onOpenMitrePicker={handleOpenMitrePicker}
@@ -933,6 +934,7 @@ export default function App() {
               findings={combinedFindings}
               selectedFindingId={selectedFindingId}
               onSelectFinding={handleSelectFinding}
+              onFocusInspector={handleFocusInspector}
               analystMetadata={analystMetadata}
               getMetadata={getMetadata}
               isActive={activeView === 'density'}

@@ -23,6 +23,7 @@ interface DensityViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[]; starred?: boolean }>;
   getMetadata?: (id: string) => { noteText: string; mitreTechniques: string[] };
   isActive?: boolean;
@@ -46,6 +47,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
+  onFocusInspector,
   analystMetadata,
   getMetadata,
   isActive = true,
@@ -678,7 +680,13 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
                   return (
                     <div
                       key={eventId}
-                      onClick={() => onSelectFinding?.(eventId, finding)}
+                      onClick={() => {
+                        if (onFocusInspector) {
+                          onFocusInspector(eventId, finding);
+                        } else {
+                          onSelectFinding?.(eventId, finding);
+                        }
+                      }}
                       className={`p-3 rounded-lg border transition-all cursor-pointer select-text ${
                         isSelected
                           ? 'bg-bg-selected border-border-selected shadow-md ring-1 ring-indigo-500/30'
@@ -767,7 +775,13 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               return (
                 <div
                   key={`${eventId}-${idx}`}
-                  onClick={() => onSelectFinding?.(eventId, finding)}
+                  onClick={() => {
+                    if (onFocusInspector) {
+                      onFocusInspector(eventId, finding);
+                    } else {
+                      onSelectFinding?.(eventId, finding);
+                    }
+                  }}
                   className={`py-2 px-2 rounded flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     isSelected ? 'bg-bg-selected' : 'hover:bg-bg-panel/50'
                   }`}
