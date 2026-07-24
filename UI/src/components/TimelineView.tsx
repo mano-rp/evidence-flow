@@ -23,6 +23,7 @@ interface TimelineViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[]; starred?: boolean }>;
   getMetadata?: (id: string) => { noteText: string; mitreTechniques: string[] };
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
@@ -37,6 +38,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
+  onFocusInspector,
   analystMetadata,
   getMetadata,
   onOpenMitrePicker,
@@ -393,7 +395,13 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
                     <div
                       key={evt.eventId}
                       ref={el => { eventRefs.current[evt.eventId] = el; }}
-                      onClick={() => onSelectFinding?.(evt.eventId, evt.rawFinding)}
+                      onClick={() => {
+                        if (onFocusInspector) {
+                          onFocusInspector(evt.eventId, evt.rawFinding);
+                        } else {
+                          onSelectFinding?.(evt.eventId, evt.rawFinding);
+                        }
+                      }}
                       className={`group relative p-3 rounded-lg border transition-all cursor-pointer select-text font-mono text-xs ${
                         isSelected
                           ? 'bg-bg-selected border-border-selected shadow-md ring-1 ring-indigo-500/30'
@@ -545,7 +553,13 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
               return (
                 <div
                   key={`${eventId}-${idx}`}
-                  onClick={() => onSelectFinding?.(eventId, finding)}
+                  onClick={() => {
+                    if (onFocusInspector) {
+                      onFocusInspector(eventId, finding);
+                    } else {
+                      onSelectFinding?.(eventId, finding);
+                    }
+                  }}
                   className={`py-2 px-2 rounded flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     isSelected ? 'bg-bg-selected' : 'hover:bg-bg-panel/50'
                   }`}
