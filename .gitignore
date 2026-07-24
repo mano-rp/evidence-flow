@@ -12,6 +12,7 @@ test/*
 !test/test-statistics-view.mjs
 !test/test-report-config.mjs
 !test/test-report-generator.mjs
+!test/test-report-previewer.mjs
 scratch/
 .mitre_tracker.md
 .implementation_tracker.md

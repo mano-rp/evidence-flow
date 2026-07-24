@@ -44,7 +44,10 @@ import { MitrePickerModal } from './components/MitrePickerModal';
 import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { ReportConfigModal } from './components/ReportConfigModal';
+import { ReportPreviewModal } from './components/ReportPreviewModal';
 import { type ReportConfig, type ReportType } from './services/reportService';
+import { generateReportDocument, type ReportDocument } from './services/reportGenerator';
+import { deriveWorkspaceAnalysis } from './services/analysisService';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
 import { ForensicInfoModal } from './components/ForensicInfoModal';
 import { HexViewerModal } from './components/HexViewerModal';
@@ -141,8 +144,10 @@ export default function App() {
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [isReportConfigOpen, setIsReportConfigOpen] = useState(false);
+  const [isReportPreviewOpen, setIsReportPreviewOpen] = useState(false);
   const [reportConfigType, setReportConfigType] = useState<ReportType>('OVERALL_INVESTIGATION');
-  const [_activeReportConfig, setActiveReportConfig] = useState<ReportConfig | null>(null);
+  const [activeReportConfig, setActiveReportConfig] = useState<ReportConfig | null>(null);
+  const [activeReportDocument, setActiveReportDocument] = useState<ReportDocument | null>(null);
 
   // Global Ctrl+V Paste Event Handler (works for both images and forensic files in any view)
   useEffect(() => {
@@ -1505,10 +1510,28 @@ export default function App() {
         isOpen={isReportConfigOpen}
         onClose={() => setIsReportConfigOpen(false)}
         initialType={reportConfigType}
+        initialConfig={activeReportConfig}
         onGenerateReport={(config) => {
           setActiveReportConfig(config);
+          const workspaceAnalysis = deriveWorkspaceAnalysis(artifacts, analystMetadata);
+          const doc = generateReportDocument(workspaceAnalysis, config, artifacts, analystMetadata);
+          setActiveReportDocument(doc);
           setIsReportConfigOpen(false);
+          setIsReportPreviewOpen(true);
         }}
+      />
+
+      {/* Forensic Report Interactive Previewer Modal */}
+      <ReportPreviewModal
+        isOpen={isReportPreviewOpen}
+        onClose={() => setIsReportPreviewOpen(false)}
+        document={activeReportDocument}
+        onEditConfig={() => {
+          setIsReportPreviewOpen(false);
+          setIsReportConfigOpen(true);
+        }}
+        onSelectFinding={handleSelectFinding}
+        onFocusInspector={handleFocusInspector}
       />
     </div>
   );
