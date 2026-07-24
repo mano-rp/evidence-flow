@@ -50,11 +50,11 @@ import { getFindingId } from './utils/findingUtils';
 import { AdvancedFilterDropdown, type AdvancedFilterState } from './components/AdvancedFilterDropdown';
 
 const INITIAL_FILTER_STATE: AdvancedFilterState = {
-  recommendedMitre: true,
-  attachedMitre: true,
-  hasTimestamp: true,
-  hasNotes: true,
-  starredOnly: true,
+  recommendedMitre: false,
+  attachedMitre: false,
+  hasTimestamp: false,
+  hasNotes: false,
+  starredOnly: false,
 };
 
 export default function App() {
@@ -259,38 +259,34 @@ export default function App() {
     const activeFilterCount = Object.values(advancedFilters).filter(Boolean).length;
 
     // Advanced Filters evaluation:
-    // When 0 filters selected (Hide all), show 0 findings.
-    if (activeFilterCount === 0) {
-      return false;
-    }
-
-    // When 1-4 filters selected, filter findings inclusively. When all 5 selected (Show all), show all findings.
-    if (activeFilterCount < 5) {
-      let matchesAdvanced = false;
+    // When 0 filters selected (default), no filter is applied (show all findings).
+    // When 1 or more filters selected, act as a union filter (match ANY active filter).
+    if (activeFilterCount > 0) {
+      let matchesAny = false;
 
       if (advancedFilters.recommendedMitre) {
         const recs = getRecommendationsForFinding(finding, rowKey, attachedTechs);
-        if (recs.length > 0) matchesAdvanced = true;
+        if (recs.length > 0) matchesAny = true;
       }
 
       if (advancedFilters.attachedMitre) {
-        if (attachedTechs.length > 0) matchesAdvanced = true;
+        if (attachedTechs.length > 0) matchesAny = true;
       }
 
       if (advancedFilters.hasTimestamp) {
         const ts = finding.timestamp;
-        if (ts !== null && ts !== undefined && ts !== '' && ts !== '-') matchesAdvanced = true;
+        if (ts !== null && ts !== undefined && ts !== '' && ts !== '-') matchesAny = true;
       }
 
       if (advancedFilters.hasNotes) {
-        if (meta?.noteText && meta.noteText.trim().length > 0) matchesAdvanced = true;
+        if (meta?.noteText && meta.noteText.trim().length > 0) matchesAny = true;
       }
 
       if (advancedFilters.starredOnly) {
-        if (meta?.starred) matchesAdvanced = true;
+        if (meta?.starred) matchesAny = true;
       }
 
-      if (!matchesAdvanced) return false;
+      if (!matchesAny) return false;
     }
 
     if (!debouncedFilterText) return true;
