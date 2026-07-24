@@ -379,16 +379,19 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              {zoomLevel > 1 && (
-                <button
-                  type="button"
-                  onClick={() => handleZoomChange(1)}
-                  title="Reset Zoom Scale"
-                  className="p-1 hover:bg-bg-surface text-amber-400 rounded transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={zoomLevel <= 1}
+                onClick={() => handleZoomChange(1)}
+                title={zoomLevel > 1 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
+                className={`p-1 rounded transition-colors ${
+                  zoomLevel > 1
+                    ? 'text-amber-400 hover:bg-bg-surface cursor-pointer'
+                    : 'text-text-muted/30 cursor-not-allowed disabled:opacity-40'
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </div>
