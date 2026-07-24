@@ -55,6 +55,31 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartX, setDragStartX] = useState(0);
   const [dragScrollLeft, setDragScrollLeft] = useState(0);
+  const [scrollState, setScrollState] = useState({ scrollLeft: 0, scrollWidth: 1, clientWidth: 1 });
+
+  // Handle Scroll Position Updates for Dynamic Timeline Axis
+  const handleScroll = () => {
+    if (chartScrollRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = chartScrollRef.current;
+      setScrollState({ scrollLeft, scrollWidth, clientWidth });
+    }
+  };
+
+  // Derive activity density data
+  const densityData = useMemo(() => {
+    return deriveActivityDensity(findings, analystMetadata, {
+      resolutionOverride,
+      artifactFilter: selectedArtifactFilter,
+    });
+  }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
+
+  // Sync initial scroll width after density data or zoom changes
+  useEffect(() => {
+    if (chartScrollRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = chartScrollRef.current;
+      setScrollState({ scrollLeft, scrollWidth, clientWidth });
+    }
+  }, [densityData, zoomLevel]);
 
   // Mouse Drag Panning Handlers
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -69,6 +94,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     if (!isDragging || !chartScrollRef.current) return;
     const dx = e.clientX - dragStartX;
     chartScrollRef.current.scrollLeft = dragScrollLeft - dx;
+    handleScroll();
   };
 
   const handleMouseUp = () => {
@@ -76,14 +102,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       setIsDragging(false);
     }
   };
-
-  // Derive activity density data
-  const densityData = useMemo(() => {
-    return deriveActivityDensity(findings, analystMetadata, {
-      resolutionOverride,
-      artifactFilter: selectedArtifactFilter,
-    });
-  }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
 
   // Synchronize zoom level to target resolution
   const handleZoomChange = (newZoom: number) => {
@@ -113,6 +131,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     if (e.shiftKey) {
       if (chartScrollRef.current) {
         chartScrollRef.current.scrollLeft += e.deltaY || e.deltaX;
+        handleScroll();
       }
       return;
     }
@@ -141,6 +160,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       requestAnimationFrame(() => {
         if (chartScrollRef.current) {
           chartScrollRef.current.scrollLeft = targetScrollLeft;
+          handleScroll();
         }
       });
     }
@@ -157,23 +177,34 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
   };
 
-  // Generate evenly distributed Visual Timeline Axis Ticks
+  // Generate Dynamic Ticks for CURRENTLY VISIBLE Time Window
   const timelineTicks = useMemo(() => {
     if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return [];
+
     const min = densityData.timeRange.minMs;
     const max = densityData.timeRange.maxMs;
+    const totalDuration = max - min;
+
+    const startRatio = Math.max(0, scrollState.scrollLeft / (scrollState.scrollWidth || 1));
+    const endRatio = Math.min(1, (scrollState.scrollLeft + scrollState.clientWidth) / (scrollState.scrollWidth || 1));
+
+    const visibleMinMs = min + totalDuration * startRatio;
+    const visibleMaxMs = min + totalDuration * endRatio;
+    const visibleDuration = visibleMaxMs - visibleMinMs;
+
     const count = 6;
-    const step = (max - min) / (count - 1 || 1);
+    const step = visibleDuration / (count - 1 || 1);
     const ticks = [];
+
     for (let i = 0; i < count; i++) {
-      const t = min + step * i;
+      const t = visibleMinMs + step * i;
       const dateObj = new Date(t);
       const label = dateObj.toISOString().slice(0, 10);
       const subLabel = dateObj.toISOString().slice(11, 16) + ' UTC';
       ticks.push({ timeMs: t, label, subLabel });
     }
     return ticks;
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, scrollState]);
 
   // Selected bucket object
   const selectedBucket = useMemo(() => {
@@ -372,6 +403,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             {/* Chart Grid Lines & Columns Container (Dedicated Scrollbar Space) */}
             <div 
               ref={chartScrollRef}
+              onScroll={handleScroll}
               onWheel={handleWheel}
               onMouseDown={handleMouseDown}
               onMouseMove={handleMouseMove}
