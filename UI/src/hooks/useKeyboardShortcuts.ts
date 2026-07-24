@@ -61,6 +61,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'copy-json',       label: 'Copy selected JSON to clipboard', category: 'Export', key: 'c', mod: true, shift: true },
 
   // ── Interface ──
+  { id: 'toggle-case-panel', label: 'Toggle case context panel',    category: 'Interface', key: 'c' },
   { id: 'toggle-theme',    label: 'Toggle light / dark theme',     category: 'Interface', key: 't' },
   { id: 'show-shortcuts',  label: 'Show keyboard shortcuts',       category: 'Interface', key: '/', mod: true },
 ];

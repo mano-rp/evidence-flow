@@ -628,6 +628,7 @@ export default function App() {
     'export-json': () => handleExport('active', 'json'),
     'export-csv': () => handleExport('active', 'csv'),
     'copy-json': () => handleCopy(),
+    'toggle-case-panel': () => setIsCasePanelCollapsed(prev => !prev),
     'toggle-theme': () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
     'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
   }), [handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
