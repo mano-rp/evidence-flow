@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -37,10 +37,14 @@ export function CaseContextPanel({
   const [editStatus, setEditStatus] = useState<CaseStatus>(currentCase.metadata.status);
   const [isEvidenceExpanded, setIsEvidenceExpanded] = useState(true);
 
-  // Derive quantitative metrics from the case state
-  const analysis = deriveWorkspaceAnalysis(
-    currentCase.findingsData?.artifacts || [],
-    currentCase.analystNotes || {}
+  // Derive quantitative metrics from the case state (memoized for performance)
+  const analysis = useMemo(
+    () =>
+      deriveWorkspaceAnalysis(
+        currentCase.findingsData?.artifacts || [],
+        currentCase.analystNotes || {}
+      ),
+    [currentCase.findingsData?.artifacts, currentCase.analystNotes]
   );
 
   const totalFiles = currentCase.evidence?.length || 0;

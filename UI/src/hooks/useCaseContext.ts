@@ -99,6 +99,7 @@ export function useCaseContext() {
    * Close current case and return to Home Screen.
    */
   const closeCase = useCallback(() => {
+    currentCaseRef.current = null;
     setCurrentCase(null);
     setCaseError(null);
     refreshRecentCases();
