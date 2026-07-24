@@ -83,12 +83,42 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     }
   };
 
-  // Handle Wheel Zoom Gestures
+  // Handle Wheel Zoom Gestures with Mouse-Anchored Zooming
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    // If Shift is pressed, handle horizontal scrolling
+    if (e.shiftKey) {
+      if (chartScrollRef.current) {
+        chartScrollRef.current.scrollLeft += e.deltaY || e.deltaX;
+      }
+      return;
+    }
+
     if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
       e.preventDefault();
+      const container = chartScrollRef.current;
+      if (!container) return;
+
+      const rect = container.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const scrollLeft = container.scrollLeft;
+
       const zoomFactor = e.deltaY < 0 ? 1.2 : 0.8;
-      handleZoomChange(zoomLevel * zoomFactor);
+      const oldZoom = zoomLevel;
+      const newZoom = Math.min(Math.max(parseFloat((oldZoom * zoomFactor).toFixed(2)), 1), 15);
+      
+      if (newZoom === oldZoom) return;
+
+      const scaleChange = newZoom / oldZoom;
+      const contentMouseX = scrollLeft + mouseX;
+      const targetScrollLeft = contentMouseX * scaleChange - mouseX;
+
+      handleZoomChange(newZoom);
+
+      requestAnimationFrame(() => {
+        if (chartScrollRef.current) {
+          chartScrollRef.current.scrollLeft = targetScrollLeft;
+        }
+      });
     }
   };
 
