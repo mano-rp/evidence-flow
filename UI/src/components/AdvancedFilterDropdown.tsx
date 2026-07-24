@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Filter, ChevronDown } from 'lucide-react';
+import { Filter, ChevronDown, RotateCcw } from 'lucide-react';
 
 export interface AdvancedFilterState {
   recommendedMitre: boolean;
@@ -8,7 +8,6 @@ export interface AdvancedFilterState {
   hasNotes: boolean;
   starredOnly: boolean;
 }
-
 
 interface AdvancedFilterDropdownProps {
   filters: AdvancedFilterState;
@@ -31,8 +30,7 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const activeCount = Object.values(filters).filter(Boolean).length;
-  const allSelected = FILTER_ITEMS.every(item => filters[item.key]);
-  const isFiltered = !allSelected;
+  const isFiltered = activeCount > 0;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -53,14 +51,13 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
     });
   };
 
-  const handleMasterToggle = () => {
-    const nextTargetState = !allSelected;
+  const handleClearFilters = () => {
     onFilterChange({
-      recommendedMitre: nextTargetState,
-      attachedMitre: nextTargetState,
-      hasTimestamp: nextTargetState,
-      hasNotes: nextTargetState,
-      starredOnly: nextTargetState,
+      recommendedMitre: false,
+      attachedMitre: false,
+      hasTimestamp: false,
+      hasNotes: false,
+      starredOnly: false,
     });
   };
 
@@ -90,20 +87,20 @@ export const AdvancedFilterDropdown: React.FC<AdvancedFilterDropdownProps> = ({
       {/* Popover Menu */}
       {isOpen && (
         <div className="absolute left-0 top-full mt-1.5 w-64 bg-bg-panel border border-border-subtle rounded-lg shadow-2xl z-50 p-2 space-y-1 animate-fade-in">
-          {/* Master Inline Toggle */}
-          <div 
-            onClick={handleMasterToggle}
-            className="flex items-center space-x-2 px-2.5 py-1.5 rounded hover:bg-bg-surface cursor-pointer border-b border-border-subtle/80 pb-2 mb-1 text-text-primary font-bold text-xs"
+          {/* Clear Filters Action Button */}
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            disabled={!isFiltered}
+            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded border-b border-border-subtle/80 pb-2 mb-1 text-xs font-bold transition-colors ${
+              isFiltered
+                ? 'text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer'
+                : 'text-text-muted/40 cursor-not-allowed'
+            }`}
           >
-            <input 
-              type="checkbox"
-              checked={allSelected}
-              onChange={handleMasterToggle}
-              onClick={e => e.stopPropagation()}
-              className="w-3.5 h-3.5 rounded border border-border-active bg-bg-panel accent-emerald-500 text-emerald-500 cursor-pointer"
-            />
-            <span>Show all / Hide all</span>
-          </div>
+            <span>Clear Filters</span>
+            <RotateCcw className={`w-3 h-3 ${isFiltered ? 'text-red-400' : 'text-text-muted/30'}`} />
+          </button>
 
           {/* Individual Filter Items */}
           <div className="space-y-0.5">
