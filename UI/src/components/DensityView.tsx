@@ -125,33 +125,46 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     setZoomLevel(clampedZoom);
   };
 
+  // Global Window Event Listeners for Responsive Mouse Dragging
+  useEffect(() => {
+    const onWindowMouseMove = (e: MouseEvent) => {
+      if (isDragging && chartViewportRef.current) {
+        const dx = e.clientX - dragStartX;
+        chartViewportRef.current.scrollLeft = dragScrollLeft - dx;
+        updateScrollMetrics();
+      }
+      if (isScrollDragging && chartViewportRef.current && scrollTrackRef.current) {
+        const trackWidth = scrollTrackRef.current.clientWidth || 1;
+        const scrollWidth = chartViewportRef.current.scrollWidth || 1;
+        const dx = e.clientX - scrollDragStartX;
+        const scrollRatioDelta = dx / trackWidth;
+        chartViewportRef.current.scrollLeft = scrollDragStartLeft + scrollRatioDelta * scrollWidth;
+        updateScrollMetrics();
+      }
+    };
+
+    const onWindowMouseUp = () => {
+      if (isDragging) setIsDragging(false);
+      if (isScrollDragging) setIsScrollDragging(false);
+    };
+
+    if (isDragging || isScrollDragging) {
+      window.addEventListener('mousemove', onWindowMouseMove);
+      window.addEventListener('mouseup', onWindowMouseUp);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', onWindowMouseMove);
+      window.removeEventListener('mouseup', onWindowMouseUp);
+    };
+  }, [isDragging, isScrollDragging, dragStartX, dragScrollLeft, scrollDragStartX, scrollDragStartLeft]);
+
   // Mouse Drag Panning Handlers for Chart Viewport
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !chartViewportRef.current) return;
     setIsDragging(true);
     setDragStartX(e.clientX);
     setDragScrollLeft(chartViewportRef.current.scrollLeft);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isDragging && chartViewportRef.current) {
-      const dx = e.clientX - dragStartX;
-      chartViewportRef.current.scrollLeft = dragScrollLeft - dx;
-      updateScrollMetrics();
-    }
-    if (isScrollDragging && chartViewportRef.current && scrollTrackRef.current) {
-      const trackWidth = scrollTrackRef.current.clientWidth;
-      const scrollWidth = chartViewportRef.current.scrollWidth;
-      const dx = e.clientX - scrollDragStartX;
-      const scrollRatioDelta = dx / trackWidth;
-      chartViewportRef.current.scrollLeft = scrollDragStartLeft + scrollRatioDelta * scrollWidth;
-      updateScrollMetrics();
-    }
-  };
-
-  const handleMouseUp = () => {
-    if (isDragging) setIsDragging(false);
-    if (isScrollDragging) setIsScrollDragging(false);
   };
 
   // Handle Wheel Zoom Gestures with Mouse-Anchored Scroll
@@ -447,12 +460,10 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             {/* Scrollable Chart Columns Viewport */}
             <div 
               ref={chartViewportRef}
+              onScroll={updateScrollMetrics}
               onWheel={handleWheel}
               onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
-              className={`h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-hidden select-none relative scroll-smooth ${
+              className={`h-44 w-full bg-bg-base p-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-hidden select-none relative ${
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
             >
