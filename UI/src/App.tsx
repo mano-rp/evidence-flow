@@ -43,6 +43,8 @@ import { RecommendationBadge } from './components/RecommendationBadge';
 import { MitrePickerModal } from './components/MitrePickerModal';
 import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { ReportConfigModal } from './components/ReportConfigModal';
+import { type ReportConfig, type ReportType } from './services/reportService';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
 import { ForensicInfoModal } from './components/ForensicInfoModal';
 import { HexViewerModal } from './components/HexViewerModal';
@@ -138,6 +140,9 @@ export default function App() {
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [isReportConfigOpen, setIsReportConfigOpen] = useState(false);
+  const [reportConfigType, setReportConfigType] = useState<ReportType>('OVERALL_INVESTIGATION');
+  const [_activeReportConfig, setActiveReportConfig] = useState<ReportConfig | null>(null);
 
   // Global Ctrl+V Paste Event Handler (works for both images and forensic files in any view)
   useEffect(() => {
@@ -959,6 +964,10 @@ export default function App() {
               onDetachTechnique={detachTechnique}
               onToggleStar={toggleStar}
               onSwitchView={setActiveView}
+              onOpenReportConfig={() => {
+                setReportConfigType('OVERALL_INVESTIGATION');
+                setIsReportConfigOpen(true);
+              }}
               isActive={activeView === 'stats'}
             />
           </div>
@@ -1489,6 +1498,17 @@ export default function App() {
           setHexArtifact(null);
         }}
         artifact={hexArtifact}
+      />
+
+      {/* Forensic Report Configuration Modal */}
+      <ReportConfigModal
+        isOpen={isReportConfigOpen}
+        onClose={() => setIsReportConfigOpen(false)}
+        initialType={reportConfigType}
+        onGenerateReport={(config) => {
+          setActiveReportConfig(config);
+          setIsReportConfigOpen(false);
+        }}
       />
     </div>
   );
