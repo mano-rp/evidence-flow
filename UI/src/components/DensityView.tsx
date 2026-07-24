@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Activity, 
   Clock,
@@ -48,23 +48,28 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
 }) => {
   const [resolutionOverride, setResolutionOverride] = useState<BucketResolution | undefined>(undefined);
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
+  // Active Visible Time Range Viewport [minMs, maxMs]
+  const [viewRange, setViewRange] = useState<{ minMs: number; maxMs: number } | null>(null);
   const [selectedBucketId, setSelectedBucketId] = useState<string | null>(null);
   const [isUndatedExpanded, setIsUndatedExpanded] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
 
+  // Hover & Mouse Position State
+  const [hoveredBucket, setHoveredBucket] = useState<any | null>(null);
+  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
+
+  // Drag Panning State
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartX, setDragStartX] = useState(0);
-  const [dragScrollLeft, setDragScrollLeft] = useState(0);
+  const [dragStartRange, setDragStartRange] = useState<{ minMs: number; maxMs: number } | null>(null);
 
-  const [scrollMetrics, setScrollMetrics] = useState({ scrollLeft: 0, scrollWidth: 1, clientWidth: 1 });
+  // Scrollbar Dragging State
   const [isScrollDragging, setIsScrollDragging] = useState(false);
   const [scrollDragStartX, setScrollDragStartX] = useState(0);
-  const [scrollDragStartLeft, setScrollDragStartLeft] = useState(0);
+  const [scrollDragStartRange, setScrollDragStartRange] = useState<{ minMs: number; maxMs: number } | null>(null);
 
-  const chartViewportRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const scrollTrackRef = useRef<HTMLDivElement>(null);
-  const scrollThumbRef = useRef<HTMLDivElement>(null);
-  const pendingZoomAnchor = useRef<{ mouseX: number; oldScrollLeft: number; oldZoom: number } | null>(null);
 
   // Derive activity density data
   const densityData = useMemo(() => {
@@ -74,54 +79,42 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
     });
   }, [findings, analystMetadata, resolutionOverride, selectedArtifactFilter]);
 
-  // Synchronize scroll metrics with direct DOM style mutation for 0-latency thumb dragging
-  const updateScrollMetrics = () => {
-    if (!chartViewportRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = chartViewportRef.current;
-    const sWidth = scrollWidth || 1;
-    const cWidth = clientWidth || 1;
+  // Overall dataset range bounds
+  const totalMinMs = useMemo(() => {
+    if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return 0;
+    const span = densityData.timeRange.maxMs - densityData.timeRange.minMs || 86400000;
+    return densityData.timeRange.minMs - span * 0.05; // 5% padding start
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
 
-    // Mutate custom scrollbar thumb DOM style directly
-    if (scrollThumbRef.current) {
-      const totalScrollable = Math.max(sWidth - cWidth, 1);
-      const thumbWidthPercent = Math.min(Math.max((cWidth / sWidth) * 100, 4), 100);
-      const maxLeftPercent = 100 - thumbWidthPercent;
-      const scrollRatio = scrollLeft / totalScrollable;
-      const thumbLeftPercent = Math.min(Math.max(scrollRatio * maxLeftPercent, 0), maxLeftPercent);
+  const totalMaxMs = useMemo(() => {
+    if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return 1;
+    const span = densityData.timeRange.maxMs - densityData.timeRange.minMs || 86400000;
+    return densityData.timeRange.maxMs + span * 0.05; // 5% padding end
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
 
-      scrollThumbRef.current.style.width = `${thumbWidthPercent}%`;
-      scrollThumbRef.current.style.left = `${thumbLeftPercent}%`;
-    }
+  const totalSpan = useMemo(() => Math.max(totalMaxMs - totalMinMs, 1000), [totalMinMs, totalMaxMs]);
 
-    setScrollMetrics({ scrollLeft, scrollWidth: sWidth, clientWidth: cWidth });
-  };
-
-  // Synchronous Mouse-Anchored Zoom Alignment before Repaint
-  useLayoutEffect(() => {
-    if (pendingZoomAnchor.current && chartViewportRef.current) {
-      const { mouseX, oldScrollLeft, oldZoom } = pendingZoomAnchor.current;
-      const container = chartViewportRef.current;
-
-      const scaleChange = zoomLevel / oldZoom;
-      const contentMouseX = oldScrollLeft + mouseX;
-      const targetScrollLeft = contentMouseX * scaleChange - mouseX;
-
-      container.scrollLeft = Math.max(0, targetScrollLeft);
-      pendingZoomAnchor.current = null;
-      updateScrollMetrics();
-    }
-  }, [zoomLevel]);
-
-  // Sync scroll metrics on data or zoom change
+  // Initialize View Range when dataset loads
   useEffect(() => {
-    updateScrollMetrics();
-  }, [densityData, zoomLevel]);
+    if (densityData.timeRange.minMs && densityData.timeRange.maxMs) {
+      const min = densityData.timeRange.minMs;
+      const max = densityData.timeRange.maxMs;
+      const span = max - min || 86400000;
+      const pad = span * 0.05;
+      setViewRange(prev => prev ? prev : { minMs: min - pad, maxMs: max + pad });
+    }
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs]);
 
-  // Calculate approximate resolution display label based on zoom scale
+  const activeViewRange = useMemo(() => {
+    return viewRange || { minMs: totalMinMs, maxMs: totalMaxMs };
+  }, [viewRange, totalMinMs, totalMaxMs]);
+
+  const currentSpan = Math.max(activeViewRange.maxMs - activeViewRange.minMs, 1000);
+  const zoomScale = Math.min(Math.max(totalSpan / currentSpan, 1), 15);
+
   const approxResolutionLabel = useMemo(() => {
     if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return densityData.resolution;
-    const totalRange = densityData.timeRange.maxMs - densityData.timeRange.minMs;
-    const approxBucketMs = totalRange / (35 * zoomLevel);
+    const approxBucketMs = currentSpan / 35;
     let closestRes: BucketResolution = '1w';
     let minDiff = Infinity;
 
@@ -133,28 +126,76 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       }
     }
     return closestRes;
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, densityData.resolution, zoomLevel]);
+  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, densityData.resolution, currentSpan]);
 
-  const handleZoomChange = (newZoom: number) => {
-    const clampedZoom = Math.min(Math.max(parseFloat(newZoom.toFixed(2)), 1), 15);
-    setZoomLevel(clampedZoom);
+  const handleResolutionSelect = (res: BucketResolution) => {
+    setResolutionOverride(res);
   };
 
-  // Global Window Event Listeners for Responsive Mouse Dragging
+  // Exact Timestamp Mouse-Anchored Wheel Zooming
+  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (e.shiftKey) {
+      e.preventDefault();
+      const panMs = (e.deltaY || e.deltaX) * (currentSpan / 1000);
+      setViewRange({ minMs: activeViewRange.minMs + panMs, maxMs: activeViewRange.maxMs + panMs });
+      return;
+    }
+
+    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
+      e.preventDefault();
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const mouseX = e.clientX - rect.left;
+      const width = rect.width || 1;
+      const mouseRatio = Math.max(0, Math.min(1, mouseX / width));
+
+      // Exact timestamp under cursor
+      const targetTimeMs = activeViewRange.minMs + currentSpan * mouseRatio;
+
+      const zoomFactor = e.deltaY < 0 ? 0.85 : 1.18;
+      const minSpan = 60 * 1000; // 1 min min span
+      const maxSpan = totalSpan * 3; // 3x dataset span into empty space
+
+      const newSpan = Math.min(Math.max(currentSpan * zoomFactor, minSpan), maxSpan);
+
+      // Recalculate range so targetTimeMs stays at EXACT SAME mouseX pixel position!
+      const newMinMs = targetTimeMs - newSpan * mouseRatio;
+      const newMaxMs = newMinMs + newSpan;
+
+      setViewRange({ minMs: newMinMs, maxMs: newMaxMs });
+    }
+  };
+
+  // Button Zoom Control
+  const handleZoomChange = (targetScale: number) => {
+    const clampedScale = Math.min(Math.max(targetScale, 1), 15);
+    const newSpan = totalSpan / clampedScale;
+    const centerMs = (activeViewRange.minMs + activeViewRange.maxMs) / 2;
+    setViewRange({ minMs: centerMs - newSpan / 2, maxMs: centerMs + newSpan / 2 });
+  };
+
+  // Global Window Event Listeners for 60FPS Drag Panning
   useEffect(() => {
     const onWindowMouseMove = (e: MouseEvent) => {
-      if (isDragging && chartViewportRef.current) {
+      if (isDragging && dragStartRange && containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        const width = rect.width || 1;
         const dx = e.clientX - dragStartX;
-        chartViewportRef.current.scrollLeft = dragScrollLeft - dx;
-        updateScrollMetrics();
+        const span = dragStartRange.maxMs - dragStartRange.minMs;
+        const msShift = -dx * (span / width);
+        setViewRange({ minMs: dragStartRange.minMs + msShift, maxMs: dragStartRange.maxMs + msShift });
       }
-      if (isScrollDragging && chartViewportRef.current && scrollTrackRef.current) {
-        const trackWidth = scrollTrackRef.current.clientWidth || 1;
-        const scrollWidth = chartViewportRef.current.scrollWidth || 1;
+      if (isScrollDragging && scrollDragStartRange && scrollTrackRef.current) {
+        const rect = scrollTrackRef.current.getBoundingClientRect();
+        const trackWidth = rect.width || 1;
         const dx = e.clientX - scrollDragStartX;
-        const scrollRatioDelta = dx / trackWidth;
-        chartViewportRef.current.scrollLeft = scrollDragStartLeft + scrollRatioDelta * scrollWidth;
-        updateScrollMetrics();
+        const ratioShift = dx / trackWidth;
+        const msShift = ratioShift * totalSpan;
+        setViewRange({
+          minMs: scrollDragStartRange.minMs + msShift,
+          maxMs: scrollDragStartRange.maxMs + msShift,
+        });
       }
     };
 
@@ -172,114 +213,195 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
     };
-  }, [isDragging, isScrollDragging, dragStartX, dragScrollLeft, scrollDragStartX, scrollDragStartLeft]);
+  }, [isDragging, isScrollDragging, dragStartX, dragStartRange, scrollDragStartX, scrollDragStartRange, totalSpan]);
 
-  // Mouse Drag Panning Handlers for Chart Viewport
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !chartViewportRef.current) return;
+  // Canvas Mouse Down Panning
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
     setIsDragging(true);
     setDragStartX(e.clientX);
-    setDragScrollLeft(chartViewportRef.current.scrollLeft);
+    setDragStartRange(activeViewRange);
   };
 
-  // Handle Wheel Zoom Gestures with Mouse-Anchored Scroll
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (e.shiftKey) {
-      if (chartViewportRef.current) {
-        chartViewportRef.current.scrollLeft += e.deltaY || e.deltaX;
-        updateScrollMetrics();
-      }
-      return;
-    }
-
-    if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
-      e.preventDefault();
-      const container = chartViewportRef.current;
-      if (!container) return;
-
-      const rect = container.getBoundingClientRect();
-      const mouseX = e.clientX - rect.left;
-
-      const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
-      const oldZoom = zoomLevel;
-      const newZoom = Math.min(Math.max(parseFloat((oldZoom * zoomFactor).toFixed(2)), 1), 15);
-
-      if (newZoom === oldZoom) return;
-
-      pendingZoomAnchor.current = {
-        mouseX,
-        oldScrollLeft: container.scrollLeft,
-        oldZoom,
-      };
-
-      setZoomLevel(newZoom);
-    }
-  };
-
-  // When dropdown selection changes, update resolution and reset scale
-  const handleResolutionSelect = (res: BucketResolution) => {
-    setResolutionOverride(res);
-    setZoomLevel(1);
-    if (chartViewportRef.current) {
-      chartViewportRef.current.scrollLeft = 0;
-      updateScrollMetrics();
-    }
-  };
-
-  // Custom Scrollbar Track Drag Start Handler
+  // Custom Scrollbar Track Drag Start
   const handleScrollThumbMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    if (e.button !== 0 || !chartViewportRef.current) return;
+    if (e.button !== 0) return;
     setIsScrollDragging(true);
     setScrollDragStartX(e.clientX);
-    setScrollDragStartLeft(chartViewportRef.current.scrollLeft);
+    setScrollDragStartRange(activeViewRange);
   };
 
-  // Custom Scrollbar Track Click Handler
+  // Custom Scrollbar Track Click
   const handleScrollTrackClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!scrollTrackRef.current || !chartViewportRef.current) return;
+    if (!scrollTrackRef.current) return;
     const rect = scrollTrackRef.current.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickRatio = clickX / rect.width;
-    const { scrollWidth, clientWidth } = chartViewportRef.current;
-    chartViewportRef.current.scrollLeft = clickRatio * scrollWidth - clientWidth / 2;
-    updateScrollMetrics();
+    const targetCenterMs = totalMinMs + totalSpan * clickRatio;
+    const halfSpan = currentSpan / 2;
+    setViewRange({ minMs: targetCenterMs - halfSpan, maxMs: targetCenterMs + halfSpan });
   };
 
-  // Generate Dynamic Ticks for CURRENTLY VISIBLE Time Window
-  const timelineTicks = useMemo(() => {
-    if (!densityData.timeRange.minMs || !densityData.timeRange.maxMs) return [];
-
-    const min = densityData.timeRange.minMs;
-    const max = densityData.timeRange.maxMs;
-    const totalDuration = max - min;
-
-    const startRatio = Math.max(0, scrollMetrics.scrollLeft / (scrollMetrics.scrollWidth || 1));
-    const endRatio = Math.min(1, (scrollMetrics.scrollLeft + scrollMetrics.clientWidth) / (scrollMetrics.scrollWidth || 1));
-
-    const visibleMinMs = min + totalDuration * startRatio;
-    const visibleMaxMs = min + totalDuration * endRatio;
-    const visibleDuration = Math.max(visibleMaxMs - visibleMinMs, 1000);
-
-    const count = 6;
-    const step = visibleDuration / (count - 1 || 1);
-    const ticks = [];
-
-    for (let i = 0; i < count; i++) {
-      const t = visibleMinMs + step * i;
-      const dateObj = new Date(t);
-      const label = dateObj.toISOString().slice(0, 10);
-      const subLabel = dateObj.toISOString().slice(11, 16) + ' UTC';
-      ticks.push({ timeMs: t, label, subLabel });
+  const getArtifactFillHex = (type: string) => {
+    switch (type) {
+      case 'LNK':
+        return '#10b981';
+      case 'PREFETCH':
+        return '#f59e0b';
+      case 'EVTX':
+        return '#6366f1';
+      case 'REGISTRY':
+        return '#a855f7';
+      default:
+        return '#0ea5e9';
     }
-    return ticks;
-  }, [densityData.timeRange.minMs, densityData.timeRange.maxMs, scrollMetrics]);
+  };
 
   // Selected bucket object
   const selectedBucket = useMemo(() => {
     if (!selectedBucketId) return densityData.buckets.find(b => b.totalCount > 0) || densityData.buckets[0] || null;
     return densityData.buckets.find(b => b.bucketId === selectedBucketId) || null;
   }, [densityData.buckets, selectedBucketId]);
+
+  // High-DPI 60FPS Canvas 2D Render Loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !containerRef.current) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = containerRef.current.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const width = rect.width;
+    const height = rect.height;
+
+    ctx.clearRect(0, 0, width, height);
+
+    if (densityData.buckets.length === 0) return;
+
+    const viewMin = activeViewRange.minMs;
+    const viewMax = activeViewRange.maxMs;
+    const viewSpan = Math.max(viewMax - viewMin, 1);
+    const maxCount = Math.max(densityData.maxBucketCount, 1);
+
+    densityData.buckets.forEach((bucket) => {
+      const startRatio = (bucket.startTimeMs - viewMin) / viewSpan;
+      const endRatio = (bucket.endTimeMs - viewMin) / viewSpan;
+
+      const x = startRatio * width;
+      const bucketW = Math.max((endRatio - startRatio) * width - 1.5, 2);
+
+      // Frustum Culling
+      if (x + bucketW < -30 || x > width + 30) return;
+
+      const isSelected = selectedBucket?.bucketId === bucket.bucketId;
+      const isHovered = hoveredBucket?.bucketId === bucket.bucketId;
+      const barH = Math.max((bucket.totalCount / maxCount) * (height - 30), bucket.totalCount > 0 ? 12 : 4);
+      const y = height - barH;
+
+      if (bucket.totalCount === 0) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        if (ctx.roundRect && bucketW >= 4) {
+          ctx.beginPath();
+          ctx.roundRect(x, height - 4, bucketW, 4, [2, 2, 0, 0]);
+          ctx.fill();
+        } else {
+          ctx.fillRect(x, height - 4, bucketW, 4);
+        }
+      } else {
+        let currentY = height;
+        const artEntries = Object.entries(bucket.artifactCounts);
+
+        artEntries.forEach(([artType, count], idx) => {
+          const segH = (count / bucket.totalCount) * barH;
+          const segY = currentY - segH;
+          const isTop = idx === artEntries.length - 1;
+
+          ctx.fillStyle = getArtifactFillHex(artType);
+          ctx.beginPath();
+          if (isTop && ctx.roundRect && bucketW >= 4) {
+            ctx.roundRect(x, segY, bucketW, segH, [4, 4, 0, 0]);
+          } else {
+            ctx.rect(x, segY, bucketW, segH);
+          }
+          ctx.fill();
+
+          if (isSelected || isHovered) {
+            ctx.strokeStyle = isSelected ? '#34d399' : '#818cf8';
+            ctx.lineWidth = isSelected ? 2 : 1;
+            ctx.stroke();
+          }
+
+          currentY = segY;
+        });
+      }
+
+      // Draw MITRE Technique Badge Indicator
+      if (bucket.mitreTechniques.length > 0) {
+        ctx.font = '10px monospace';
+        ctx.fillStyle = '#fbbf24';
+        ctx.textAlign = 'center';
+        ctx.fillText('🛡️', x + bucketW / 2, Math.max(y - 6, 12));
+      }
+    });
+  }, [densityData, activeViewRange, selectedBucket, hoveredBucket]);
+
+  // Mouse Move over Canvas to Detect Hovered Bucket
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect || !densityData.buckets.length) return;
+
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    setMousePos({ x: mouseX, y: mouseY });
+
+    const width = rect.width || 1;
+    const mouseRatio = Math.max(0, Math.min(1, mouseX / width));
+    const targetMs = activeViewRange.minMs + currentSpan * mouseRatio;
+
+    const hitBucket = densityData.buckets.find(b => targetMs >= b.startTimeMs && targetMs <= b.endTimeMs);
+    setHoveredBucket(hitBucket || null);
+  };
+
+  const handleCanvasMouseLeave = () => {
+    setHoveredBucket(null);
+    setMousePos(null);
+  };
+
+  const handleCanvasClick = () => {
+    if (hoveredBucket) {
+      setSelectedBucketId(hoveredBucket.bucketId);
+    }
+  };
+
+  // Generate Dynamic Ticks for CURRENTLY VISIBLE Time Window
+  const timelineTicks = useMemo(() => {
+    if (!activeViewRange.minMs || !activeViewRange.maxMs) return [];
+
+    const min = activeViewRange.minMs;
+    const max = activeViewRange.maxMs;
+    const visibleDuration = Math.max(max - min, 1000);
+
+    const count = 6;
+    const step = visibleDuration / (count - 1 || 1);
+    const ticks = [];
+
+    for (let i = 0; i < count; i++) {
+      const t = min + step * i;
+      const dateObj = new Date(t);
+      const label = dateObj.toISOString().slice(0, 10);
+      const subLabel = dateObj.toISOString().slice(11, 16) + ' UTC';
+      ticks.push({ timeMs: t, label, subLabel });
+    }
+    return ticks;
+  }, [activeViewRange]);
 
   const currentFilteredFindings = useMemo(() => {
     let list = findings;
@@ -298,21 +420,6 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
       onFilteredFindingsChange(currentFilteredFindings);
     }
   }, [currentFilteredFindings, onFilteredFindingsChange]);
-
-  const getArtifactColor = (type: string) => {
-    switch (type) {
-      case 'LNK':
-        return 'bg-emerald-500';
-      case 'PREFETCH':
-        return 'bg-amber-500';
-      case 'EVTX':
-        return 'bg-indigo-500';
-      case 'REGISTRY':
-        return 'bg-purple-500';
-      default:
-        return 'bg-sky-500';
-    }
-  };
 
   const getArtifactTextColor = (type: string) => {
     switch (type) {
@@ -412,9 +519,9 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           <span className="flex items-center gap-1.5 text-text-primary font-bold">
             <Sparkles className="w-4 h-4 text-emerald-400" />
             <span>ACTIVITY INTENSITY DISTRIBUTION</span>
-            {zoomLevel > 1 && (
+            {zoomScale > 1 && (
               <span className="px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
-                {zoomLevel.toFixed(1)}x Zoom
+                {zoomScale.toFixed(1)}x Zoom
               </span>
             )}
           </span>
@@ -434,7 +541,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
             <div className="flex items-center space-x-1 bg-bg-panel p-0.5 rounded border border-border-subtle">
               <button
                 type="button"
-                onClick={() => handleZoomChange(zoomLevel * 1.25)}
+                onClick={() => handleZoomChange(zoomScale * 1.25)}
                 title="Zoom In (Scroll Wheel Up)"
                 className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
               >
@@ -442,7 +549,7 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleZoomChange(zoomLevel * 0.8)}
+                onClick={() => handleZoomChange(zoomScale * 0.8)}
                 title="Zoom Out (Scroll Wheel Down)"
                 className="p-1 hover:bg-bg-surface text-text-muted hover:text-text-primary rounded transition-colors cursor-pointer"
               >
@@ -450,11 +557,11 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               </button>
               <button
                 type="button"
-                disabled={zoomLevel <= 1}
+                disabled={zoomScale <= 1}
                 onClick={() => handleZoomChange(1)}
-                title={zoomLevel > 1 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
+                title={zoomScale > 1 ? "Reset Zoom Scale" : "Scale is 1.0x (Default)"}
                 className={`p-1 rounded transition-colors ${
-                  zoomLevel > 1
+                  zoomScale > 1
                     ? 'text-amber-400 hover:bg-bg-surface cursor-pointer'
                     : 'text-text-muted/30 cursor-not-allowed disabled:opacity-40'
                 }`}
@@ -472,71 +579,49 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
           </div>
         ) : (
           <div className="relative flex flex-col gap-2">
-            {/* Scrollable Chart Columns Viewport */}
+            {/* 60FPS High-DPI Canvas 2D Viewport */}
             <div 
-              ref={chartViewportRef}
-              onScroll={updateScrollMetrics}
-              onWheel={handleWheel}
-              onMouseDown={handleMouseDown}
-              className={`h-44 w-full bg-bg-base px-36 py-3 rounded-lg border border-border-subtle flex items-end gap-1.5 overflow-x-hidden select-none relative ${
-                isDragging ? 'cursor-grabbing' : 'cursor-grab'
-              }`}
+              ref={containerRef}
+              className="h-44 w-full bg-bg-base rounded-lg border border-border-subtle overflow-hidden select-none relative"
             >
-              {densityData.buckets.map((bucket) => {
-                const isSelected = selectedBucket?.bucketId === bucket.bucketId;
-                const hasMitre = bucket.mitreTechniques.length > 0;
-                const tooltipHint = `${bucket.label} — ${bucket.totalCount} finding${bucket.totalCount !== 1 ? 's' : ''}${
-                  hasMitre ? ` • ATT&CK: ${bucket.mitreTechniques.join(', ')}` : ''
-                }`;
+              <canvas
+                ref={canvasRef}
+                onWheel={handleWheel}
+                onMouseDown={handleCanvasMouseDown}
+                onMouseMove={handleCanvasMouseMove}
+                onMouseLeave={handleCanvasMouseLeave}
+                onClick={handleCanvasClick}
+                className={`w-full h-full ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+              />
 
-                const columnWidth = Math.max(14 * zoomLevel, 14);
-
-                return (
-                  <div
-                    key={bucket.bucketId}
-                    onClick={() => setSelectedBucketId(bucket.bucketId)}
-                    title={tooltipHint}
-                    style={{ minWidth: `${columnWidth}px`, width: `${columnWidth}px` }}
-                    className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer relative shrink-0"
-                  >
-                    {/* MITRE Indicator Icon */}
-                    {hasMitre && (
-                      <div className="mb-1 text-[9px] font-mono text-amber-400 font-bold animate-pulse">
-                        🛡️
-                      </div>
-                    )}
-
-                    {/* Vertical Stacked Bar Container with Crisp 4px Curved Top Cap */}
-                    <div
-                      style={{ height: `${Math.max(bucket.densityRatio * 100, bucket.totalCount > 0 ? 10 : 3)}%` }}
-                      className={`w-full rounded-t-md transition-all duration-150 flex flex-col-reverse overflow-hidden ${
-                        isSelected
-                          ? 'ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/20'
-                          : 'opacity-90 hover:opacity-100 hover:ring-1 hover:ring-indigo-400'
-                      }`}
-                    >
-                      {bucket.totalCount === 0 ? (
-                        <div className="w-full h-full bg-border-subtle/30 rounded-t-md" />
-                      ) : (
-                        Object.entries(bucket.artifactCounts).map(([artType, count], idx, arr) => {
-                          const segmentHeightPercent = (count / bucket.totalCount) * 100;
-                          const isTopSegment = idx === arr.length - 1;
-                          return (
-                            <div
-                              key={artType}
-                              style={{ height: `${segmentHeightPercent}%` }}
-                              className={`w-full ${getArtifactColor(artType)} ${
-                                isTopSegment ? 'rounded-t-md' : ''
-                              } border-t border-bg-base/30`}
-                              title={`${artType}: ${count} finding${count !== 1 ? 's' : ''} (${bucket.label})`}
-                            />
-                          );
-                        })
-                      )}
-                    </div>
+              {/* Floating Tooltip Badge for Hovered Bucket */}
+              {hoveredBucket && mousePos && (
+                <div
+                  style={{
+                    left: `${Math.min(Math.max(mousePos.x - 90, 10), (containerRef.current?.clientWidth || 800) - 210)}px`,
+                    top: `${Math.max(mousePos.y - 65, 10)}px`,
+                  }}
+                  className="absolute z-20 pointer-events-none bg-bg-surface/95 border border-emerald-500/40 rounded-lg p-2 shadow-xl shadow-black/40 font-mono text-[11px] backdrop-blur-md transition-all duration-75 flex flex-col gap-1 min-w-[180px]"
+                >
+                  <div className="flex items-center justify-between text-text-primary font-bold border-b border-border-subtle pb-1">
+                    <span>{hoveredBucket.label}</span>
+                    <span className="text-emerald-400">{hoveredBucket.totalCount} event{hoveredBucket.totalCount !== 1 ? 's' : ''}</span>
                   </div>
-                );
-              })}
+                  {hoveredBucket.mitreTechniques.length > 0 && (
+                    <div className="text-[10px] text-amber-400 flex items-center gap-1 font-bold">
+                      <span>🛡️ ATT&CK:</span>
+                      <span>{hoveredBucket.mitreTechniques.join(', ')}</span>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-1 text-[10px] text-text-muted pt-0.5">
+                    {Object.entries(hoveredBucket.artifactCounts).map(([type, count]) => (
+                      <span key={type} className="px-1 py-0.2 rounded bg-bg-panel border border-border-subtle">
+                        {type}: <strong className="text-text-primary">{count as number}</strong>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* DEDICATED CUSTOM INTERACTIVE TIMELINE SCROLLBAR TRACK */}
@@ -548,11 +633,10 @@ const DensityViewInner: React.FC<DensityViewProps> = ({
               >
                 {/* Custom Emerald Scrollbar Thumb */}
                 <div
-                  ref={scrollThumbRef}
                   onMouseDown={handleScrollThumbMouseDown}
                   style={{
-                    width: `${Math.min(Math.max((scrollMetrics.clientWidth / scrollMetrics.scrollWidth) * 100, 4), 100)}%`,
-                    left: `${Math.min(Math.max((scrollMetrics.scrollLeft / scrollMetrics.scrollWidth) * 100, 0), 96)}%`,
+                    width: `${Math.min(Math.max((currentSpan / totalSpan) * 100, 4), 100)}%`,
+                    left: `${Math.min(Math.max(((activeViewRange.minMs - totalMinMs) / totalSpan) * 100, 0), 96)}%`,
                   }}
                   className={`absolute top-0 bottom-0 rounded-full bg-emerald-500/60 hover:bg-emerald-400 border border-emerald-400/80 shadow-sm shadow-emerald-500/20 transition-colors ${
                     isScrollDragging ? 'cursor-grabbing bg-emerald-400' : 'cursor-grab'
