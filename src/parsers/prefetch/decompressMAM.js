@@ -132,25 +132,25 @@ export function decompressMAM(buffer) {
   if (src.length < 8) {
     throw new Error(`MAM header truncated: only ${src.length} bytes available`);
   }
-  
+
   const view = new DataView(buffer);
   const uncompressedSize = view.getUint32(4, true);
   const dst = new Uint8Array(uncompressedSize);
-  
+
   let srcPos = MAM_HEADER_SIZE;
   let dstPos = 0;
   const bitstring = new BitString(src, srcPos);
-  
+
   while (srcPos < src.length && dstPos < uncompressedSize) {
     if (srcPos + 256 > src.length) break;
-    
+
     const tableData = src.subarray(srcPos, srcPos + 256);
     srcPos += 256;
-    
+
     const root = buildHuffmanTree(tableData);
     bitstring.pos = srcPos;
     bitstring.init();
-    
+
     let chunkSize = 0;
     while (chunkSize < 65536 && dstPos < uncompressedSize) {
       const symbol = bitstring.decode(root);
@@ -162,17 +162,17 @@ export function decompressMAM(buffer) {
         let length = symVal & 0x0f;
         const offsetBits = symVal >>> 4;
         const offset = (1 << offsetBits) + bitstring.lookup(offsetBits);
-        
+
         if (length === 15) {
           length = bitstring.readByte() + 15;
           if (length === 270) {
             length = bitstring.read16();
           }
         }
-        
+
         bitstring.skip(offsetBits);
         length += 3;
-        
+
         let remaining = length;
         while (remaining > 0) {
           const matchSize = Math.min(remaining, offset);
@@ -187,6 +187,6 @@ export function decompressMAM(buffer) {
     }
     srcPos = bitstring.pos;
   }
-  
+
   return { decompressed: dst.buffer, uncompressedSize };
 }
