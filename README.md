@@ -7,12 +7,14 @@ EvidenceFlow is a **100% browser-native Digital Forensics and Incident Response 
 ## 🚀 Hackathon Presentation Cheat-Sheet
 
 * **The Problem**: Traditional DFIR web tools require uploading confidential enterprise logs, registry hives, and memory artifacts to third-party cloud servers, risking data leaks, privacy violations, and long processing latency.
-* **The Solution**: **EvidenceFlow** performs deep binary parsing, SHA-256 hashing, timeline correlation, LSB steganography detection, and MITRE ATT&CK mapping **directly inside the browser DOM and Web Workers**.
+* **The Solution**: **EvidenceFlow** performs deep binary parsing, SHA-256 hashing, timeline correlation, active LSB steganography payload extraction, case persistent storage, and MITRE ATT&CK mapping **directly inside the browser DOM, Web Workers, and IndexedDB**.
 * **Key Innovations**:
-  1. **Zero-Cloud Forensic Hygiene**: 100% client-side binary execution.
-  2. **Multi-Threaded Web Workers**: Offloads binary parsing to background threads to keep the UI smooth at 60 FPS.
-  3. **Custom Pure Binary Parsers**: Native JS/WASM parsers for LNK, Prefetch (MAM XPRESS Huffman), Registry (REGF/HBIN), EVTX (ElfFile/ElfChnk), and Steganography (EXIF/GPS/LSB Chi-Square).
-  4. **Unified Analytical Contract**: Normalizes disparate Windows artifacts into a single unified JSON contract (`ParseResult`) for instant cross-artifact timeline visualization.
+  1. **Zero-Cloud Forensic Hygiene**: 100% client-side binary execution with offline capabilities.
+  2. **Multi-Threaded Web Workers**: Offloads heavy binary parsing and decompression to background worker threads to maintain smooth 60 FPS UI interaction.
+  3. **Custom Pure Binary Parsers**: Native JS/WASM parsers for LNK, Prefetch (MAM XPRESS Huffman), Registry (REGF/HBIN), EVTX (ElfFile/ElfChnk WASM), and Steganography (EXIF/GPS/LSB Chi-Square & Multi-Probe Payload Extractor).
+  4. **Phase 1 Investigation & Case Management Layer**: Persistent IndexedDB local storage for case metadata, evidence tracking, notes, and auto-save without server databases.
+  5. **Forensic Statistics & Deterministic Reporting Engine**: Shared analytical derivation model and structured intermediate document generator exporting Markdown, standalone HTML, JSON, and publication-ready PDF/Print reports.
+  6. **Unified Analytical Contract**: Normalizes disparate Windows artifacts into a single unified JSON contract (`ParseResult`) for instant cross-artifact timeline visualization.
 
 ---
 
@@ -20,34 +22,40 @@ EvidenceFlow is a **100% browser-native Digital Forensics and Incident Response 
 
 ```mermaid
 graph TD
-    A[File Drop / Ingestion] --> B[Web Worker Thread: worker.js]
-    B --> C[Single-Pass Web Crypto SHA-256]
-    B --> D[Magic Byte Inspector: detectArtifactType.js]
-    D --> E{Artifact Router: dispatcher.js}
+    A[File Drop / Ingestion / Directory Scan] --> B[Home Screen & Case Manager: caseRepository.ts]
+    B --> C[Web Worker Thread: worker.js]
+    C --> D[Single-Pass Web Crypto SHA-256]
+    C --> E[Magic Byte Inspector: detectArtifactType.js]
+    E --> F{Artifact Router: dispatcher.js}
     
-    E -->|0x4C000000 / .lnk| F[LNK Parser: parseLNK.js]
-    E -->|MAM\x04 / .pf| G[MAM Decompressor: decompressMAM.js]
-    G --> H[Prefetch Parser: parsePrefetch.js]
-    E -->|SCCA / .pf| H
-    E -->|regf / .dat| I[Registry Parser: parseRegistry.js]
-    E -->|ElfFile / .evtx| K[EVTX Parser: parseEVTX.js / WASM]
-    E -->|PNG/JPEG/BMP/GIF| L[Steg Engine: parseSteg.js]
+    F -->|0x4C000000 / .lnk| G[LNK Parser: parseLNK.js]
+    F -->|MAM\x04 / .pf| H[MAM Decompressor: decompressMAM.js]
+    H --> I[Prefetch Parser: parsePrefetch.js]
+    F -->|SCCA / .pf| I
+    F -->|regf / .dat| K[Registry Parser: parseRegistry.js]
+    F -->|ElfFile / .evtx| L[EVTX Parser: parseEVTX.js / WASM]
+    F -->|PNG/JPEG/BMP/GIF| M[Steg Engine: parseSteg.js]
     
-    L --> L1[extractMetadata.js - EXIF / GPS / XMP]
-    L --> L2[analyzeLSB.js - Chi-Square / Entropy / EOF]
+    M --> M1[extractMetadata.js - EXIF / GPS / XMP]
+    M --> M2[analyzeLSB.js - Chi-Square / Entropy / EOF]
+    M --> M3[decodeLSBPayload.js - Multi-Probe Payload Extractor]
     
-    F --> M[Unified ParseResult Contract]
-    H --> M
-    I --> M
-    K --> M
-    L1 --> M
-    L2 --> M
+    G --> N[Unified ParseResult Contract]
+    I --> N
+    K --> N
+    L --> N
+    M1 --> N
+    M2 --> N
+    M3 --> N
     
-    M --> N[React UI: Timeline, Table, Density Chart, MITRE ATT&CK, Map Pin]
+    N --> O[React UI Views: Raw Table/JSON, Timeline, Activity Density, Statistics Dashboard, Steg Visualizer]
+    O --> P[Analyst Inspector & MITRE ATT&CK Recommendation Engine]
+    O --> Q[Reporting Framework: reportGenerator.ts & reportExporter.ts]
+    Q --> R[Exports: Markdown, HTML, JSON, PDF/Print]
 ```
 
 ### 1. Ingestion & Web Worker Dispatcher ([src/worker.js](src/worker.js))
-* When an investigator drops a file, the UI main thread spawns a dedicated HTML5 Web Worker (`worker.js`).
+* When an investigator drops a file or batch directory, the UI main thread spawns dedicated HTML5 Web Workers (`worker.js`).
 * The worker executes the entire parsing pipeline in a background thread, preventing UI freezes or main-thread lag when processing multi-megabyte EVTX logs or Registry hives.
 * Progress, parsing status, and result payloads are streamed back to the main thread via structured `postMessage` events.
 
@@ -169,9 +177,9 @@ Parses Windows XML Event Log files (`.evtx`).
 
 ---
 
-### 5. Steganography & Image Analysis Engine ([src/parsers/steg/](src/parsers/steg/))
+### 5. Steganography Engine & Active LSB Payload Extractor ([src/parsers/steg/](src/parsers/steg/))
 
-A 3-part engine for extracting image metadata, detecting LSB steganography, and checking for appended payloads.
+A 4-part engine for extracting image metadata, detecting LSB steganography, extracting hidden payloads, and visualizing payload distributions.
 
 ```mermaid
 graph LR
@@ -179,6 +187,7 @@ graph LR
     B --> C[extractMetadata.js]
     B --> D[Canvas API / OffscreenCanvas]
     D --> E[analyzeLSB.js]
+    D --> F[decodeLSBPayload.js]
     
     C --> C1[EXIF / TIFF Tag Reader]
     C --> C2[GPS DMS Rational Converter]
@@ -188,6 +197,11 @@ graph LR
     E --> E2[Shannon Entropy H]
     E --> E3[Sequential Bit Ratio]
     E --> E4[32x32 Block Heatmap]
+
+    F --> F1[RGB Interleaved Probe]
+    F --> F2[Single-Channel R/G/B/A Probe]
+    F --> F3[Wideband 4-bit Probe]
+    F --> F4[File Header Magic & Text Scoring]
 ```
 
 #### A. Metadata & EXIF Parser ([extractMetadata.js](src/parsers/steg/extractMetadata.js))
@@ -228,6 +242,58 @@ Decodes image pixels via `Canvas API` / `OffscreenCanvas` into RGBA byte arrays 
    - Inspects bytes after format trailer markers (`IEND` for PNG, `0xFFD9` EOI for JPEG, declared size for BMP, `0x3B` for GIF).
    - Identifies trailing ZIP archives (`PK\x03\x04`), 7z archives (`37 7A BC AF`), RAR archives (`Rar!`), or appended plain text payloads, flagging `AppendedData` with **`HIGH`** severity.
 
+#### C. Active LSB Payload Extractor ([decodeLSBPayload.js](src/parsers/steg/decodeLSBPayload.js) & [StegVisualizer.tsx](UI/src/components/StegVisualizer.tsx))
+* **Multi-Channel Probing Engine**:
+  - Probes multiple LSB steganography schemes in parallel: RGB Interleaved (`steganography.js` algorithm), Single-Channel Red/Green/Blue/Alpha, and 4-bit per pixel wideband.
+* **Heuristic Meaningfulness & File Header Scoring (`scoreMeaningfulness`)**:
+  - Computes printable ASCII ratio and scans byte prefix for archive & binary magic headers (ZIP `PK`, PDF `%PDF`, PNG `\x89PNG`, ELF `\x7FELF`).
+* **DFIR Steg Visualizer Workbench UI**:
+  - 50/50 Equal Top Grid: Image Viewport with zoom/pan controls alongside an interactive **Payload Terminal** displaying extracted ASCII strings and raw Hex dumps.
+  - Bottom Full-Width Analytics: Statistical indicators card (Chi-Square p-value, Entropy, Bit Ratio, EOF status) and interactive $32 \times 32$ Heatmap overlay canvas.
+
+---
+
+## 💼 Phase 1 Investigation & Case Management Layer
+
+EvidenceFlow features a complete, local-first investigation and case management system (`UI/src/services/caseRepository.ts` & `UI/src/types/case.ts`):
+
+* **Canonical Domain Model (`EFCase`, Schema Version 1)**:
+  - Preserves case metadata (Case ID, Title, Status, Investigator, Description, Tags), evidence file inventory, parsed findings state, analyst notes, and MITRE ATT&CK associations.
+* **Browser-Local Persistence (`EvidenceFlowCasesDB`)**:
+  - Built on browser-native IndexedDB (`cases` object store).
+  - Fully offline, supporting auto-saving, case loading, metadata editing, and case deletion.
+* **Home Screen & Context Panel**:
+  - `HomeScreen.tsx`: Launchpad featuring quick actions for New Case, Temporary In-Memory Investigation, and Recent Cases list.
+  - `CaseContextPanel.tsx`: Collapsible sidebar displaying real-time case status, metadata, artifact counts, and case configuration options.
+
+---
+
+## 📊 Forensic Statistics & Report Generator Engine
+
+EvidenceFlow includes a multi-format, deterministic forensic reporting framework (`UI/src/services/reportGenerator.ts` & `UI/src/services/reportExporter.ts`):
+
+* **Shared Analysis Derivation Engine (`analysisService.ts`)**:
+  - Pure derivation seam (`deriveWorkspaceAnalysis`) computing workspace inventory, finding distributions, temporal coverage, ATT&CK coverage, high-signal finding queues, and deterministic cross-artifact correlations.
+* **Structured Document Representation (`ReportDocument` & `ReportBlock`)**:
+  - Constructs intermediate block trees (`HEADING`, `PARAGRAPH`, `CALLOUT`, `METRICS_GRID`, `EVIDENCE_TABLE`, `FINDING_RECORD`, `TECHNIQUE_RECORD`, `CORRELATION_RECORD`).
+  - Enforces strict forensic attribution (`PARSER_FACT`, `ANALYST_INTERPRETATION`, `ATTACK_REFERENCE`, `RECOMMENDATION`, `GENERATED_SUMMARY`) and provenance preservation (file hashes, offsets, fields).
+* **Multi-Format Off-Line Exporter ([reportExporter.ts](UI/src/services/reportExporter.ts))**:
+  - **Markdown (`.md`)**: GitHub Flavored Markdown formatted for technical reports.
+  - **HTML (`.html`)**: Standalone, dark/light styled HTML file with embedded CSS and printer rules.
+  - **JSON (`.json`)**: Raw intermediate document payload for automated ingestion.
+  - **Browser-Native PDF / Print**: Formatted layout with page-break protection for printing or saving as PDF via browser print window.
+
+---
+
+## 🛠️ Workbench Utilities
+
+* **In-Browser Hex Viewer ([HexViewerModal.tsx](UI/src/components/HexViewerModal.tsx))**:
+  - Interactive hex viewer featuring 16-byte hex grids, ASCII decoding columns, byte range selection, and offset navigation.
+* **Directory Batch Scanner ([DirectoryScanModal.tsx](UI/src/components/DirectoryScanModal.tsx))**:
+  - Drag and drop entire folder trees for automatic recursive file scanning and batch Web Worker parsing.
+* **MITRE ATT&CK Recommendation Engine ([mitreRecommendationEngine.ts](UI/src/services/mitreRecommendationEngine.ts))**:
+  - Evaluates findings against deterministic forensic rules to suggest relevant techniques with one-click analyst acceptance.
+
 ---
 
 ## 📄 Unified Output Contract: `ParseResult`
@@ -260,20 +326,38 @@ Every parser outputs the exact same JSON schema:
 
 ## 🛠️ Verification & Test Suite
 
-Run the automated test suites from the project root:
+Run the automated test matrix from the root directory:
 
 ```bash
 # Run LNK parser tests
-node test/test-lnk.mjs
+npm run test:lnk
 
 # Run Prefetch parser tests
 npm run test:prefetch
 
-# Run Steganography & Metadata parser tests
-npm run test:steg
+# Run MITRE ATT&CK recommendation engine tests
+npm run test:mitre
 
-# Run Windows Registry Hive parser tests
-node test/test-registry.mjs
+# Run shared analysis service derivation tests
+npm run test:analysis
+
+# Run Statistics View integration tests
+npm run test:stats
+
+# Run report configuration domain tests
+npm run test:report-config
+
+# Run report generator engine tests
+npm run test:report-generator
+
+# Run report previewer tests
+npm run test:report-previewer
+
+# Run multi-format report exporter tests
+npm run test:report-exporter
+
+# Run Phase 1 case domain & serialization tests
+npm run test:case
 
 # Command-line test launcher
 ./tester.sh <path-to-artifact>
@@ -286,6 +370,6 @@ npm run build --prefix UI
 
 ## 💻 Tech Stack
 
-* **Core**: HTML5, JavaScript (ES2022+), WebAssembly (WASM), Web Workers API, Web Crypto API
-* **UI**: React 18, Vite 8, Tailwind CSS, Lucide Icons, Recharts (Activity Density & Timeline)
+* **Core**: HTML5, JavaScript (ES2022+), WebAssembly (WASM), Web Workers API, Web Crypto API, IndexedDB API
+* **UI**: React 19, Vite 8, Tailwind CSS v4, Lucide Icons, Recharts (Activity Density & Timeline Visualizations)
 * **Design Philosophy**: Zero server dependencies, zero telemetry, 100% client-side privacy.

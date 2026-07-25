@@ -49,11 +49,13 @@ EvidenceFlow/
 ├── Docs/                          # Team build contracts & living architecture documentation
 │   ├── contract.md                # Shared parser return contracts & specifications
 │   └── project_architecture.md    # THIS DOCUMENT
-├── scripts/                       # (Planned) MITRE STIX acquisition & build pipeline scripts
-├── data/                          # (Planned) Local MITRE STIX datasets & artifacts
-│   ├── mitre/
-│   │   ├── raw/                   # Immutable raw STIX JSON files
-│   │   └── generated/             # Preprocessed, compact runtime JSON datasets
+├── scripts/                       # MITRE STIX acquisition & build pipeline scripts
+│   ├── fetch-mitre-data.mjs       # Downloads official MITRE ATT&CK STIX 2.1 JSON
+│   └── build-mitre-db.mjs         # Preprocesses STIX into compact runtime dataset
+├── data/                          # Local MITRE STIX datasets & raw artifacts
+│   └── mitre/
+│       ├── raw/                   # Immutable raw STIX JSON files
+│       └── generated/             # Preprocessed runtime JSON datasets
 ├── src/                           # Core parser logic & Web Worker infrastructure
 │   ├── dispatcher.js              # Artifact magic byte detection & routing dispatcher
 │   ├── worker.js                  # Web Worker entry point for offloaded parsing
@@ -61,7 +63,12 @@ EvidenceFlow/
 │   │   ├── lnk/                   # Windows Shortcut (.lnk) binary parser
 │   │   ├── prefetch/              # Prefetch (.pf) MAM/SCCA decompressor & parser
 │   │   ├── registry/              # Windows Registry hive (regf) parser
-│   │   └── evtx/                  # EVTX log parser (WASM-accelerated)
+│   │   ├── evtx/                  # EVTX log parser (WASM-accelerated)
+│   │   └── steg/                  # Steganography & active payload extraction engine
+│   │       ├── parseSteg.js       # Main steganography router & entry point
+│   │       ├── extractMetadata.js # EXIF, TIFF, GPS, XMP, & PNG chunk parser
+│   │       ├── analyzeLSB.js      # Chi-Square, Entropy, Bit Ratio, & Heatmap engine
+│   │       └── decodeLSBPayload.js# Multi-probe active LSB payload extractor
 │   └── utils/                     # Binary & forensic utilities
 │       ├── computeSHA256.js       # Web Crypto SHA-256 calculator
 │       ├── detectArtifactType.js  # Magic byte & file extension inspector
@@ -76,19 +83,60 @@ EvidenceFlow/
 │       ├── main.tsx               # App mount point
 │       ├── App.tsx                # Main Workbench layout shell & view state
 │       ├── index.css              # Global styles, Tailwind directives & CSS theme tokens
+│       ├── types/                 # TypeScript domain contracts
+│       │   └── case.ts            # Canonical EFCase domain model (schema version 1)
 │       ├── hooks/
-│       │   └── useArtifactParser.ts # Custom hook for drop/parsing/artifact state management
-│       └── components/
+│       │   ├── useArtifactParser.ts # Hook for drop/parsing/artifact state management
+│       │   ├── useAnalystMetadata.ts# Hook for analyst notes & ATT&CK tagging state
+│       │   ├── useCaseContext.ts  # Lifecycle hook for persistent case workspace management
+│       │   └── useKeyboardShortcuts.ts # Keyboard shortcut mapping listener hook
+│       ├── services/              # Pure analytical, reporting, & repository services
+│       │   ├── analysisService.ts # Pure workspace analysis derivation engine
+│       │   ├── caseRepository.ts  # Browser-native IndexedDB case repository
+│       │   ├── dbService.ts       # IndexedDB low-level storage primitives
+│       │   ├── mitreService.ts    # ATT&CK local search & indexing service
+│       │   ├── mitreRecommendationEngine.ts # Rule-based technique recommendation engine
+│       │   ├── reportService.ts   # Report configuration domain model & validator
+│       │   ├── reportGenerator.ts # Pure ReportDocument intermediate document generator
+│       │   └── reportExporter.ts  # Multi-format report exporter (MD, HTML, JSON, PDF)
+│       └── components/            # React UI Components
+│           ├── HomeScreen.tsx     # Home launchpad for case creation & recent case selection
+│           ├── CaseContextPanel.tsx# Collapsible left sidebar for active case metadata & evidence
+│           ├── CaseSettingsModal.tsx# Modal for editing active case properties
 │           ├── TableView.tsx      # High-density, resizable tabular findings viewer
 │           ├── ResultView.tsx     # JSON view & raw result display
-│           ├── ParsingAnalytics.tsx # Parsing statistics modal & summary panel
-│           ├── UploadPrompt.tsx   # File drag & drop prompt component
-│           ├── DropOverlay.tsx    # Drag overlay indicator
-│           ├── ErrorView.tsx      # Error reporting panel
-│           └── LoadingView.tsx    # Processing spinner overlay
-├── test/                          # Standalone Node test scripts & sample files
-│   ├── sample_test.lnk            # Sample LNK binary file
-│   └── test-lnk.mjs               # Standalone test runner for parseLNK
+│           ├── TimelineView.tsx   # Chronological timeline viewer with dated/undated drawers
+│           ├── DensityView.tsx    # Adaptive activity density heatmap & time-bucket graph
+│           ├── StatisticsView.tsx # Dashboard with executive summary, queue, & correlations
+│           ├── StatisticsPrimitives.tsx # Dynamic hero graph primitives (Temporal, Distribution, Gauge)
+│           ├── StegVisualizer.tsx # DFIR Steg visualizer with viewport, payload terminal, & heatmap
+│           ├── ReportConfigModal.tsx# Multi-step report configuration workflow modal
+│           ├── ReportPreviewModal.tsx# Interactive report document preview modal
+│           ├── HexViewerModal.tsx # In-browser raw binary byte hex viewer modal
+│           ├── DirectoryScanModal.tsx# Folder drop & batch Web Worker ingestion modal
+│           ├── AdvancedFilterDropdown.tsx# Multi-criteria finding filter menu component
+│           ├── ForensicInfoModal.tsx# Methodology & forensic mechanics educational modal
+│           ├── MitrePickerModal.tsx# Manual MITRE ATT&CK technique search & selection modal
+│           ├── ParsingAnalytics.tsx# Parse performance & file inventory analytics modal
+│           ├── KeyboardShortcutsModal.tsx# Keyboard shortcuts reference overlay modal
+│           ├── RecommendationBadge.tsx# Pending ATT&CK recommendation trigger badge
+│           ├── TechniqueBadge.tsx # Attached ATT&CK technique pill badge
+│           ├── UploadPrompt.tsx   # Drag and drop file ingestion prompt
+│           ├── DropOverlay.tsx    # Fullscreen active drag overlay indicator
+│           ├── ErrorView.tsx      # Error reporting notice panel
+│           └── LoadingView.tsx    # Processing spinner overlay component
+├── test/                          # Standalone Node/TSX test scripts & sample files
+│   ├── test-lnk.mjs               # Standalone test runner for parseLNK
+│   ├── test-prefetch.mjs          # Standalone test runner for parsePrefetch
+│   ├── test-analysis-service.mjs  # Unit tests for analysisService pure derivation
+│   ├── test-statistics-view.mjs   # Integration tests for StatisticsView data pipeline
+│   ├── test-report-config.mjs     # Domain tests for report configuration modal
+│   ├── test-report-generator.mjs  # Unit tests for report document generator
+│   ├── test-report-previewer.mjs  # Canvas tests for report document rendering
+│   ├── test-report-exporter.mjs   # Exporter tests for MD, HTML, & JSON report serialization
+│   ├── test-case-domain.mjs       # Unit tests for case model serialization & repository
+│   └── test-mitre-recommendations.mjs # Unit tests for ATT&CK recommendation engine
+├── tester.sh                      # Shell test launcher script
 ├── package.json                   # Root scripts & test commands
 └── .gitignore                     # Git exclusions (.mitre_tracker.md, build outputs)
 ```
@@ -676,15 +724,73 @@ CASE WORKSPACE (Active case or temporary investigation open)
   - Operates exclusively in memory.
   - Features explicit "Save as Case" workflow which converts in-memory state into a persistent IndexedDB Case without losing evidence, findings, analyst notes, or ATT&CK associations.
 
+---
 
+## 38. Active LSB Steganography Payload Extraction & DFIR Steg Visualizer Architecture
 
+### Architectural Seam & Purpose
+The Steganography Engine (`src/parsers/steg/`) provides comprehensive image forensic analysis, including metadata/EXIF extraction, LSB statistical detection, and active payload extraction.
 
+### Multi-Probe Active Payload Extraction Engine (`decodeLSBPayload.js`)
+1. **Parallel Extraction Scheme Probing**:
+   - **RGB Interleaved**: Default 1 bit per RGB channel LSB in scan order (`steganography.js` algorithm).
+   - **Single-Channel (R / G / B / A)**: Probes red-only, green-only, blue-only, or alpha-only LSB streams for targeted channel hiding.
+   - **Wideband 4-bit per Pixel**: Probes R+G+B+A LSBs simultaneously for high-density payloads.
+2. **Heuristic Text & Magic Byte Scoring (`scoreMeaningfulness`)**:
+   - Calculates printable ASCII ratios (codes 32–126 and control characters `\n`, `\r`, `\t`).
+   - Scans byte stream headers for known archive and binary signatures:
+     - ZIP Archive: `0x50 0x4B` (`PK`)
+     - PDF Document: `0x25 0x50` (`%P`)
+     - PNG Image: `0x89 0x50`
+     - ELF Binary: `0x7F 0x45`
+   - Assigns confidence scores from `0.0` (random noise) to `0.95` (matched file magic header / high printable ratio).
+3. **Execution Safety Caps**:
+   - `MAX_PROBE_PIXELS = 500000`: Caps maximum probed pixel count to prevent main thread blocking on gigapixel images.
+   - `MIN_READABLE_LENGTH = 6`: Discards false positive noise sequences under 6 bytes.
 
+### Steg Visualizer UI Architecture (`StegVisualizer.tsx`)
+- **50/50 Equal Top Grid**:
+  - **Left Viewport**: High-resolution image canvas with zoom controls, pan navigation, and dark pitch-black background (`bg-bg-base`).
+  - **Right Payload Terminal**: Interactive terminal displaying decoded ASCII string payloads and raw Hex dumps with quick copy actions and method badges.
+- **Bottom Full-Width Analytics Section**:
+  - **Statistical Metrics Card**: Real-time display of Chi-Square $\chi^2$ p-value, Shannon Entropy $H(X)$, Sequential Bit Ratio, and EOF Appended Data status.
+  - **$32 \times 32$ Block Heatmap Canvas**: Interactive visual canvas displaying spatial distribution of LSB entropy/Chi-square anomalies overlaying image coordinates.
+- **Visual Design System Alignment**:
+  - Anchored in EvidenceFlow's dark terminal theme with emerald accent borders (`emerald-500`), high-likelihood alert banners (`amber-500` / `red-500`), and dark mode harmony.
 
+---
 
+## 39. Workbench Utilities — In-Browser Hex Viewer, Directory Batch Ingestion & Hero Analytics
 
+### In-Browser Raw Binary Hex Viewer (`HexViewerModal.tsx`)
+- **Byte-Level Inspection Canvas**:
+  - Renders 16-byte aligned binary hex inspection modal with offset address column (`00000000`), hex byte representation (`4C 00 00 00 ...`), and ASCII decoding column.
+  - Supports direct offset jumping, byte selection, and text/hex string search.
 
+### Recursive Directory Batch Ingestion (`DirectoryScanModal.tsx`)
+- **Folder Ingestion & Web Worker Dispatching**:
+  - Accepts full folder tree drag-and-drop via HTML5 Webkit File System API.
+  - Filters supported forensic extensions (`.lnk`, `.pf`, `.dat`, `.evtx`, `.png`, `.jpg`, `.bmp`, `.gif`).
+  - Dispatches parallel Web Worker parsing tasks, showing aggregate progress bars and file inventory summaries.
 
+### Hero Analytics Section & Graph Primitives (`StatisticsPrimitives.tsx` & `StatisticsView.tsx`)
+- **Dynamic Hero View Layout**:
+  - **`TemporalDensityGraph`**: Top full-width timeline graph rendering event frequency distribution over time.
+  - **`ArtifactDistributionGraph`**: Visual breakdown of parsed artifact categories (LNK, Prefetch, Registry, EVTX, Steg).
+  - **`CompletenessGaugeCard`**: Analyst workflow progress indicators tracking note coverage, ATT&CK tagging ratio, and temporal precision.
+  - **Viewport Fold Optimization**: Height styling (`min-h-[calc(100vh-8.5rem)]`) positions hero graphs cleanly in the viewport fold, placing collapsible attention queues and correlation cards immediately below.
 
+---
 
+## 40. Comprehensive Architecture & System Feature Summary Matrix
 
+| Subsystem / Layer | Primary Modules / Components | Core Architectural Role | Test Suite & Assertions |
+|---|---|---|---|
+| **Case & Persistence** | `EFCase`, `caseRepository.ts`, `HomeScreen.tsx`, `CaseContextPanel.tsx` | Browser-local IndexedDB storage, case metadata, recent cases, temporary investigations. | `test-case-domain.mjs` (5/5 passed) |
+| **Worker Parser Pipeline** | `worker.js`, `dispatcher.js`, `parseLNK`, `parsePrefetch`, `parseRegistry`, `parseEVTX` | Web Worker offloaded binary parsing, magic byte detection, SHA-256 computation. | `test-lnk.mjs`, `test-prefetch.mjs` (Passed) |
+| **Steganography Engine** | `parseSteg.js`, `extractMetadata.js`, `analyzeLSB.js`, `decodeLSBPayload.js`, `StegVisualizer.tsx` | EXIF/GPS parser, $\chi^2$ / Entropy statistical tests, multi-probe LSB payload extractor, 50/50 visualizer UI. | Embedded in `parseSteg` & Vite build |
+| **Analysis Derivation** | `analysisService.ts` | Pure derivation engine calculating inventory, temporal coverage, ATT&CK tactics, queues, cross-artifact correlations. | `test-analysis-service.mjs` (30/30 passed) |
+| **Statistics Workbench** | `StatisticsView.tsx`, `StatisticsPrimitives.tsx` | Executive forensic dashboard, hero density/distribution graphs, high-signal queue, correlation chips. | `test-statistics-view.mjs` (22/22 passed) |
+| **ATT&CK Engine** | `mitreService.ts`, `mitreRecommendationEngine.ts`, `MitrePickerModal.tsx` | Preprocessed local STIX STIX database, deterministic technique recommendations, manual tagging. | `test-mitre-recommendations.mjs` (8/8 passed) |
+| **Reporting Framework** | `reportService.ts`, `reportGenerator.ts`, `ReportConfigModal.tsx`, `ReportPreviewModal.tsx`, `reportExporter.ts` | Structured `ReportDocument` intermediate block tree generator and Markdown, HTML, JSON, PDF exporter. | `test-report-config.mjs` (25/25), `test-report-generator.mjs` (34/34), `test-report-previewer.mjs` (14/14), `test-report-exporter.mjs` (21/21) |
+| **Forensic Utilities** | `HexViewerModal.tsx`, `DirectoryScanModal.tsx`, `AdvancedFilterDropdown.tsx` | Byte-level raw hex inspection, folder batch Web Worker ingestion, multi-criteria filtering. | Clean production build (`tsc -b && vite build`) |
