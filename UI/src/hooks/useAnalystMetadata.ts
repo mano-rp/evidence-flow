@@ -1,20 +1,27 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 
 export interface AnalystFindingMetadata {
   noteText: string;
   mitreTechniques: string[]; // Array of attached ATT&CK technique IDs (e.g. ["T1204.002", "T1059.001"])
+  starred?: boolean;
 }
+
+const DEFAULT_META: AnalystFindingMetadata = Object.freeze({ noteText: '', mitreTechniques: [] });
 
 export function useAnalystMetadata() {
   const [metadata, setMetadata] = useState<Record<string, AnalystFindingMetadata>>({});
+  const metadataRef = useRef(metadata);
+  metadataRef.current = metadata;
 
   const getMetadata = useCallback((findingId: string): AnalystFindingMetadata => {
-    return metadata[findingId] || { noteText: '', mitreTechniques: [] };
-  }, [metadata]);
+    if (!findingId) return DEFAULT_META;
+    return metadataRef.current[findingId] || DEFAULT_META;
+  }, []);
 
   const updateNote = useCallback((findingId: string, noteText: string) => {
+    if (!findingId) return;
     setMetadata(prev => {
-      const existing = prev[findingId] || { noteText: '', mitreTechniques: [] };
+      const existing = prev[findingId] || DEFAULT_META;
       return {
         ...prev,
         [findingId]: { ...existing, noteText }
@@ -22,10 +29,24 @@ export function useAnalystMetadata() {
     });
   }, []);
 
+  const toggleStar = useCallback((findingId: string) => {
+    if (!findingId) return;
+    setMetadata(prev => {
+      const existing = prev[findingId] || DEFAULT_META;
+      return {
+        ...prev,
+        [findingId]: {
+          ...existing,
+          starred: !existing.starred
+        }
+      };
+    });
+  }, []);
+
   const attachTechnique = useCallback((findingId: string, techniqueId: string) => {
     if (!findingId || !techniqueId) return;
     setMetadata(prev => {
-      const existing = prev[findingId] || { noteText: '', mitreTechniques: [] };
+      const existing = prev[findingId] || DEFAULT_META;
       if (existing.mitreTechniques.includes(techniqueId)) {
         return prev; // Prevent duplicates
       }
@@ -68,6 +89,7 @@ export function useAnalystMetadata() {
     metadata,
     getMetadata,
     updateNote,
+    toggleStar,
     attachTechnique,
     detachTechnique,
     resetAllMetadata,

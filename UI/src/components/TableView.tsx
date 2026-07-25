@@ -7,12 +7,15 @@ import {
   ChevronUp, 
   Copy, 
   Check, 
-  FileCode 
+  FileCode,
+  Star,
+  Pencil
 } from 'lucide-react';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
 import { getFindingId } from '../utils/findingUtils';
 import { getRecommendationsForFinding } from '../services/mitreRecommendationEngine';
+import type { AnalystFindingMetadata } from '../hooks/useAnalystMetadata';
 
 export interface Finding {
   timestamp: number | string | null;
@@ -31,11 +34,14 @@ interface TableViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   showSourceColumn?: boolean;
-  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
+  analystMetadata?: Record<string, AnalystFindingMetadata>;
+  getMetadata?: (id: string) => AnalystFindingMetadata;
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
+  onToggleStar?: (findingId: string) => void;
 }
 
 const ESTIMATED_ROW_HEIGHT = 44; // Estimated height of each table row in px
@@ -147,7 +153,7 @@ const CellWithCopy: React.FC<{
     if (!valueToCopy || valueToCopy === '-') return;
     navigator.clipboard.writeText(valueToCopy);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    setTimeout(() => setCopied(false), 3000);
   };
 
   return (
@@ -159,13 +165,18 @@ const CellWithCopy: React.FC<{
         <button
           type="button"
           onClick={handleCopy}
-          className="opacity-0 group-hover/cell:opacity-100 transition-opacity p-0.5 hover:bg-bg-panel rounded text-text-muted hover:text-emerald-400 shrink-0 cursor-pointer"
-          title="Copy cell value"
+          className={`transition-all duration-300 p-0.5 rounded shrink-0 cursor-pointer ${
+            copied 
+              ? 'opacity-100 text-emerald-400' 
+              : 'opacity-0 group-hover/cell:opacity-100 text-text-muted hover:text-white'
+          }`}
+          title={copied ? "Copied!" : "Copy cell value"}
         >
           {copied ? (
-            <span className="flex items-center gap-0.5 text-[9px] font-mono text-emerald-400 font-bold bg-emerald-500/20 px-1 py-0.2 rounded">
-              <Check className="w-2.5 h-2.5" />
-            </span>
+            <div className="relative flex items-center justify-center">
+              <Copy className="w-3 h-3 text-emerald-400" />
+              <Check className="w-2.5 h-2.5 text-emerald-400 absolute -bottom-1 -right-1 bg-bg-surface rounded-full p-0.2 stroke-[3]" />
+            </div>
           ) : (
             <Copy className="w-3 h-3" />
           )}
@@ -354,12 +365,14 @@ interface FindingRowProps {
   index: number;
   isSelected: boolean;
   onSelectFinding?: (id: string, finding: Finding) => void;
+  onFocusInspector?: (id: string, finding: Finding) => void;
   showSourceColumn: boolean;
   rowKey: string;
-  meta: { noteText: string; mitreTechniques: string[] } | undefined;
+  meta: AnalystFindingMetadata | undefined;
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
+  onToggleStar?: (findingId: string) => void;
   colSpan: number;
 }
 
@@ -368,56 +381,53 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
   index,
   isSelected,
   onSelectFinding,
+  onFocusInspector,
   showSourceColumn,
   rowKey,
   meta,
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
+  onToggleStar,
   colSpan,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const attachedTechs = meta?.mitreTechniques || [];
-  const recommendations = getRecommendationsForFinding(finding, rowKey, attachedTechs);
+  const attachedTechs = useMemo(() => meta?.mitreTechniques || [], [meta?.mitreTechniques]);
+  const recommendations = useMemo(
+    () => getRecommendationsForFinding(finding, rowKey, attachedTechs),
+    [finding, rowKey, attachedTechs]
+  );
   const confDot = getConfidenceDot(finding.confidence);
 
-  const toggleExpand = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setIsExpanded(prev => !prev);
+  const handleRowClick = () => {
+    if (onFocusInspector) {
+      onFocusInspector(rowKey, finding);
+    } else {
+      onSelectFinding?.(rowKey, finding);
+    }
   };
 
   return (
     <>
       <tr 
-        onClick={() => onSelectFinding?.(rowKey, finding)}
+        onClick={handleRowClick}
         className={`transition-colors cursor-pointer group select-text ${
           isSelected 
             ? 'bg-bg-selected border-l border-border-selected' 
             : 'hover:bg-bg-panel/40'
         }`}
       >
-        {/* Expand/Collapse Chevron Button Column */}
-        <td className="px-1 py-2 w-6 text-center text-text-muted hover:text-text-primary align-middle select-none" onClick={toggleExpand}>
-          <button 
-            type="button" 
-            className="p-0.5 rounded hover:bg-bg-panel transition-colors cursor-pointer inline-flex items-center justify-center"
-            title={isExpanded ? "Collapse row details" : "Expand row details"}
-          >
-            {isExpanded ? <ChevronDown className="w-3.5 h-3.5 text-emerald-400" /> : <ChevronRight className="w-3.5 h-3.5 text-text-muted" />}
-          </button>
-        </td>
-
         {/* Serial Number & Vertically Centered Confidence Dot Column */}
-        <td className="px-1 py-2 whitespace-nowrap text-text-muted font-mono text-[11px] align-middle select-none">
-          <div className="flex items-center justify-end gap-1.5 h-full w-full my-auto" title={confDot.label}>
+        <td className="px-1 py-2 whitespace-nowrap text-text-muted font-mono text-[11px] align-top select-none">
+          <div className="flex items-start justify-end gap-1.5 w-full" title={confDot.label}>
             <span className="text-text-muted/80 font-medium leading-none">{index + 1}</span>
-            <span className={`inline-block w-1.5 h-1.5 rounded-full ${confDot.colorClass} shrink-0 self-center`} />
+            <span className={`inline-block w-1.5 h-1.5 mt-0.5 rounded-full ${confDot.colorClass} shrink-0`} />
           </div>
         </td>
 
         {/* Forensic Timestamp Column */}
-        <td className="px-2.5 py-2 whitespace-nowrap align-middle">
+        <td className="px-2.5 py-2 whitespace-nowrap align-top">
           <CellWithCopy valueToCopy={formatTimestampRaw(finding.timestamp)}>
             <TimestampCell timestamp={finding.timestamp} />
           </CellWithCopy>
@@ -425,7 +435,7 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
 
         {/* Source File Column */}
         {showSourceColumn && (
-          <td className="px-2.5 py-2 whitespace-nowrap text-text-muted truncate max-w-0 align-middle">
+          <td className="px-2.5 py-2 whitespace-nowrap text-text-muted truncate max-w-0 align-top">
             <CellWithCopy valueToCopy={finding.fileName || ''} title={finding.fileName}>
               {finding.fileName || '-'}
             </CellWithCopy>
@@ -433,58 +443,72 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
         )}
 
         {/* Field Column */}
-        <td className="px-2.5 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0 align-middle">
+        <td className="px-2.5 py-2 font-medium text-text-primary whitespace-nowrap truncate max-w-0 align-top">
           <CellWithCopy valueToCopy={finding.field} title={finding.field}>
             {finding.field}
           </CellWithCopy>
         </td>
 
         {/* Truncated Value Column */}
-        <td className="px-2.5 py-2 truncate text-text-secondary max-w-0 align-middle">
+        <td className="px-2.5 py-2 truncate text-text-secondary max-w-0 align-top">
           <CellWithCopy valueToCopy={formatValueRaw(finding.value)} title={formatValueRaw(finding.value)}>
             <span className="font-mono text-xs">{formatValueTruncated(finding.value)}</span>
           </CellWithCopy>
         </td>
 
-        {/* MITRE ATT&CK Column (Narrow) */}
-        <td className="px-2 py-2 truncate max-w-0 align-middle">
-          <div className="flex items-center gap-1 flex-wrap">
-            {attachedTechs.map(techId => (
-              <TechniqueBadge
-                key={techId}
-                techniqueId={techId}
-                size="sm"
-                onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
-              />
-            ))}
-            {recommendations.map(rec => (
-              <RecommendationBadge
-                key={rec.techniqueId}
-                recommendation={rec}
-                size="sm"
-                onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
-              />
-            ))}
-            {attachedTechs.length === 0 && recommendations.length === 0 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectFinding?.(rowKey, finding);
-                  onOpenMitrePicker?.(rowKey, finding);
-                }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-transparent hover:border-indigo-500/20 transition-all opacity-60 group-hover:opacity-100"
-                title="Attach MITRE ATT&CK technique"
-              >
-                <Plus className="w-2.5 h-2.5" />
-                <ShieldAlert className="w-2.5 h-2.5" />
-              </button>
+        {/* MITRE ATT&CK Column */}
+        <td className="px-2 py-2 truncate max-w-0 align-top" onClick={(e) => e.stopPropagation()}>
+          <div className="flex flex-col items-start gap-1 min-w-0">
+            {attachedTechs.length === 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectFinding?.(rowKey, finding);
+                    onOpenMitrePicker?.(rowKey, finding);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 min-h-7 text-[10px] font-mono text-text-muted hover:text-indigo-400 hover:bg-indigo-500/10 rounded border border-border-subtle/60 hover:border-indigo-500/30 transition-all opacity-80 group-hover:opacity-100 shrink-0 cursor-pointer"
+                  title="Attach MITRE ATT&CK technique"
+                >
+                  <Plus className="w-3 h-3" />
+                  <ShieldAlert className="w-3 h-3" />
+                </button>
+                {recommendations.map(rec => (
+                  <RecommendationBadge
+                    key={rec.techniqueId}
+                    recommendation={rec}
+                    size="sm"
+                    onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+                  />
+                ))}
+              </div>
             )}
+
+            {attachedTechs.map(techId => (
+              <div key={techId} className="flex items-center gap-1.5 w-full min-w-0">
+                <TechniqueBadge
+                  techniqueId={techId}
+                  size="sm"
+                  onRemove={onDetachTechnique ? () => onDetachTechnique(rowKey, techId) : undefined}
+                />
+              </div>
+            ))}
+
+            {attachedTechs.length > 0 && recommendations.map(rec => (
+              <div key={rec.techniqueId} className="flex items-center gap-1.5 w-full min-w-0">
+                <RecommendationBadge
+                  recommendation={rec}
+                  size="sm"
+                  onAccept={onAttachTechnique ? () => onAttachTechnique(rowKey, rec.techniqueId) : () => {}}
+                />
+              </div>
+            ))}
           </div>
         </td>
 
         {/* Significance Column */}
-        <td className="px-2.5 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors align-middle">
+        <td className="px-2.5 py-2 text-text-muted max-w-0 cursor-help group-hover:text-text-primary transition-colors align-top">
           <CellWithCopy valueToCopy={finding.significance || ''} title={finding.significance || undefined}>
             <div className="line-clamp-2 text-ellipsis overflow-hidden text-[11px] leading-relaxed">
               {finding.significance || '-'}
@@ -493,10 +517,66 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
         </td>
 
         {/* Offset / Length Column */}
-        <td className="px-2.5 py-2 whitespace-nowrap text-text-muted text-[11px] align-middle">
+        <td className="px-2.5 py-2 whitespace-nowrap text-text-muted text-[11px] align-top">
           <CellWithCopy valueToCopy={`${finding.offset} / ${finding.length}`}>
             {finding.offset} / {finding.length}
           </CellWithCopy>
+        </td>
+
+        {/* Actions Column (Star / Favourite, Analyst Inspector Pencil, Expand/Collapse Drawer) */}
+        <td className="px-2 py-2 whitespace-nowrap text-center align-top" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-start justify-center gap-1.5 w-full">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onToggleStar?.(rowKey);
+              }}
+              className="p-1 rounded hover:bg-bg-panel transition-colors cursor-pointer"
+              title={meta?.starred ? "Remove from favourites" : "Mark as favourite"}
+            >
+              <Star className={`w-3.5 h-3.5 ${
+                meta?.starred 
+                  ? 'text-emerald-400 fill-emerald-400' 
+                  : 'text-text-muted hover:text-emerald-400'
+              }`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                if (onFocusInspector) {
+                  onFocusInspector(rowKey, finding);
+                } else {
+                  onSelectFinding?.(rowKey, finding);
+                }
+              }}
+              className="p-1 rounded text-text-muted hover:text-indigo-400 hover:bg-bg-panel transition-colors cursor-pointer"
+              title="Focus Analyst Inspector"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setIsExpanded(prev => !prev);
+              }}
+              className={`p-1 rounded transition-colors cursor-pointer ${
+                isExpanded 
+                  ? 'text-emerald-400 bg-emerald-500/10' 
+                  : 'text-text-muted hover:text-emerald-400 hover:bg-bg-panel'
+              }`}
+              title={isExpanded ? "Collapse full record payload" : "Expand full record payload"}
+            >
+              {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
         </td>
       </tr>
 
@@ -515,30 +595,47 @@ const FindingRowInner: React.FC<FindingRowProps> = ({
 
 const FindingRow = React.memo(FindingRowInner);
 
+const DEFAULT_META: AnalystFindingMetadata = Object.freeze({ noteText: '', mitreTechniques: [] });
+
 const TableViewInner: React.FC<TableViewProps> = ({ 
   findings,
   selectedFindingId,
   onSelectFinding,
+  onFocusInspector,
   showSourceColumn = false,
-  analystMetadata = {},
+  analystMetadata,
+  getMetadata,
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
+  onToggleStar,
 }) => {
+  const getMetadataStable = getMetadata || (() => DEFAULT_META);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [containerHeight, setContainerHeight] = useState(600);
 
-  // Measure scroll container height on mount and resize
+  // The table remains mounted while Raw is hidden. A window resize does not
+  // fire when that view becomes visible, so observe the actual container and
+  // ignore the transient 0px measurement from the hidden state.
   useEffect(() => {
     const updateHeight = () => {
-      if (scrollContainerRef.current) {
-        setContainerHeight(scrollContainerRef.current.clientHeight);
-      }
+      const height = scrollContainerRef.current?.clientHeight || 0;
+      if (height > 0) setContainerHeight(height);
     };
     updateHeight();
     window.addEventListener('resize', updateHeight);
-    return () => window.removeEventListener('resize', updateHeight);
+
+    const container = scrollContainerRef.current;
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(updateHeight)
+      : null;
+    if (container) resizeObserver?.observe(container);
+
+    return () => {
+      window.removeEventListener('resize', updateHeight);
+      resizeObserver?.disconnect();
+    };
   }, []);
 
   // Track scroll position for virtual windowing
@@ -546,11 +643,22 @@ const TableViewInner: React.FC<TableViewProps> = ({
     setScrollTop(e.currentTarget.scrollTop);
   }, []);
 
-  // Reset scroll to top when findings array changes
+  // Reset scroll to top ONLY when findings dataset identity or length changes (e.g. search filter or new file loaded), not on metadata updates
+  const prevFirstKeyRef = useRef<string | null>(null);
+  const prevLengthRef = useRef<number>(findings?.length || 0);
+
   useEffect(() => {
-    setScrollTop(0);
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0;
+    const firstKey = findings && findings.length > 0 ? getFindingId(findings[0]) : null;
+    const isDatasetChanged = findings.length !== prevLengthRef.current || firstKey !== prevFirstKeyRef.current;
+
+    prevLengthRef.current = findings.length;
+    prevFirstKeyRef.current = firstKey;
+
+    if (isDatasetChanged) {
+      setScrollTop(0);
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
     }
   }, [findings]);
 
@@ -580,15 +688,15 @@ const TableViewInner: React.FC<TableViewProps> = ({
 
   // State to track column widths
   const [colWidths, setColWidths] = useState<Record<string, number>>({
-    expand: 24,
     serial: 42,
     timestamp: 130,
     sourceFile: 125,
     field: 120,
     value: 220,
-    mitre: 95,
+    mitre: 125,
     significance: 170,
-    offsetLen: 80
+    offsetLen: 80,
+    actions: 70
   });
 
   const startX = useRef<number>(0);
@@ -597,11 +705,11 @@ const TableViewInner: React.FC<TableViewProps> = ({
   const [activeResize, setActiveResize] = useState<{ colA: string; colB: string } | null>(null);
 
   const getVisibleCols = useCallback(() => {
-    const cols = ['expand', 'serial', 'timestamp'];
+    const cols = ['serial', 'timestamp'];
     if (showSourceColumn) {
       cols.push('sourceFile');
     }
-    cols.push('field', 'value', 'mitre', 'significance', 'offsetLen');
+    cols.push('field', 'value', 'mitre', 'significance', 'offsetLen', 'actions');
     return cols;
   }, [showSourceColumn]);
 
@@ -627,23 +735,32 @@ const TableViewInner: React.FC<TableViewProps> = ({
   useEffect(() => {
     if (!activeResize) return;
 
+    let animId: number | null = null;
+
     const handleMouseMove = (e: MouseEvent) => {
-      let deltaX = e.clientX - startX.current;
-      const minWidth = 35;
-      
-      const maxDeltaForB = startWidthB.current - minWidth;
-      const minDeltaForA = minWidth - startWidthA.current;
-      
-      deltaX = Math.max(minDeltaForA, Math.min(maxDeltaForB, deltaX));
-      
-      setColWidths(prev => ({
-        ...prev,
-        [activeResize.colA]: startWidthA.current + deltaX,
-        [activeResize.colB]: startWidthB.current - deltaX
-      }));
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+      }
+
+      animId = requestAnimationFrame(() => {
+        let deltaX = e.clientX - startX.current;
+        const minWidth = 35;
+        
+        const maxDeltaForB = startWidthB.current - minWidth;
+        const minDeltaForA = minWidth - startWidthA.current;
+        
+        deltaX = Math.max(minDeltaForA, Math.min(maxDeltaForB, deltaX));
+        
+        setColWidths(prev => ({
+          ...prev,
+          [activeResize.colA]: startWidthA.current + deltaX,
+          [activeResize.colB]: startWidthB.current - deltaX
+        }));
+      });
     };
 
     const handleMouseUp = () => {
+      if (animId !== null) cancelAnimationFrame(animId);
       setActiveResize(null);
     };
 
@@ -651,6 +768,7 @@ const TableViewInner: React.FC<TableViewProps> = ({
     document.addEventListener('mouseup', handleMouseUp);
 
     return () => {
+      if (animId !== null) cancelAnimationFrame(animId);
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
@@ -668,7 +786,6 @@ const TableViewInner: React.FC<TableViewProps> = ({
         <table className="w-full table-fixed border-collapse text-left text-xs font-sans">
           <thead className="sticky top-0 bg-bg-panel border-b border-border-subtle text-text-muted font-mono uppercase tracking-wider text-[10px] z-10 select-none">
             <tr>
-              <th className="w-6 px-1 py-2.5 font-semibold text-center" style={{ width: `${colWidths.expand}px` }}></th>
               <th className="px-1 py-2.5 font-semibold relative truncate text-right pr-2" style={{ width: `${colWidths.serial}px` }} title="Serial Number & Confidence">
                 #
                 <div 
@@ -736,6 +853,15 @@ const TableViewInner: React.FC<TableViewProps> = ({
               </th>
               <th className="px-2.5 py-2.5 font-semibold relative truncate pr-3" style={{ width: `${colWidths.offsetLen}px` }} title="Offset/Len">
                 Offset/Len
+                <div 
+                  onMouseDown={(e) => startResize('offsetLen', e)}
+                  className="absolute right-0 top-0 h-full w-2 cursor-col-resize hover:bg-emerald-500/20 active:bg-emerald-500/40 transition-colors z-20 group"
+                >
+                  <div className="w-[1px] h-full bg-border-subtle group-hover:bg-emerald-500 mx-auto"></div>
+                </div>
+              </th>
+              <th className="px-2 py-2.5 font-semibold text-center pr-2" style={{ width: `${colWidths.actions}px` }} title="Actions">
+                ACTIONS
               </th>
             </tr>
           </thead>
@@ -757,12 +883,14 @@ const TableViewInner: React.FC<TableViewProps> = ({
                     index={actualIndex}
                     isSelected={isSelected}
                     onSelectFinding={onSelectFinding}
+                    onFocusInspector={onFocusInspector}
                     showSourceColumn={showSourceColumn}
                     rowKey={rowKey}
-                    meta={analystMetadata[rowKey]}
+                    meta={analystMetadata ? analystMetadata[rowKey] : getMetadataStable(rowKey)}
                     onOpenMitrePicker={onOpenMitrePicker}
                     onAttachTechnique={onAttachTechnique}
                     onDetachTechnique={onDetachTechnique}
+                    onToggleStar={onToggleStar}
                     colSpan={totalColsCount}
                   />
                 );

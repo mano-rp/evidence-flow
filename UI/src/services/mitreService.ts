@@ -32,11 +32,38 @@ const tacticTechniquesMap = new Map<string, MitreTechnique[]>();
 const allTechniques: MitreTechnique[] = (attackData.techniques as MitreTechnique[]) || [];
 const allTactics: MitreTactic[] = (attackData.tactics as MitreTactic[]) || [];
 
+// Pre-indexed search data for 0-allocation high-speed search
+interface IndexedTechnique {
+  tech: MitreTechnique;
+  idLower: string;
+  nameLower: string;
+  fullNameLower: string;
+  searchKey: string;
+}
+
+const indexedTechniques: IndexedTechnique[] = [];
+const searchCache = new Map<string, MitreTechnique[]>();
+
 // Pre-index dataset for O(1) lookups and fast search ranking
 allTechniques.forEach(tech => {
   const normId = tech.id.toUpperCase();
   techniqueMap.set(normId, tech);
   techniqueMap.set(tech.id, tech);
+
+  const idLower = tech.id.toLowerCase();
+  const nameLower = tech.name.toLowerCase();
+  const fullNameLower = tech.fullName.toLowerCase();
+  const tacticsLower = tech.tacticNames.map(t => t.toLowerCase()).join(' ');
+  const platformsLower = tech.platforms.map(p => p.toLowerCase()).join(' ');
+  const descLower = (tech.description || '').toLowerCase();
+
+  indexedTechniques.push({
+    tech,
+    idLower,
+    nameLower,
+    fullNameLower,
+    searchKey: `${idLower} ${nameLower} ${fullNameLower} ${tacticsLower} ${platformsLower} ${descLower}`
+  });
 
   // Group sub-techniques by parent
   if (tech.parentId) {
@@ -98,17 +125,24 @@ export function getAllTechniques(): MitreTechnique[] {
  */
 export function searchTechniques(query: string, options: SearchOptions = {}): MitreTechnique[] {
   const { limit = 50, tactic } = options;
-  let pool = allTechniques;
+  const q = (query || '').trim().toLowerCase();
+  const cacheKey = `${q}:${tactic || 'all'}:${limit}`;
 
+  if (searchCache.has(cacheKey)) {
+    return searchCache.get(cacheKey)!;
+  }
+
+  let pool = indexedTechniques;
   if (tactic) {
-    pool = tacticTechniquesMap.get(tactic) || [];
+    const tacticTechs = new Set(tacticTechniquesMap.get(tactic) || []);
+    pool = indexedTechniques.filter(item => tacticTechs.has(item.tech));
   }
 
-  if (!query || !query.trim()) {
-    return pool.slice(0, limit);
+  if (!q) {
+    const res = pool.slice(0, limit).map(item => item.tech);
+    searchCache.set(cacheKey, res);
+    return res;
   }
-
-  const q = query.trim().toLowerCase();
 
   // Scoring arrays for deterministic result ranking
   const exactIdMatches: MitreTechnique[] = [];
@@ -118,48 +152,35 @@ export function searchTechniques(query: string, options: SearchOptions = {}): Mi
   const substringMatches: MitreTechnique[] = [];
 
   for (let i = 0; i < pool.length; i++) {
-    const tech = pool[i];
-    const techIdLower = tech.id.toLowerCase();
-    const techNameLower = tech.name.toLowerCase();
-    const fullNameLower = tech.fullName.toLowerCase();
+    const item = pool[i];
+    const { tech, idLower, nameLower, fullNameLower, searchKey } = item;
 
     // 1. Exact ID Match (e.g. "T1204" or "T1204.002")
-    if (techIdLower === q) {
+    if (idLower === q) {
       exactIdMatches.push(tech);
       continue;
     }
 
     // 2. Prefix ID Match (e.g. "T120" matching T1204)
-    if (techIdLower.startsWith(q)) {
+    if (idLower.startsWith(q)) {
       prefixIdMatches.push(tech);
       continue;
     }
 
     // 3. Exact Name Match
-    if (techNameLower === q || fullNameLower === q) {
+    if (nameLower === q || fullNameLower === q) {
       exactNameMatches.push(tech);
       continue;
     }
 
     // 4. Prefix Name Match
-    if (techNameLower.startsWith(q) || fullNameLower.startsWith(q)) {
+    if (nameLower.startsWith(q) || fullNameLower.startsWith(q)) {
       prefixNameMatches.push(tech);
       continue;
     }
 
     // 5. General Substring Match (in ID, Name, Tactics, Platforms, or Description)
-    const matchesDescription = tech.description.toLowerCase().includes(q);
-    const matchesTactic = tech.tacticNames.some(t => t.toLowerCase().includes(q));
-    const matchesPlatform = tech.platforms.some(p => p.toLowerCase().includes(q));
-
-    if (
-      techIdLower.includes(q) ||
-      techNameLower.includes(q) ||
-      fullNameLower.includes(q) ||
-      matchesTactic ||
-      matchesPlatform ||
-      matchesDescription
-    ) {
+    if (searchKey.includes(q)) {
       substringMatches.push(tech);
     }
   }
@@ -172,5 +193,10 @@ export function searchTechniques(query: string, options: SearchOptions = {}): Mi
     ...substringMatches,
   ];
 
-  return sortedResults.slice(0, limit);
+  const finalRes = sortedResults.slice(0, limit);
+  if (searchCache.size > 100) {
+    searchCache.clear();
+  }
+  searchCache.set(cacheKey, finalRes);
+  return finalRes;
 }

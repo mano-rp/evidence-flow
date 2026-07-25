@@ -17,28 +17,44 @@ import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
 import { getRecommendationsForFinding } from '../services/mitreRecommendationEngine';
 import { getTechniqueById } from '../services/mitreService';
+import { getFindingId } from '../utils/findingUtils';
 
 interface TimelineViewProps {
   findings: Finding[];
   selectedFindingId?: string | null;
   onSelectFinding?: (id: string, finding: Finding) => void;
-  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[] }>;
+  onFocusInspector?: (id: string, finding: Finding) => void;
+  analystMetadata?: Record<string, { noteText: string; mitreTechniques: string[]; starred?: boolean }>;
+  getMetadata?: (id: string) => { noteText: string; mitreTechniques: string[] };
   onOpenMitrePicker?: (findingId: string, finding: Finding) => void;
   onAttachTechnique?: (findingId: string, techId: string) => void;
   onDetachTechnique?: (findingId: string, techId: string) => void;
-  onFilteredFindingsChange?: (findings: Finding[]) => void;
+  isActive?: boolean;
 }
+
+const EMPTY_META = Object.freeze({ noteText: '', mitreTechniques: [] as string[] });
 
 const TimelineViewInner: React.FC<TimelineViewProps> = ({
   findings,
   selectedFindingId,
   onSelectFinding,
-  analystMetadata = {},
+  onFocusInspector,
+  analystMetadata,
+  getMetadata,
   onOpenMitrePicker,
   onAttachTechnique,
   onDetachTechnique,
-  onFilteredFindingsChange,
+  isActive = true,
 }) => {
+  const activeSelectedIdRef = useRef(selectedFindingId);
+  if (isActive) {
+    activeSelectedIdRef.current = selectedFindingId;
+  }
+  const effectiveSelectedId = isActive ? selectedFindingId : activeSelectedIdRef.current;
+
+  // Stable fallback so we never do object-prop lookups in hot paths
+  const getMeta = useMemo(() => getMetadata || (() => EMPTY_META), [getMetadata]);
+
   const [filterText, setFilterText] = useState('');
   const [selectedArtifactFilter, setSelectedArtifactFilter] = useState<string>('ALL');
   const [sortOrder, setSortOrder] = useState<'ASC' | 'DESC'>('ASC');
@@ -98,8 +114,8 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
         const valueMatch = String(typeof e.value === 'object' ? JSON.stringify(e.value) : e.value).toLowerCase().includes(q);
         const sigMatch = e.significance.toLowerCase().includes(q);
 
-        // MITRE tag match
-        const meta = analystMetadata[e.eventId];
+        // MITRE tag match — read through stable fn, not captured object
+        const meta = analystMetadata ? (analystMetadata[e.eventId] || EMPTY_META) : getMeta(e.eventId);
         let mitreMatch = false;
         if (meta && meta.mitreTechniques) {
           for (const techId of meta.mitreTechniques) {
@@ -124,7 +140,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
     }
 
     return list;
-  }, [derivedData.datedEvents, selectedArtifactFilter, filterText, sortOrder, analystMetadata]);
+  }, [derivedData.datedEvents, selectedArtifactFilter, filterText, sortOrder, getMeta, analystMetadata]);
 
   // Filter undated findings
   const filteredUndated = useMemo(() => {
@@ -147,16 +163,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
     return list;
   }, [derivedData.undatedFindings, selectedArtifactFilter, filterText]);
 
-  const currentFilteredFindings = useMemo(() => {
-    const dated = filteredEvents.map(e => e.rawFinding);
-    return [...dated, ...filteredUndated];
-  }, [filteredEvents, filteredUndated]);
 
-  useEffect(() => {
-    if (onFilteredFindingsChange) {
-      onFilteredFindingsChange(currentFilteredFindings);
-    }
-  }, [currentFilteredFindings, onFilteredFindingsChange]);
 
   // Group events by YYYY-MM-DD Date headers
   const groupedEvents = useMemo(() => {
@@ -370,7 +377,7 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
           groupedEvents.map((group) => (
             <div key={group.date} className="space-y-3">
               {/* Date Group Header */}
-              <div className="sticky top-0 z-10 flex items-center gap-2 py-1 bg-bg-base/95 backdrop-blur-xs font-mono text-xs">
+              <div className="sticky top-0 z-10 flex items-center gap-2 py-1 bg-bg-base font-mono text-xs">
                 <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-bold">
                   <Calendar className="w-3.5 h-3.5 text-indigo-400" />
                   <span>{group.date}</span>
@@ -384,9 +391,9 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
               {/* Events List */}
               <div className="space-y-2 pl-2 border-l-2 border-border-subtle ml-3">
                 {group.events.map((evt) => {
-                  const isSelected = selectedFindingId === evt.eventId;
+                  const isSelected = effectiveSelectedId === evt.eventId;
                   const isExpanded = expandedEventId === evt.eventId;
-                  const meta = analystMetadata[evt.eventId] || { noteText: '', mitreTechniques: [] };
+                  const meta = analystMetadata ? (analystMetadata[evt.eventId] || EMPTY_META) : getMeta(evt.eventId);
                   const attachedTechs = meta.mitreTechniques || [];
                   const recommendations = getRecommendationsForFinding(evt.rawFinding, evt.eventId, attachedTechs);
 
@@ -394,7 +401,13 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
                     <div
                       key={evt.eventId}
                       ref={el => { eventRefs.current[evt.eventId] = el; }}
-                      onClick={() => onSelectFinding?.(evt.eventId, evt.rawFinding)}
+                      onClick={() => {
+                        if (onFocusInspector) {
+                          onFocusInspector(evt.eventId, evt.rawFinding);
+                        } else {
+                          onSelectFinding?.(evt.eventId, evt.rawFinding);
+                        }
+                      }}
                       className={`group relative p-3 rounded-lg border transition-all cursor-pointer select-text font-mono text-xs ${
                         isSelected
                           ? 'bg-bg-selected border-border-selected shadow-md ring-1 ring-indigo-500/30'
@@ -540,13 +553,19 @@ const TimelineViewInner: React.FC<TimelineViewProps> = ({
             </div>
           ) : (
             filteredUndated.map((finding, idx) => {
-              const eventId = `${finding.fileHash || finding.artifactType || 'finding'}-${finding.field}-${finding.offset}`;
-              const isSelected = selectedFindingId === eventId;
+              const eventId = getFindingId(finding);
+              const isSelected = effectiveSelectedId === eventId;
 
               return (
                 <div
                   key={`${eventId}-${idx}`}
-                  onClick={() => onSelectFinding?.(eventId, finding)}
+                  onClick={() => {
+                    if (onFocusInspector) {
+                      onFocusInspector(eventId, finding);
+                    } else {
+                      onSelectFinding?.(eventId, finding);
+                    }
+                  }}
                   className={`py-2 px-2 rounded flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     isSelected ? 'bg-bg-selected' : 'hover:bg-bg-panel/50'
                   }`}

@@ -37,10 +37,11 @@ export interface ShortcutDef {
  */
 export const SHORTCUTS: ShortcutDef[] = [
   // ── Navigation ──
-  { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '1' },
-  { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '2' },
-  { id: 'view-raw',        label: 'Switch to Raw Parsed view',      category: 'Navigation', key: '3' },
-  { id: 'view-steg',       label: 'Switch to Steganography view',   category: 'Navigation', key: '4' },
+  { id: 'view-raw',        label: 'Switch to Raw view',             category: 'Navigation', key: '1' },
+  { id: 'view-timeline',   label: 'Switch to Timeline view',        category: 'Navigation', key: '2' },
+  { id: 'view-density',    label: 'Switch to Activity Density view', category: 'Navigation', key: '3' },
+  { id: 'view-stats',      label: 'Switch to Statistics view',      category: 'Navigation', key: '4' },
+  { id: 'view-steg',       label: 'Switch to Steganography view',   category: 'Navigation', key: '5' },
 
   // ── Evidence ──
   { id: 'load-files',      label: 'Load evidence files',           category: 'Evidence', key: 'o', mod: true },
@@ -60,6 +61,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'copy-json',       label: 'Copy selected JSON to clipboard', category: 'Export', key: 'c', mod: true, shift: true },
 
   // ── Interface ──
+  { id: 'toggle-case-panel', label: 'Toggle case context panel',    category: 'Interface', key: 'c' },
   { id: 'toggle-theme',    label: 'Toggle light / dark theme',     category: 'Interface', key: 't' },
   { id: 'show-shortcuts',  label: 'Show keyboard shortcuts',       category: 'Interface', key: '/', mod: true },
 ];
