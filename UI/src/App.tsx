@@ -1102,7 +1102,7 @@ export default function App() {
                 {stegArtifacts.length > 0 && (
                   <button
                     onClick={clearStegArtifacts}
-                    className="px-2.5 py-1 text-xs font-mono rounded bg-bg-panel border border-border-subtle hover:border-red-500/40 text-red-400 hover:text-red-300 transition-colors cursor-pointer flex items-center space-x-1"
+                    className="px-2.5 py-1.5 text-xs font-mono rounded bg-bg-panel border border-border-subtle hover:border-red-500/40 text-red-400 hover:text-red-300 transition-colors cursor-pointer flex items-center space-x-1"
                     title="Clear temporal image artifacts"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1111,7 +1111,7 @@ export default function App() {
                 )}
                 <button
                   onClick={triggerStegSelect}
-                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs rounded transition-colors cursor-pointer flex items-center space-x-1.5"
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-semibold rounded transition-colors cursor-pointer flex items-center space-x-1.5 shadow-xs"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Load Image Artifact</span>
@@ -1175,17 +1175,17 @@ export default function App() {
             ) : (
               <div
                 onClick={triggerStegSelect}
-                className="w-full flex-1 min-h-[300px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4 cursor-pointer hover:border-emerald-500/40 transition-all group select-none"
+                className="w-full flex-1 min-h-[360px] flex flex-col items-center justify-center p-8 border-2 border-dashed border-border-subtle rounded-xl bg-bg-surface text-center space-y-4 cursor-pointer hover:border-emerald-500/30 hover:bg-bg-surface/90 hover:shadow-[0_0_24px_rgba(16,185,129,0.06)] transition-all group select-none"
               >
-                <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-all">
+                <div className="w-14 h-14 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center group-hover:scale-105 group-hover:bg-emerald-500/15 transition-all">
                   <Eye className="w-7 h-7 text-emerald-400" />
                 </div>
-                <div className="space-y-1 font-mono">
-                  <h3 className="text-sm font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
+                <div className="space-y-1.5 font-mono">
+                  <h3 className="text-xs font-bold text-text-primary uppercase tracking-wider group-hover:text-emerald-400 transition-colors">
                     No Image Loaded for Steganography Analysis
                   </h3>
                   <p className="text-xs text-text-muted max-w-md leading-relaxed">
-                    Drag & drop, browse, or press <kbd className="px-1 py-0.5 rounded bg-bg-base border border-border-subtle text-emerald-400 text-[10px] font-mono mx-1">Ctrl+V</kbd> to paste PNG, JPEG, BMP, or GIF images to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
+                    Drag & drop, browse, or press <kbd className="px-1.5 py-0.5 rounded bg-bg-base border border-border-subtle text-emerald-400 text-[10px] font-mono mx-1">Ctrl+V</kbd> to paste PNG, JPEG, BMP, or GIF images to inspect LSB bit planes, Chi-square statistical anomalies, EXIF location metadata, and EOF appended payloads.
                   </p>
                 </div>
                 <button
@@ -1194,7 +1194,7 @@ export default function App() {
                     e.stopPropagation();
                     triggerStegSelect();
                   }}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-mono text-xs font-semibold transition-all shadow-xs active:scale-95 cursor-pointer"
                 >
                   Select Image File
                 </button>
