@@ -30,6 +30,9 @@ import {
 } from 'lucide-react';
 import { useArtifactParser } from './hooks/useArtifactParser';
 import { useAnalystMetadata } from './hooks/useAnalystMetadata';
+import { useCaseContext } from './hooks/useCaseContext';
+import { HomeScreen } from './components/HomeScreen';
+import { CaseContextPanel } from './components/CaseContextPanel';
 import { useKeyboardShortcuts, type ShortcutHandlerMap } from './hooks/useKeyboardShortcuts';
 import { DropOverlay } from './components/DropOverlay';
 import { TableView } from './components/TableView';
@@ -45,6 +48,7 @@ import { DirectoryScanModal } from './components/DirectoryScanModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { ReportConfigModal } from './components/ReportConfigModal';
 import { ReportPreviewModal } from './components/ReportPreviewModal';
+import { CaseSettingsModal } from './components/CaseSettingsModal';
 import { type ReportConfig, type ReportType } from './services/reportService';
 import { generateReportDocument, type ReportDocument } from './services/reportGenerator';
 import { deriveWorkspaceAnalysis } from './services/analysisService';
@@ -124,6 +128,7 @@ export default function App() {
     removeArtifact,
     handleReparse,
     handleReparseAll,
+    restoreWorkspace,
   } = useArtifactParser(onImageDetected);
 
   // Analyst Metadata (Notes & MITRE ATT&CK Associations)
@@ -135,15 +140,81 @@ export default function App() {
     attachTechnique,
     detachTechnique,
     resetAllMetadata,
+    restoreMetadata,
   } = useAnalystMetadata();
 
-  // Workbench view states
+  // Case context lifecycle & storage
+  const {
+    currentCase,
+    recentCases,
+    isLoadingCases,
+    startNewCase,
+    startTemporaryInvestigation,
+    loadCase,
+    closeCase,
+    saveTemporaryAsCase,
+    deleteCase,
+    updateMetadata: updateCaseMetadata,
+    syncWorkbenchState,
+  } = useCaseContext();
+
+  const [isCasePanelCollapsed, setIsCasePanelCollapsed] = useState(false);
+  const activeCaseIdRef = useRef<string | null>(null);
+
+  // Synchronize case data when active case changes (e.g. opened or created)
+  useEffect(() => {
+    if (!currentCase) {
+      activeCaseIdRef.current = null;
+      resetArtifacts();
+      resetAllMetadata();
+      return;
+    }
+
+    if (activeCaseIdRef.current !== currentCase.metadata.id) {
+      activeCaseIdRef.current = currentCase.metadata.id;
+      if (currentCase.findingsData) {
+        restoreWorkspace(
+          currentCase.findingsData.artifacts || [],
+          currentCase.findingsData.selectedHashes || [],
+          currentCase.findingsData.stegArtifacts || [],
+          currentCase.findingsData.selectedStegHash || null
+        );
+      }
+      if (currentCase.analystNotes) {
+        restoreMetadata(currentCase.analystNotes);
+      }
+    }
+  }, [currentCase, restoreWorkspace, restoreMetadata, resetArtifacts, resetAllMetadata]);
+
+  // Synchronize changes from workbench (artifacts, analystNotes) back to case state
+  useEffect(() => {
+    if (currentCase) {
+      syncWorkbenchState(
+        artifacts,
+        stegArtifacts,
+        selectedHashes,
+        selectedStegHash,
+        analystMetadata
+      );
+    }
+  }, [artifacts, stegArtifacts, selectedHashes, selectedStegHash, analystMetadata, currentCase, syncWorkbenchState]);
+
   const [activeView, setActiveView] = useState<'raw' | 'timeline' | 'density' | 'stats' | 'steganography'>('raw');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
+  // Synchronize document light-theme class
+  useEffect(() => {
+    if (theme === 'light') {
+      document.documentElement.classList.add('light-theme');
+    } else {
+      document.documentElement.classList.remove('light-theme');
+    }
+  }, [theme]);
   const [isQueueExpanded, setIsQueueExpanded] = useState(true);
   const [isNotesExpanded, setIsNotesExpanded] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [isReportConfigOpen, setIsReportConfigOpen] = useState(false);
+  const [isCaseSettingsOpen, setIsCaseSettingsOpen] = useState(false);
   const [isReportPreviewOpen, setIsReportPreviewOpen] = useState(false);
   const [reportConfigType, setReportConfigType] = useState<ReportType>('OVERALL_INVESTIGATION');
   const [activeReportConfig, setActiveReportConfig] = useState<ReportConfig | null>(null);
@@ -559,6 +630,7 @@ export default function App() {
     'export-json': () => handleExport('active', 'json'),
     'export-csv': () => handleExport('active', 'csv'),
     'copy-json': () => handleCopy(),
+    'toggle-case-panel': () => setIsCasePanelCollapsed(prev => !prev),
     'toggle-theme': () => setTheme(prev => prev === 'dark' ? 'light' : 'dark'),
     'show-shortcuts': () => setIsShortcutsOpen(prev => !prev),
   }), [handleReset, triggerFileSelect, triggerDirectorySelect, handleExport, handleCopy]);
@@ -566,6 +638,21 @@ export default function App() {
   useKeyboardShortcuts(shortcutHandlers);
 
   const currentFindingMeta = selectedFindingId ? (analystMetadata[selectedFindingId] || { noteText: '', mitreTechniques: [] }) : { noteText: '', mitreTechniques: [] };
+
+  if (!currentCase) {
+    return (
+      <HomeScreen
+        recentCases={recentCases}
+        isLoading={isLoadingCases}
+        theme={theme}
+        onToggleTheme={() => setTheme(prev => prev === 'dark' ? 'light' : 'dark')}
+        onStartNewCase={startNewCase}
+        onStartTemporaryInvestigation={startTemporaryInvestigation}
+        onOpenCase={loadCase}
+        onDeleteCase={deleteCase}
+      />
+    );
+  }
 
   return (
     <div
@@ -594,15 +681,23 @@ export default function App() {
 
       {/* 1. TOP NAVBAR / HEADER */}
       <header className="h-13 border-b border-border-subtle bg-bg-surface flex items-center justify-between px-4 shrink-0 z-20 relative">
-        {/* Brand */}
-        <div className="flex items-center space-x-2.5">
-          <div className="w-7.5 h-7.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
-            <Activity className="w-4.5 h-4.5 text-emerald-500" />
-          </div>
-          <h1 className="text-base font-extrabold font-mono uppercase tracking-wider text-text-primary translate-y-[2px]">
-            EvidenceFlow
+        {/* Brand Header */}
+        <button
+          type="button"
+          onClick={closeCase}
+          title="Return to Home Screen"
+          className="group flex items-center space-x-2 cursor-pointer select-none"
+        >
+          <Activity className="w-4.5 h-4.5 text-emerald-500 shrink-0" />
+          <h1 className="text-sm font-extrabold font-mono uppercase tracking-wider">
+            <span className="text-text-primary group-hover:text-emerald-500/80 transition-colors duration-300 ease-out">
+              EVIDENCE
+            </span>
+            <span className="text-emerald-400">FLOW</span>
           </h1>
-        </div>
+        </button>
+
+
 
         {/* Center: View Switcher */}
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center space-x-1 bg-bg-base p-1 rounded-lg border border-border-subtle">
@@ -796,6 +891,21 @@ export default function App() {
 
       {/* 2. MAIN WORKBENCH CANVAS */}
       <main className="flex-1 flex min-h-0 relative overflow-hidden">
+        {/* COLLAPSIBLE CASE CONTEXT PANEL */}
+        <div
+          className={`bg-bg-surface flex flex-col z-10 shrink-0 transition-[width] duration-200 ease-out overflow-hidden border-r border-border-subtle ${
+            isCasePanelCollapsed ? 'w-10' : 'w-80'
+          }`}
+        >
+          <CaseContextPanel
+            currentCase={currentCase}
+            isCollapsed={isCasePanelCollapsed}
+            onToggleCollapse={() => setIsCasePanelCollapsed(prev => !prev)}
+            onSaveTemporaryAsCase={saveTemporaryAsCase}
+            onOpenSettings={() => setIsCaseSettingsOpen(true)}
+            onOpenFileSelect={triggerFileSelect}
+          />
+        </div>
 
         {/* LEFT COLUMN: ACTIVE VIEW + EVIDENCE QUEUE */}
         <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
@@ -1532,6 +1642,14 @@ export default function App() {
         }}
         onSelectFinding={handleSelectFinding}
         onFocusInspector={handleFocusInspector}
+      />
+
+      {/* Case Settings Modal */}
+      <CaseSettingsModal
+        isOpen={isCaseSettingsOpen}
+        onClose={() => setIsCaseSettingsOpen(false)}
+        currentCase={currentCase}
+        onUpdateMetadata={updateCaseMetadata}
       />
     </div>
   );
