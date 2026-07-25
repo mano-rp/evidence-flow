@@ -17,8 +17,8 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
 
   if (size === 'sm') {
     return (
-      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 shrink-0 select-none">
-        <span className="font-bold text-amber-400">{recommendation.techniqueId}</span>
+      <div className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shrink-0 select-none">
+        <span className="font-bold text-emerald-400">{recommendation.techniqueId}</span>
         <button
           type="button"
           onClick={(e) => {
@@ -26,12 +26,13 @@ const RecommendationBadgeInner: React.FC<RecommendationBadgeProps> = ({
             e.preventDefault();
             onAccept(recommendation.techniqueId);
           }}
-          className="hover:bg-amber-500/20 p-0.5 rounded transition-colors text-emerald-400 font-bold ml-0.5 cursor-pointer"
+          className="hover:bg-emerald-500/20 p-0.5 rounded transition-colors text-emerald-400 font-bold ml-0.5 cursor-pointer"
           title={`Accept recommendation: ${recommendation.techniqueName} (${recommendation.reason})`}
         >
           <Plus className="w-2.5 h-2.5" />
         </button>
       </div>
+
     );
   }
 
