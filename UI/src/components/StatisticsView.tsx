@@ -399,26 +399,15 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* ── SECTION 4: ATT&CK COVERAGE & TACTICS MATRIX ────────────────────────── */}
-      <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
-        <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-          <div className="flex items-center space-x-2">
-            <Tag className="w-4 h-4 text-indigo-400" />
-            <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
-              MITRE ATT&CK Technique & Tactic Coverage
-            </h2>
-          </div>
-          <div className="flex items-center space-x-3 text-xs font-mono text-text-muted">
-            <span>
-              Unique Techniques: <strong className="text-indigo-400 font-bold">{mitre.uniqueTechniquesCount}</strong>
-            </span>
-            <span>
-              Tactics Represented: <strong className="text-text-primary font-bold">{Object.keys(mitre.tacticDistribution).length}</strong>
-            </span>
-          </div>
-        </div>
+      <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-col space-y-4">
+        <SectionHeader
+          title="MITRE ATT&CK Technique & Tactic Coverage"
+          badge={`${mitre.uniqueTechniquesCount} Unique Techniques`}
+          subtitle={`Tactics: ${Object.keys(mitre.tacticDistribution).length}`}
+        />
 
         {mitre.uniqueTechniques.length === 0 ? (
-          <div className="p-6 text-center text-text-muted font-mono text-xs bg-bg-panel rounded-lg border border-border-subtle">
+          <div className="p-6 text-center text-text-muted text-xs bg-bg-panel/40 rounded border border-border-subtle">
             No ATT&CK techniques have been attached to findings in this workspace yet. Use the Inspector panel or recommendations below to attach technique tags.
           </div>
         ) : (
@@ -426,26 +415,26 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
             {mitre.uniqueTechniques.map((tech) => (
               <div
                 key={tech.techniqueId}
-                className="p-3 rounded-lg bg-bg-panel border border-border-subtle flex flex-col justify-between space-y-2 hover:border-indigo-500/50 transition-colors"
+                className="p-3 rounded bg-bg-panel/40 border border-border-subtle flex flex-col justify-between space-y-2 hover:border-border-active transition-colors"
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <span className="font-mono text-xs font-bold text-indigo-400 mr-2">{tech.techniqueId}</span>
+                    <span className="text-xs font-bold text-emerald-400 mr-2">{tech.techniqueId}</span>
                     <span className="text-xs font-semibold text-text-primary">{tech.name}</span>
                   </div>
-                  <span className="px-2 py-0.5 text-[10px] font-mono rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30">
+                  <span className="px-2 py-0.5 text-[10px] rounded bg-bg-panel text-text-muted border border-border-subtle">
                     {tech.findingCount} finding(s)
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[10px] font-mono text-text-muted pt-1 border-t border-border-subtle/50">
+                <div className="flex items-center justify-between text-[10px] text-text-muted pt-1 border-t border-border-subtle/40">
                   <span>Tactics: {tech.tacticNames.join(', ') || 'N/A'}</span>
                   {tech.isAcceptedRecommendation ? (
                     <span className="text-emerald-400 font-semibold flex items-center space-x-1">
-                      <Sparkles className="w-3 h-3" />
-                      <span>Recommendation Accepted</span>
+                      <Sparkles className="w-3 h-3 text-emerald-400" />
+                      <span>Accepted</span>
                     </span>
                   ) : (
-                    <span className="text-text-muted">Manually Attached</span>
+                    <span className="text-text-muted">Manual</span>
                   )}
                 </div>
               </div>
@@ -455,28 +444,21 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* ── SECTION 5: ANALYST WORKFLOW COMPLETENESS INDICATORS ──────────────────── */}
-      <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-3 shadow-xs">
-        <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
-          <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
-              Analyst Investigation Completeness & Coverage Indicators
-            </h2>
-          </div>
-          <span className="text-xs font-mono text-text-muted">
-            Workflow Coverage Metrics
-          </span>
-        </div>
+      <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-col space-y-3">
+        <SectionHeader
+          title="Analyst Investigation Completeness & Coverage"
+          badge="Workflow Metrics"
+        />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
           {/* Annotation completeness */}
-          <div className="bg-bg-panel p-3 rounded-lg border border-border-subtle space-y-1.5">
+          <div className="bg-bg-panel/40 p-3 rounded border border-border-subtle space-y-1.5">
             <div className="flex justify-between items-center text-text-muted">
-              <span>Analyst Annotation Coverage</span>
+              <span>Analyst Annotation</span>
               <span className="font-bold text-text-primary">{completeness.annotationPercentage}%</span>
             </div>
             <div className="h-1.5 w-full bg-bg-base rounded-full overflow-hidden border border-border-subtle">
-              <div className="h-full bg-amber-500 transition-all duration-300" style={{ width: `${completeness.annotationPercentage}%` }} />
+              <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${completeness.annotationPercentage}%` }} />
             </div>
             <div className="text-[10px] text-text-muted flex justify-between pt-1">
               <span>Annotated: {analyst.annotatedFindingsCount}</span>
@@ -485,13 +467,13 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           </div>
 
           {/* ATT&CK tagging completeness */}
-          <div className="bg-bg-panel p-3 rounded-lg border border-border-subtle space-y-1.5">
+          <div className="bg-bg-panel/40 p-3 rounded border border-border-subtle space-y-1.5">
             <div className="flex justify-between items-center text-text-muted">
-              <span>ATT&CK Association Coverage</span>
-              <span className="font-bold text-indigo-400">{completeness.attckCoveragePercentage}%</span>
+              <span>ATT&CK Association</span>
+              <span className="font-bold text-text-primary">{completeness.attckCoveragePercentage}%</span>
             </div>
             <div className="h-1.5 w-full bg-bg-base rounded-full overflow-hidden border border-border-subtle">
-              <div className="h-full bg-indigo-500 transition-all duration-300" style={{ width: `${completeness.attckCoveragePercentage}%` }} />
+              <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${completeness.attckCoveragePercentage}%` }} />
             </div>
             <div className="text-[10px] text-text-muted flex justify-between pt-1">
               <span>Techniques: {mitre.uniqueTechniquesCount}</span>
@@ -500,13 +482,13 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           </div>
 
           {/* Temporal evidence coverage */}
-          <div className="bg-bg-panel p-3 rounded-lg border border-border-subtle space-y-1.5">
+          <div className="bg-bg-panel/40 p-3 rounded border border-border-subtle space-y-1.5">
             <div className="flex justify-between items-center text-text-muted">
-              <span>Temporal Precision Coverage</span>
-              <span className="font-bold text-purple-400">{completeness.temporalCoveragePercentage}%</span>
+              <span>Temporal Precision</span>
+              <span className="font-bold text-text-primary">{completeness.temporalCoveragePercentage}%</span>
             </div>
             <div className="h-1.5 w-full bg-bg-base rounded-full overflow-hidden border border-border-subtle">
-              <div className="h-full bg-purple-500 transition-all duration-300" style={{ width: `${completeness.temporalCoveragePercentage}%` }} />
+              <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${completeness.temporalCoveragePercentage}%` }} />
             </div>
             <div className="text-[10px] text-text-muted flex justify-between pt-1">
               <span>Dated: {temporal.datedFindingsCount}</span>
@@ -517,38 +499,26 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
       </div>
 
       {/* ── SECTION 6: PRIORITIZED HIGH-SIGNAL FINDINGS QUEUE ───────────────────── */}
-      <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
-        <div
-          onClick={() => setIsQueueExpanded((prev) => !prev)}
-          className="flex items-center justify-between border-b border-border-subtle pb-3 cursor-pointer hover:opacity-90 transition-opacity"
-        >
-          <div className="flex items-center space-x-2">
-            {isQueueExpanded ? (
-              <ChevronDown className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <ChevronRight className="w-4 h-4 text-text-muted" />
-            )}
-            <ShieldAlert className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
-              Prioritized High-Signal Findings Attention Queue
-            </h2>
-          </div>
-          <span className="text-xs font-mono text-text-muted bg-bg-panel px-2 py-0.5 rounded border border-border-subtle">
-            {highSignalQueue.length} Prioritized Findings
-          </span>
-        </div>
+      <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-col space-y-4">
+        <SectionHeader
+          title="Prioritized High-Signal Findings Queue"
+          badge={`${highSignalQueue.length} Prioritized`}
+          isCollapsible={true}
+          isExpanded={isQueueExpanded}
+          onToggle={() => setIsQueueExpanded((prev) => !prev)}
+        />
 
         {isQueueExpanded && (
           <>
             {highSignalQueue.length === 0 ? (
-              <div className="p-6 text-center text-text-muted font-mono text-xs bg-bg-panel rounded-lg border border-border-subtle">
+              <div className="p-6 text-center text-text-muted text-xs bg-bg-panel/40 rounded border border-border-subtle">
                 No high-signal priority findings detected in current evidence.
               </div>
             ) : (
               <div className="space-y-2.5">
                 {highSignalQueue.slice(0, 10).map((item: PrioritizedFindingItem) => {
                   const isSelected = item.findingId === selectedFindingId;
-                  let badgeColor = 'bg-blue-500/10 text-blue-400 border-blue-500/30';
+                  let badgeColor = 'bg-bg-panel text-text-muted border-border-subtle';
                   if (item.priorityTier === 'CRITICAL') badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
                   else if (item.priorityTier === 'HIGH') badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
                   else if (item.priorityTier === 'MEDIUM') badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
@@ -560,31 +530,31 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
                         onSelectFinding?.(item.findingId, item.finding);
                         onFocusInspector?.(item.findingId, item.finding);
                       }}
-                      className={`p-3 rounded-lg border transition-all cursor-pointer ${
+                      className={`p-3 rounded border transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-bg-selected border-border-selected shadow-sm'
-                          : 'bg-bg-panel hover:bg-bg-surface border-border-subtle'
+                          ? 'bg-bg-selected border-border-selected'
+                          : 'bg-bg-panel/40 hover:bg-bg-panel/80 border-border-subtle'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${badgeColor}`}>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${badgeColor}`}>
                             {item.priorityTier} ({item.priorityScore})
                           </span>
-                          <span className="text-xs font-mono text-text-muted">{item.finding.artifactType}</span>
-                          <span className="text-xs font-mono font-bold text-text-primary">{item.finding.field}</span>
+                          <span className="text-xs text-text-muted">{item.finding.artifactType}</span>
+                          <span className="text-xs font-bold text-text-primary">{item.finding.field}</span>
                           {item.isStarred && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />}
                         </div>
-                        <span className="text-[11px] font-mono text-text-muted shrink-0">
+                        <span className="text-[11px] text-text-muted shrink-0">
                           {item.finding.fileName}
                         </span>
                       </div>
 
-                      <div className="mt-1 text-xs font-mono text-text-primary bg-bg-base/60 p-2 rounded border border-border-subtle/60 truncate">
+                      <div className="mt-1 text-xs text-text-primary bg-bg-base/70 p-2 rounded border border-border-subtle/50 truncate">
                         {String(item.finding.value)}
                       </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-text-muted">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
                         <div className="flex items-center space-x-2">
                           <span>Reasons: {item.reasons.join(' | ')}</span>
                         </div>
@@ -618,46 +588,34 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
 
       {/* ── SECTION 7: CROSS-ARTIFACT CONTEXT & DETERMINISTIC CORRELATIONS ───────── */}
       {crossArtifact.relationships.length > 0 && (
-        <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col space-y-4 shadow-xs">
-          <div
-            onClick={() => setIsCorrelationsExpanded((prev) => !prev)}
-            className="flex items-center justify-between border-b border-border-subtle pb-3 cursor-pointer hover:opacity-90 transition-opacity"
-          >
-            <div className="flex items-center space-x-2">
-              {isCorrelationsExpanded ? (
-                <ChevronDown className="w-4 h-4 text-emerald-400" />
-              ) : (
-                <ChevronRight className="w-4 h-4 text-text-muted" />
-              )}
-              <Link2 className="w-4 h-4 text-emerald-400" />
-              <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-text-primary">
-                Deterministic Cross-Artifact Context & Correlations
-              </h2>
-            </div>
-            <span className="text-xs font-mono text-text-muted bg-bg-panel px-2 py-0.5 rounded border border-border-subtle">
-              {crossArtifact.relationships.length} Correlations
-            </span>
-          </div>
+        <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 sm:p-5 flex flex-col space-y-4">
+          <SectionHeader
+            title="Deterministic Cross-Artifact Context & Correlations"
+            badge={`${crossArtifact.relationships.length} Correlations`}
+            isCollapsible={true}
+            isExpanded={isCorrelationsExpanded}
+            onToggle={() => setIsCorrelationsExpanded((prev) => !prev)}
+          />
 
           {isCorrelationsExpanded && (
             <div className="space-y-3">
               {crossArtifact.relationships.map((rel: CrossArtifactMatch) => (
-                <div key={rel.id} className="p-3.5 rounded-lg bg-bg-panel border border-border-subtle space-y-2">
+                <div key={rel.id} className="p-3.5 rounded bg-bg-panel/40 border border-border-subtle space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <span className="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                         {rel.type}
                       </span>
-                      <h3 className="text-xs font-bold font-mono text-text-primary">{rel.title}</h3>
+                      <h3 className="text-xs font-bold text-text-primary">{rel.title}</h3>
                     </div>
-                    <span className="text-[10px] font-mono text-emerald-400 font-semibold">
+                    <span className="text-[10px] text-emerald-400 font-semibold">
                       Confidence: {rel.confidence}
                     </span>
                   </div>
 
                   <p className="text-xs text-text-muted leading-relaxed font-sans">{rel.description}</p>
 
-                  <div className="pt-1 flex flex-wrap gap-2 text-[11px] font-mono">
+                  <div className="pt-1 flex flex-wrap gap-2 text-[11px]">
                     {rel.evidenceDetails.map((ev, idx) => (
                       <div
                         key={idx}
@@ -667,7 +625,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
                             onFocusInspector?.(ev.findingId, ev.finding);
                           }
                         }}
-                        className="bg-bg-surface hover:bg-bg-panel px-2.5 py-1 rounded border border-border-subtle hover:border-emerald-500/50 flex items-center space-x-1.5 cursor-pointer transition-colors"
+                        className="bg-bg-surface hover:bg-bg-panel/80 px-2.5 py-1 rounded border border-border-subtle hover:border-emerald-500/40 flex items-center space-x-1.5 cursor-pointer transition-colors"
                         title="Click to inspect this supporting finding in the Analyst Inspector"
                       >
                         <span className="text-text-muted">{ev.fileName}:</span>
