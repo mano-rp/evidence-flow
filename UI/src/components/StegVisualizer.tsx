@@ -191,7 +191,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           </div>
 
           {/* Canvas Display Viewport */}
-          <div className="relative p-4 flex items-center justify-center bg-neutral-950/70 flex-1 min-h-[360px]">
+          <div className="relative p-4 flex items-center justify-center bg-bg-base flex-1 min-h-[360px]">
             {activeTab === 'original' ? (
               imageUrl ? (
                 <img
@@ -397,7 +397,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
               </button>
             </div>
             {showHeatmap && (
-              <div className="flex items-center justify-center p-3 bg-neutral-950/80 rounded border border-border-subtle">
+              <div className="flex items-center justify-center p-3 bg-bg-base rounded border border-border-subtle">
                 <canvas
                   ref={heatmapCanvasRef}
                   className="max-w-full max-h-[260px] object-contain rounded"
