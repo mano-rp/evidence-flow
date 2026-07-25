@@ -230,14 +230,14 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
               peakBucket={
                 temporal.density.maxBucketCount > 0 && temporal.density.buckets.length > 0
                   ? (() => {
-                      const peak = temporal.density.buckets.reduce(
-                        (max, b) => (b.totalCount > max.totalCount ? b : max),
-                        temporal.density.buckets[0]
-                      );
-                      return peak && peak.totalCount > 0
-                        ? { label: peak.label, count: peak.totalCount }
-                        : null;
-                    })()
+                    const peak = temporal.density.buckets.reduce(
+                      (max, b) => (b.totalCount > max.totalCount ? b : max),
+                      temporal.density.buckets[0]
+                    );
+                    return peak && peak.totalCount > 0
+                      ? { label: peak.label, count: peak.totalCount }
+                      : null;
+                  })()
                   : null
               }
               minTimestamp={temporal.minTimestampMs}
@@ -262,17 +262,6 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           </div>
         </div>
 
-        {/* Section Footer Scroll Cue */}
-        <div className="flex items-center justify-between text-[11px] font-mono text-text-muted pt-1 border-t border-border-subtle/30 select-none">
-          <div className="flex items-center space-x-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="uppercase tracking-widest text-[10px] text-text-muted">Forensic Telemetry Active</span>
-          </div>
-          <div className="flex items-center space-x-1.5 text-emerald-400 hover:text-emerald-300 transition-colors animate-bounce cursor-pointer">
-            <span className="text-[10px] uppercase tracking-wider">Scroll for priority queue &amp; evidence details</span>
-            <ChevronDown className="w-3.5 h-3.5" />
-          </div>
-        </div>
       </div>
 
 
@@ -309,11 +298,10 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
                         onSelectFinding?.(item.findingId, item.finding);
                         onFocusInspector?.(item.findingId, item.finding);
                       }}
-                      className={`px-3 py-2 rounded border transition-all cursor-pointer space-y-1 ${
-                        isSelected
-                          ? 'bg-bg-selected border-border-selected'
-                          : 'bg-bg-panel/30 hover:bg-bg-panel/70 border-border-subtle'
-                      }`}
+                      className={`px-3 py-2 rounded border transition-all cursor-pointer space-y-1 ${isSelected
+                        ? 'bg-bg-selected border-border-selected'
+                        : 'bg-bg-panel/30 hover:bg-bg-panel/70 border-border-subtle'
+                        }`}
                     >
                       {/* Line 1: Priority Badge, Artifact Type, Field Name, Star, Value Snippet, and File Name */}
                       <div className="flex items-center justify-between gap-2 text-xs font-mono min-w-0">
