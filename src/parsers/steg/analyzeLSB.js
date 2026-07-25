@@ -161,50 +161,73 @@ function extractChannel(rgba, channelIndex) {
  *   SECONDARY — natural images already have high LSB entropy (~0.99+) and
  *   sequential ratios near 50%, so these alone cannot flag steg.
  *
- *   We use a "histogram coverage" gate: chi-square is only meaningful when
- *   the histogram has enough occupied value pairs (>= 64 out of 128 pairs).
- *   Sparse histograms (e.g., flat-color images) produce unreliable chi-square.
+ *   KEY CALIBRATION: JPEG vs PNG/GIF/BMP require DIFFERENT thresholds.
+ *   JPEG Canvas decoding is LOSSY — quantization noise itself randomizes LSBs,
+ *   causing natural JPEGs to exhibit partially-equalized pair distributions.
+ *   PNG/BMP/GIF Canvas decoding is LOSSLESS — natural images have correlated,
+ *   non-random LSBs, so steganographic modification is clearly distinguishable.
  *
  * @param {Object[]} channelResults - array of per-channel analysis results
+ * @param {Array}    blocks         - block heatmap array
+ * @param {boolean}  isLossyFormat  - true for JPEG (strict thresholds), false for PNG/BMP/GIF (lenient)
  * @returns {'NONE' | 'LOW' | 'MODERATE' | 'HIGH'}
  */
-function determineEmbeddingLikelihood(channelResults, blocks = []) {
+function determineEmbeddingLikelihood(channelResults, blocks = [], isLossyFormat = false) {
   let chiSquareFlags = 0;      // Primary: equalized pair distributions
   let secondaryFlags = 0;      // Weak: entropy + sequential combined
 
+  // Chi-square threshold differs by format:
+  // - Lossless (PNG/BMP/GIF): 0.70 — even partial steg (short messages) produces moderate equalization.
+  // - Lossy (JPEG): 0.85 — quantization already partially equalizes pairs, need strong signal.
+  const chiSqThreshold = isLossyFormat ? 0.85 : 0.70;
+
   for (const ch of channelResults) {
-    // Chi-square: High p-value (or chiSquare < degreesOfFreedom) means pair frequencies
-    // are equalized (characteristic of LSB steganography).
-    if (ch.chiSquare.degreesOfFreedom >= 16 && ch.chiSquare.pValue > 0.05) {
+    if (ch.chiSquare.degreesOfFreedom >= 16 && ch.chiSquare.pValue > chiSqThreshold) {
       chiSquareFlags++;
     }
 
-    // Secondary: high entropy AND sequential ratio close to 50%
-    const extremeEntropy = ch.entropy.entropy > 0.98;
-    const extremeSeqRatio = Math.abs(ch.sequentialBitRatio.ratio - 0.5) < 0.02;
+    // Secondary: high entropy (> 0.985) AND sequential ratio extremely close to 50%
+    const extremeEntropy = ch.entropy.entropy > 0.985;
+    const extremeSeqRatio = Math.abs(ch.sequentialBitRatio.ratio - 0.5) < 0.015;
     if (extremeEntropy && extremeSeqRatio) {
       secondaryFlags++;
     }
   }
 
-  // Check localized block anomalies (catch partial LSB payloads from online tools)
+  // Check localized block anomalies (catch partial LSB payloads embedded in specific regions).
+  // Block score gate is lower for lossless formats: natural PNGs don't produce false block anomalies,
+  // so a less strict threshold safely catches even sparsely-embedded steg.
+  const blockScoreGate = isLossyFormat ? 0.85 : 0.65;
   let highAnomalyBlocks = 0;
   if (blocks.length > 0) {
     for (const b of blocks) {
-      if (b.score > 0.6) highAnomalyBlocks++;
+      if (b.score > blockScoreGate) highAnomalyBlocks++;
     }
   }
   const blockAnomalyRatio = blocks.length > 0 ? highAnomalyBlocks / blocks.length : 0;
 
-  // Scoring: chi-square + secondary indicators + localized block anomalies
-  if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.15) {
-    return 'HIGH';
-  }
-  if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.05 || highAnomalyBlocks >= 3) {
-    return 'MODERATE';
-  }
-  if (secondaryFlags >= 1 || highAnomalyBlocks >= 1) {
-    return 'LOW';
+  if (isLossyFormat) {
+    // ── JPEG (lossy): stricter block thresholds to suppress quantization noise false positives.
+    if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.40) {
+      return 'HIGH';
+    }
+    if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.20) {
+      return 'MODERATE';
+    }
+    if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.08) {
+      return 'LOW';
+    }
+  } else {
+    // ── PNG / BMP / GIF (lossless): sensitive thresholds since Canvas decode is lossless.
+    if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.20) {
+      return 'HIGH';
+    }
+    if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.07) {
+      return 'MODERATE';
+    }
+    if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.02) {
+      return 'LOW';
+    }
   }
   return 'NONE';
 }
@@ -231,12 +254,15 @@ function blockAnalysis(rgba, width, height, blockSize = 32) {
       const endX = Math.min(startX + blockSize, width);
       const endY = Math.min(startY + blockSize, height);
 
-      // Collect pixel values for this block (R channel for simplicity)
+      // Collect pixel values for this block — AVERAGE of R+G+B channels
+      // (using only R misses steg embedded in G or B channels)
       const blockPixels = [];
       for (let y = startY; y < endY; y++) {
         for (let x = startX; x < endX; x++) {
           const idx = (y * width + x) * 4;
-          blockPixels.push(rgba[idx]); // R channel
+          // Average the three channels to catch steg in any channel
+          const avg = Math.round((rgba[idx] + rgba[idx + 1] + rgba[idx + 2]) / 3);
+          blockPixels.push(avg);
         }
       }
 
@@ -259,12 +285,13 @@ function blockAnalysis(rgba, width, height, blockSize = 32) {
 /**
  * Main LSB analysis entry point.
  *
- * @param {Uint8ClampedArray} rgbaData - RGBA pixel data from canvas getImageData
- * @param {number} width - image width in pixels
- * @param {number} height - image height in pixels
+ * @param {Uint8ClampedArray} rgbaData   - RGBA pixel data from canvas getImageData
+ * @param {number}            width      - image width in pixels
+ * @param {number}            height     - image height in pixels
+ * @param {boolean}           isLossyFormat - true for JPEG (strict thresholds), false for PNG/BMP/GIF
  * @returns {{ channels: Object[], embeddingLikelihood: string, blockAnalysis: Object }}
  */
-export function analyzeLSB(rgbaData, width, height) {
+export function analyzeLSB(rgbaData, width, height, isLossyFormat = false) {
   const channelNames = ['Red', 'Green', 'Blue'];
   const channelResults = [];
 
@@ -283,7 +310,7 @@ export function analyzeLSB(rgbaData, width, height) {
   }
 
   const blocks = blockAnalysis(rgbaData, width, height, 32);
-  const embeddingLikelihood = determineEmbeddingLikelihood(channelResults, blocks.blocks);
+  const embeddingLikelihood = determineEmbeddingLikelihood(channelResults, blocks.blocks, isLossyFormat);
   const heatmap = blockAnalysis(rgbaData, width, height);
 
   return {
