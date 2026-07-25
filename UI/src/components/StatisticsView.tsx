@@ -1,23 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
-  FileText,
-  ShieldAlert,
-  Clock,
   Activity,
   CheckCircle2,
   AlertTriangle,
-  Tag,
   Star,
   ArrowRight,
-  Cpu,
-  Database,
-  Link2,
   FileSearch,
-  ChevronDown,
-  ChevronRight,
   Sparkles,
 } from 'lucide-react';
+
 import type { Finding } from '../services/mitreRecommendationEngine';
 import type { AnalystFindingMetadata } from '../hooks/useAnalystMetadata';
 import {
@@ -29,7 +21,8 @@ import {
 } from '../services/analysisService';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
-import { StatMetricItem, SectionHeader, LineDivider, VerticalDivider } from './StatisticsPrimitives';
+import { StatMetricItem, SectionHeader } from './StatisticsPrimitives';
+
 
 
 export interface StatisticsViewProps {
