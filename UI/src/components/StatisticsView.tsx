@@ -131,32 +131,30 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-bg-base font-mono select-none overflow-y-auto p-4 sm:p-6 space-y-6 text-text-primary">
       {/* ── LEVEL 1: ORIENTATION (HEADER & QUIET SUMMARY BAR) ───────────────────── */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-2 border-b border-border-subtle">
-        <div className="space-y-1">
-          <div className="flex items-center space-x-2.5">
-            <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
-            <h1 className="text-lg font-bold tracking-widest uppercase text-text-primary">
-              FORENSIC ANALYSIS <span className="text-emerald-400">&amp; STATISTICS</span>
-            </h1>
-            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-bg-panel border border-border-subtle text-text-muted">
-              Deterministic Derivation
-            </span>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
+          <h1 className="text-base sm:text-lg font-bold tracking-wider sm:tracking-widest uppercase text-text-primary shrink-0">
+            FORENSIC ANALYSIS <span className="text-emerald-400">&amp; STATISTICS</span>
+          </h1>
+          <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-bg-panel border border-border-subtle text-text-muted shrink-0">
+            Deterministic Derivation
+          </span>
         </div>
 
         {/* Executive Action Buttons */}
-        <div className="flex items-center space-x-3 self-end md:self-auto">
+        <div className="flex items-center space-x-2 shrink-0 ml-auto sm:ml-0">
           {onOpenReportConfig && (
             <button
               onClick={onOpenReportConfig}
-              className="px-3.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               Generate Forensic Report
             </button>
           )}
           <button
             onClick={() => onSwitchView?.('raw')}
-            className="px-3 py-1.5 rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle text-text-primary text-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle text-text-primary text-xs flex items-center space-x-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
             <span>Raw View</span>
             <ArrowRight className="w-3.5 h-3.5 text-text-muted" />
@@ -164,36 +162,42 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
         </div>
       </div>
 
-      {/* Quiet Telemetry Orientation Summary Bar */}
+      {/* Enriched Telemetry Orientation Summary Bar */}
       <OrientationBar
         items={[
           {
             label: 'Evidence',
             primary: `${inventory.totalFiles} files`,
             secondary: `${formatBytes(inventory.totalByteSize)}`,
+            detail: `${inventory.parsedFilesCount} parsed${inventory.failedFilesCount > 0 ? ` • ${inventory.failedFilesCount} failed` : ''}`,
           },
           {
             label: 'Findings',
-            primary: `${findings.totalFindings}`,
+            primary: `${findings.totalFindings} findings`,
             secondary: `${findings.confidenceDistribution.HIGH} high conf`,
+            detail: `${findings.highSignificanceCount} high sig • ${findings.confidenceDistribution.LOW} low conf`,
           },
           {
             label: 'Timespan',
             primary: `${formatDuration(temporal.investigationTimespanMs)}`,
             secondary: `${Math.round(temporal.datedRatio * 100)}% dated`,
+            detail: `${temporal.datedFindingsCount} dated • ${temporal.undatedFindingsCount} undated`,
           },
           {
             label: 'ATT&CK',
             primary: `${mitre.uniqueTechniquesCount} techniques`,
             secondary: `${mitre.totalAttachedTechniques} tags`,
+            detail: `${Object.keys(mitre.tacticDistribution).length} tactics • ${mitre.recommendationAcceptedCount} accepted`,
           },
           {
             label: 'Analyst Notes',
-            primary: `${analyst.annotatedFindingsCount}`,
-            secondary: `${recommendations.unresolvedRecommendationsCount} recs`,
+            primary: `${analyst.annotatedFindingsCount} notes`,
+            secondary: `${analyst.starredFindingsCount} starred`,
+            detail: `${recommendations.unresolvedRecommendationsCount} recs • ${Math.round(analyst.annotationRatio * 100)}% ratio`,
           },
         ]}
       />
+
 
       {/* ── LEVEL 2: PRIORITY (WHAT DESERVES ATTENTION NOW) ───────────────────── */}
       {/* 1. Prioritized High-Signal Queue */}
