@@ -43,10 +43,10 @@ interface StegVisualizerProps {
 }
 
 const VERDICT_CONFIG: Record<string, { bg: string; border: string; text: string; dotBg: string; pulseBg: string }> = {
-  NONE:     { bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', text: 'text-emerald-400', dotBg: 'bg-emerald-500', pulseBg: 'bg-emerald-400' },
-  LOW:      { bg: 'bg-slate-800/40',   border: 'border-slate-700/50',   text: 'text-slate-300',   dotBg: 'bg-slate-400',   pulseBg: 'bg-slate-400' },
-  MODERATE: { bg: 'bg-rose-500/10',    border: 'border-rose-500/20',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
-  HIGH:     { bg: 'bg-rose-500/10',    border: 'border-rose-500/20',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
+  NONE:     { bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', text: 'text-emerald-400', dotBg: 'bg-emerald-500', pulseBg: 'bg-emerald-400' },
+  LOW:      { bg: 'bg-bg-panel',       border: 'border-border-active',   text: 'text-text-secondary', dotBg: 'bg-text-muted', pulseBg: 'bg-text-muted' },
+  MODERATE: { bg: 'bg-orange-500/10',  border: 'border-orange-500/30',  text: 'text-orange-400',  dotBg: 'bg-orange-500',  pulseBg: 'bg-orange-400' },
+  HIGH:     { bg: 'bg-rose-500/10',    border: 'border-rose-500/30',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
 };
 
 const VERDICT_LABELS: Record<string, string> = {
@@ -129,37 +129,37 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
   };
 
   return (
-    <div className="w-full font-sans text-gray-200 animate-fade-in space-y-4">
+    <div className="w-full font-sans text-text-primary animate-fade-in space-y-4">
       
       {/* ═════════════════════════════════════════════════════════════════════
           TOP SECTION: BALANCED 50/50 SPLIT (2 EQUAL COLUMNS)
           Box 1 (Left): Image Canvas Preview (50%)
           Box 2 (Right): Forensic Inspector Sidebar (50%)
-          Equal height alignment ensured with items-stretch.
+          Both styled with standard EvidenceFlow theme tokens.
           ═════════════════════════════════════════════════════════════════════ */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         
         {/* ── BOX 1 (LEFT, 50%): Image Canvas Preview ── */}
-        <div className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden shadow-2xl flex flex-col h-full">
+        <div className="bg-bg-surface border border-border-subtle rounded-lg overflow-hidden flex flex-col h-full shadow-md">
           {/* Control Bar Header */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5 bg-[#080a0e]/70">
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-border-subtle bg-bg-panel/40">
             <div className="flex items-center space-x-1.5 font-mono text-[11px]">
               <button
                 onClick={() => setActiveTab('original')}
-                className={`px-3 py-1 rounded-md transition-all font-medium cursor-pointer ${
+                className={`px-3 py-1 rounded transition-all font-medium cursor-pointer ${
                   activeTab === 'original'
-                    ? 'bg-white/10 text-white shadow-sm'
-                    : 'text-gray-400 hover:text-gray-200'
+                    ? 'bg-bg-panel text-text-primary border border-border-active'
+                    : 'text-text-muted hover:text-text-primary'
                 }`}
               >
                 Original Canvas
               </button>
               <button
                 onClick={() => setActiveTab('lsb')}
-                className={`px-3 py-1 rounded-md transition-all font-medium cursor-pointer flex items-center space-x-1.5 ${
+                className={`px-3 py-1 rounded transition-all font-medium cursor-pointer flex items-center space-x-1.5 ${
                   activeTab === 'lsb'
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                    : 'text-gray-400 hover:text-gray-200'
+                    ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                    : 'text-text-muted hover:text-text-primary'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5" />
@@ -169,18 +169,18 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
 
             {/* Channel Selector Pill */}
             {activeTab === 'lsb' && (
-              <div className="flex items-center bg-[#080a0e] p-0.5 rounded-lg border border-white/5 space-x-0.5">
+              <div className="flex items-center bg-bg-base p-0.5 rounded border border-border-subtle space-x-0.5">
                 {(['all', 'red', 'green', 'blue'] as const).map(ch => (
                   <button
                     key={ch}
                     onClick={() => setActiveChannel(ch)}
-                    className={`px-2 py-0.5 font-mono text-[10px] uppercase rounded-md transition-all cursor-pointer ${
+                    className={`px-2 py-0.5 font-mono text-[10px] uppercase rounded transition-all cursor-pointer ${
                       activeChannel === ch
                         ? ch === 'red'   ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                         : ch === 'green' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                         : ch === 'blue'  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
-                        : 'bg-white/10 text-white'
-                        : 'text-gray-500 hover:text-gray-300'
+                        : 'bg-bg-panel text-text-primary'
+                        : 'text-text-muted hover:text-text-primary'
                     }`}
                   >
                     {ch}
@@ -191,21 +191,21 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           </div>
 
           {/* Canvas Display Viewport */}
-          <div className="relative p-4 flex items-center justify-center bg-[#080a0e] flex-1 min-h-[360px]">
+          <div className="relative p-4 flex items-center justify-center bg-neutral-950/70 flex-1 min-h-[360px]">
             {activeTab === 'original' ? (
               imageUrl ? (
                 <img
                   src={imageUrl}
                   alt="Original Artifact"
-                  className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
+                  className="max-w-full max-h-[440px] object-contain rounded shadow-md"
                 />
               ) : (
-                <span className="text-xs text-gray-500 font-mono">Image stream unreadable</span>
+                <span className="text-xs text-text-muted font-mono">Image stream unreadable</span>
               )
             ) : (
               <canvas
                 ref={lsbCanvasRef}
-                className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
+                className="max-w-full max-h-[440px] object-contain rounded shadow-md"
                 style={{ imageRendering: 'pixelated' }}
               />
             )}
@@ -213,17 +213,17 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
         </div>
 
         {/* ── BOX 2 (RIGHT, 50%): Forensic Inspector Sidebar ── */}
-        <div className="bg-[#0d1117] border border-white/5 rounded-xl p-5 shadow-2xl flex flex-col justify-between space-y-4 h-full">
+        <div className="bg-bg-surface border border-border-subtle rounded-lg p-5 flex flex-col justify-between space-y-4 h-full shadow-md">
           <div className="space-y-4">
             {/* Header & Status Indicator */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
+            <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
               <div className="flex items-center space-x-2">
                 <Shield className="w-4 h-4 text-emerald-400" />
-                <span className="font-mono text-xs tracking-wider uppercase font-semibold text-gray-300">
+                <span className="font-mono text-xs tracking-wider uppercase font-semibold text-text-primary">
                   FORENSIC INSPECTOR
                 </span>
               </div>
-              <span className="font-mono text-[10px] text-gray-500">
+              <span className="font-mono text-[10px] text-text-muted">
                 {width}×{height} ({((width * height) / 1e6).toFixed(1)} MP)
               </span>
             </div>
@@ -241,11 +241,11 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                     {verdict} LIKELIHOOD
                   </span>
                 </div>
-                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-black/40 text-gray-400 border border-white/5">
+                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-bg-panel text-text-muted border border-border-subtle">
                   Steg Analysis
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 font-mono leading-relaxed">
+              <p className="text-[11px] text-text-secondary font-mono leading-relaxed">
                 {VERDICT_LABELS[verdict]}
               </p>
             </div>
@@ -261,7 +261,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                   {decodedPayload?.text && (
                     <button
                       onClick={handleCopyPayload}
-                      className="flex items-center space-x-1 text-[10px] text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 px-2 py-0.5 rounded border border-white/10 transition-all cursor-pointer"
+                      className="flex items-center space-x-1 text-[10px] text-text-muted hover:text-text-primary bg-bg-panel hover:bg-bg-panel/80 px-2 py-0.5 rounded border border-border-subtle transition-all cursor-pointer"
                     >
                       {copied ? (
                         <>
@@ -279,9 +279,9 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                 </div>
 
                 {/* Clean Snippet Terminal Container */}
-                <div className="bg-[#080a0e] border border-emerald-500/20 rounded-lg p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-gray-500 pb-1.5 border-b border-white/5">
-                    <span className="text-emerald-400/80 font-medium">
+                <div className="bg-bg-base border border-emerald-500/30 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-text-muted pb-1.5 border-b border-border-subtle">
+                    <span className="text-emerald-400 font-medium">
                       {decodedPayload!.method}
                     </span>
                     <span>{(decodedPayload!.score * 100).toFixed(0)}% confidence</span>
@@ -292,7 +292,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                       {decodedPayload!.text}
                     </pre>
                   ) : (
-                    <p className="font-mono text-xs text-gray-400 italic">
+                    <p className="font-mono text-xs text-text-muted italic">
                       [Binary payload — {decodedPayload!.byteLength} bytes recovered]
                     </p>
                   )}
@@ -302,12 +302,12 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
 
             {/* Section 3: Appended Overlay Warning (If EOF data found) */}
             {appendedFinding && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg space-y-1">
+              <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-lg space-y-1">
                 <div className="flex items-center space-x-2 text-rose-400 text-xs font-mono font-bold">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>EOF OVERLAY / APPENDED DATA</span>
                 </div>
-                <p className="font-mono text-xs text-gray-300 break-all">
+                <p className="font-mono text-xs text-text-secondary break-all">
                   {appendedFinding.value}
                 </p>
               </div>
@@ -316,7 +316,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
             {/* Section 4: Forensic Metadata List (Divided by subtle horizontal borders) */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
+                <span className="font-mono text-[11px] font-semibold tracking-wider text-text-muted uppercase">
                   FORENSIC METADATA
                 </span>
                 {hasGPS && (
@@ -324,7 +324,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                     href={`https://www.google.com/maps?q=${gpsLat.value},${gpsLon.value}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center space-x-1 text-[10px] font-mono uppercase bg-sky-500/10 text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 px-2 py-0.5 rounded transition-all"
+                    className="flex items-center space-x-1 text-[10px] font-mono uppercase bg-blue-500/10 text-blue-400 border border-blue-500/30 hover:bg-blue-500/20 px-2 py-0.5 rounded transition-all"
                   >
                     <MapPin className="w-3 h-3" />
                     <span>View on Map</span>
@@ -333,22 +333,22 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                 )}
               </div>
 
-              <div className="divide-y divide-white/5 border-t border-b border-white/5">
+              <div className="divide-y divide-border-subtle/50 border-t border-b border-border-subtle">
                 {metadataFindings.length > 0 ? (
                   metadataFindings.map((f, i) => (
                     <div key={i} className="flex items-baseline justify-between py-2 font-mono text-xs">
-                      <span className="text-gray-400 text-[11px] uppercase shrink-0 mr-3">
+                      <span className="text-text-muted text-[11px] uppercase shrink-0 mr-3">
                         {f.field.replace('EXIF.', '')}
                       </span>
-                      <span className="text-gray-200 text-right truncate font-semibold" title={String(f.value)}>
+                      <span className="text-text-primary text-right truncate font-semibold" title={String(f.value)}>
                         {String(f.value)}
                       </span>
                     </div>
                   ))
                 ) : (
                   <div className="py-6 text-center space-y-1">
-                    <Camera className="w-5 h-5 text-gray-600 mx-auto" />
-                    <p className="text-xs text-gray-500 font-mono">No EXIF metadata embedded</p>
+                    <Camera className="w-5 h-5 text-text-muted/40 mx-auto" />
+                    <p className="text-xs text-text-muted font-mono">No EXIF metadata embedded</p>
                   </div>
                 )}
               </div>
@@ -356,8 +356,8 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           </div>
 
           {/* Footer note */}
-          <div className="pt-2 text-center border-t border-white/5">
-            <span className="font-mono text-[10px] text-gray-600">EVIDENCEFLOW DFIR PARSER ENGINE v2.4</span>
+          <div className="pt-2 text-center border-t border-border-subtle">
+            <span className="font-mono text-[10px] text-text-muted">EVIDENCEFLOW DFIR PARSER ENGINE v2.4</span>
           </div>
         </div>
 
@@ -366,37 +366,38 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
       {/* ═════════════════════════════════════════════════════════════════════
           BOTTOM SECTION: FULL-WIDTH PERMANENTLY EXPANDED CARD
           Statistical Metrics & Spatial Heatmap Analytics (100% width)
+          Uses standard EvidenceFlow theme tokens (bg-bg-surface / border-border-subtle)
           ═════════════════════════════════════════════════════════════════════ */}
-      <div className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden shadow-xl w-full">
+      <div className="bg-bg-surface border border-border-subtle rounded-lg overflow-hidden shadow-md w-full">
         {/* Permanent Section Header */}
-        <div className="px-4 py-3 flex items-center justify-between font-mono text-xs border-b border-white/5 bg-[#080a0e]/60">
+        <div className="px-4 py-3 flex items-center justify-between font-mono text-xs border-b border-border-subtle bg-bg-panel/40">
           <div className="flex items-center space-x-2">
             <Grid3X3 className="w-4 h-4 text-emerald-400" />
-            <span className="font-semibold tracking-wide text-gray-300">
+            <span className="font-semibold tracking-wide text-text-primary">
               STATISTICAL METRICS &amp; HEATMAP ANALYTICS
             </span>
           </div>
-          <span className="text-[10px] text-gray-500 uppercase">
+          <span className="text-[10px] text-text-muted uppercase">
             Chi-Square Pair Distribution &amp; Shannon Entropy
           </span>
         </div>
 
-        <div className="p-4 space-y-4 bg-[#080a0e]/20">
+        <div className="p-4 space-y-4 bg-bg-surface">
           {/* Block Anomaly Heatmap Section */}
-          <div className="bg-[#080a0e] border border-white/5 rounded-lg p-3 space-y-3">
+          <div className="bg-bg-base border border-border-subtle rounded-lg p-3 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] text-gray-400 font-medium tracking-wide">
+              <span className="font-mono text-[11px] text-text-secondary font-medium tracking-wide">
                 CHI-SQUARE SPATIAL ANOMALY HEATMAP
               </span>
               <button
                 onClick={() => setShowHeatmap(!showHeatmap)}
-                className="px-2.5 py-1 font-mono text-[10px] uppercase rounded bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all cursor-pointer"
+                className="px-2.5 py-1 font-mono text-[10px] uppercase rounded bg-bg-panel hover:bg-bg-panel/80 text-text-primary border border-border-subtle transition-all cursor-pointer"
               >
                 {showHeatmap ? 'Hide Map' : 'Generate Heatmap'}
               </button>
             </div>
             {showHeatmap && (
-              <div className="flex items-center justify-center p-3 bg-black/40 rounded-md border border-white/5">
+              <div className="flex items-center justify-center p-3 bg-neutral-950/80 rounded border border-border-subtle">
                 <canvas
                   ref={heatmapCanvasRef}
                   className="max-w-full max-h-[260px] object-contain rounded"
@@ -410,28 +411,28 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           <div className="overflow-x-auto">
             <table className="w-full font-mono text-[11px]">
               <thead>
-                <tr className="border-b border-white/10 text-gray-400 text-left">
-                  <th className="pb-2 font-semibold">CHANNEL</th>
-                  <th className="pb-2 text-right font-semibold">CHI-SQUARE (χ²)</th>
-                  <th className="pb-2 text-right font-semibold">p-VALUE</th>
-                  <th className="pb-2 text-right font-semibold">ENTROPY</th>
-                  <th className="pb-2 text-right font-semibold">SEQ. RATIO</th>
+                <tr className="border-b border-border-subtle bg-bg-panel/30 text-text-muted text-left">
+                  <th className="py-2 px-3 font-semibold">CHANNEL</th>
+                  <th className="py-2 px-3 text-right font-semibold">CHI-SQUARE (χ²)</th>
+                  <th className="py-2 px-3 text-right font-semibold">p-VALUE</th>
+                  <th className="py-2 px-3 text-right font-semibold">ENTROPY</th>
+                  <th className="py-2 px-3 text-right font-semibold">SEQ. RATIO</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-border-subtle/40">
                 {lsbResult.channels.map((ch, i) => {
                   const color = ch.channel === 'Red' ? 'text-rose-400'
                     : ch.channel === 'Green' ? 'text-emerald-400'
                     : 'text-sky-400';
                   return (
-                    <tr key={i} className="hover:bg-white/[0.02] transition-colors">
-                      <td className={`py-2 font-semibold ${color}`}>{ch.channel}</td>
-                      <td className="py-2 text-right text-gray-300">{ch.chiSquare.chiSquare.toFixed(2)}</td>
-                      <td className="py-2 text-right text-gray-300">
+                    <tr key={i} className="hover:bg-bg-panel/20 transition-colors">
+                      <td className={`py-2 px-3 font-semibold ${color}`}>{ch.channel}</td>
+                      <td className="py-2 px-3 text-right text-text-primary">{ch.chiSquare.chiSquare.toFixed(2)}</td>
+                      <td className="py-2 px-3 text-right text-text-primary">
                         {ch.chiSquare.pValue < 0.001 ? '<0.001' : ch.chiSquare.pValue.toFixed(4)}
                       </td>
-                      <td className="py-2 text-right text-gray-300">{ch.entropy.entropy.toFixed(6)}</td>
-                      <td className="py-2 text-right text-gray-300">
+                      <td className="py-2 px-3 text-right text-text-primary">{ch.entropy.entropy.toFixed(6)}</td>
+                      <td className="py-2 px-3 text-right text-text-primary">
                         {(ch.sequentialBitRatio.ratio * 100).toFixed(2)}%
                       </td>
                     </tr>
