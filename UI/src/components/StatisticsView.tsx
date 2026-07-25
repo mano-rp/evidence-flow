@@ -8,7 +8,9 @@ import {
   ArrowRight,
   FileSearch,
   Sparkles,
+  ChevronDown,
 } from 'lucide-react';
+
 
 import type { Finding } from '../services/mitreRecommendationEngine';
 import type { AnalystFindingMetadata } from '../hooks/useAnalystMetadata';
@@ -21,7 +23,13 @@ import {
 } from '../services/analysisService';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
-import { OrientationBar, SectionHeader } from './StatisticsPrimitives';
+import {
+  OrientationBar,
+  SectionHeader,
+  TemporalDensityGraph,
+  ArtifactDistributionGraph,
+} from './StatisticsPrimitives';
+
 
 
 
@@ -130,73 +138,123 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-bg-base font-mono select-none overflow-y-auto p-4 sm:p-6 space-y-6 text-text-primary">
-      {/* ── LEVEL 1: ORIENTATION (HEADER & QUIET SUMMARY BAR) ───────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
-          <h1 className="text-base sm:text-lg font-bold tracking-wider sm:tracking-widest uppercase text-text-primary shrink-0">
-            FORENSIC ANALYSIS <span className="text-emerald-400">&amp; STATISTICS</span>
-          </h1>
-          <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-bg-panel border border-border-subtle text-text-muted shrink-0">
-            Deterministic Derivation
-          </span>
+      {/* ── LEVEL 1: ORIENTATION HERO SECTION (DYNAMIC FULL VIEWPORT HEIGHT) ──────── */}
+      <div className="min-h-[calc(100vh-6.5rem)] flex flex-col justify-between space-y-4 pb-4">
+        {/* Top Header & Telemetry Grid */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
+            <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+              <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
+              <h1 className="text-base sm:text-lg font-bold tracking-wider sm:tracking-widest uppercase text-text-primary shrink-0">
+                FORENSIC ANALYSIS <span className="text-emerald-400">&amp; STATISTICS</span>
+              </h1>
+              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-bg-panel border border-border-subtle text-text-muted shrink-0">
+                Deterministic Derivation
+              </span>
+            </div>
+
+            {/* Executive Action Buttons */}
+            <div className="flex items-center space-x-2 shrink-0 ml-auto sm:ml-0">
+              {onOpenReportConfig && (
+                <button
+                  onClick={onOpenReportConfig}
+                  className="px-3.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  Generate Forensic Report
+                </button>
+              )}
+              <button
+                onClick={() => onSwitchView?.('raw')}
+                className="px-3 py-1.5 rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle text-text-primary text-xs flex items-center space-x-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <span>Raw View</span>
+                <ArrowRight className="w-3.5 h-3.5 text-text-muted" />
+              </button>
+            </div>
+          </div>
+
+          {/* Enriched Telemetry Orientation Summary Bar */}
+          <OrientationBar
+            items={[
+              {
+                label: 'Evidence',
+                primary: `${inventory.totalFiles} files`,
+                secondary: `${formatBytes(inventory.totalByteSize)}`,
+                detail: `${inventory.parsedFilesCount} parsed${inventory.failedFilesCount > 0 ? ` • ${inventory.failedFilesCount} failed` : ''}`,
+              },
+              {
+                label: 'Findings',
+                primary: `${findings.totalFindings} findings`,
+                secondary: `${findings.confidenceDistribution.HIGH} high conf`,
+                detail: `${findings.highSignificanceCount} high sig • ${findings.confidenceDistribution.LOW} low conf`,
+              },
+              {
+                label: 'Timespan',
+                primary: `${formatDuration(temporal.investigationTimespanMs)}`,
+                secondary: `${Math.round(temporal.datedRatio * 100)}% dated`,
+                detail: `${temporal.datedFindingsCount} dated • ${temporal.undatedFindingsCount} undated`,
+              },
+              {
+                label: 'ATT&CK',
+                primary: `${mitre.uniqueTechniquesCount} techniques`,
+                secondary: `${mitre.totalAttachedTechniques} tags`,
+                detail: `${Object.keys(mitre.tacticDistribution).length} tactics • ${mitre.recommendationAcceptedCount} accepted`,
+              },
+              {
+                label: 'Analyst Notes',
+                primary: `${analyst.annotatedFindingsCount} notes`,
+                secondary: `${analyst.starredFindingsCount} starred`,
+                detail: `${recommendations.unresolvedRecommendationsCount} recs • ${Math.round(analyst.annotationRatio * 100)}% ratio`,
+              },
+            ]}
+          />
         </div>
 
-        {/* Executive Action Buttons */}
-        <div className="flex items-center space-x-2 shrink-0 ml-auto sm:ml-0">
-          {onOpenReportConfig && (
-            <button
-              onClick={onOpenReportConfig}
-              className="px-3.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-            >
-              Generate Forensic Report
-            </button>
-          )}
-          <button
-            onClick={() => onSwitchView?.('raw')}
-            className="px-3 py-1.5 rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle text-text-primary text-xs flex items-center space-x-1.5 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            <span>Raw View</span>
-            <ArrowRight className="w-3.5 h-3.5 text-text-muted" />
-          </button>
+        {/* Middle Graphs: Two Forensic Visualizations */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-auto py-2">
+          <TemporalDensityGraph
+            buckets={temporal.density.buckets.map((b) => ({
+              label: b.label,
+              count: b.totalCount,
+              timestamp: b.startTimeMs,
+            }))}
+            peakBucket={
+              temporal.density.maxBucketCount > 0 && temporal.density.buckets.length > 0
+                ? (() => {
+                    const peak = temporal.density.buckets.reduce(
+                      (max, b) => (b.totalCount > max.totalCount ? b : max),
+                      temporal.density.buckets[0]
+                    );
+                    return peak && peak.totalCount > 0
+                      ? { label: peak.label, count: peak.totalCount }
+                      : null;
+                  })()
+                : null
+            }
+            minTimestamp={temporal.minTimestampMs}
+            maxTimestamp={temporal.maxTimestampMs}
+          />
+          <ArtifactDistributionGraph
+            artifactTypeDistribution={inventory.artifactTypeCounts}
+            totalFindings={findings.totalFindings}
+            confidenceDistribution={findings.confidenceDistribution}
+          />
+        </div>
+
+
+        {/* Hero Bottom Scroll Prompt */}
+        <div className="flex items-center justify-between text-[11px] font-mono text-text-muted pt-2 border-t border-border-subtle/40 select-none">
+          <div className="flex items-center space-x-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="uppercase tracking-widest text-[10px] text-text-muted">Forensic Telemetry Active</span>
+          </div>
+          <div className="flex items-center space-x-1.5 text-emerald-400 hover:text-emerald-300 transition-colors animate-bounce cursor-pointer">
+            <span className="text-[10px] uppercase tracking-wider">Scroll for priority queue &amp; evidence details</span>
+            <ChevronDown className="w-3.5 h-3.5" />
+          </div>
         </div>
       </div>
 
-      {/* Enriched Telemetry Orientation Summary Bar */}
-      <OrientationBar
-        items={[
-          {
-            label: 'Evidence',
-            primary: `${inventory.totalFiles} files`,
-            secondary: `${formatBytes(inventory.totalByteSize)}`,
-            detail: `${inventory.parsedFilesCount} parsed${inventory.failedFilesCount > 0 ? ` • ${inventory.failedFilesCount} failed` : ''}`,
-          },
-          {
-            label: 'Findings',
-            primary: `${findings.totalFindings} findings`,
-            secondary: `${findings.confidenceDistribution.HIGH} high conf`,
-            detail: `${findings.highSignificanceCount} high sig • ${findings.confidenceDistribution.LOW} low conf`,
-          },
-          {
-            label: 'Timespan',
-            primary: `${formatDuration(temporal.investigationTimespanMs)}`,
-            secondary: `${Math.round(temporal.datedRatio * 100)}% dated`,
-            detail: `${temporal.datedFindingsCount} dated • ${temporal.undatedFindingsCount} undated`,
-          },
-          {
-            label: 'ATT&CK',
-            primary: `${mitre.uniqueTechniquesCount} techniques`,
-            secondary: `${mitre.totalAttachedTechniques} tags`,
-            detail: `${Object.keys(mitre.tacticDistribution).length} tactics • ${mitre.recommendationAcceptedCount} accepted`,
-          },
-          {
-            label: 'Analyst Notes',
-            primary: `${analyst.annotatedFindingsCount} notes`,
-            secondary: `${analyst.starredFindingsCount} starred`,
-            detail: `${recommendations.unresolvedRecommendationsCount} recs • ${Math.round(analyst.annotationRatio * 100)}% ratio`,
-          },
-        ]}
-      />
 
 
       {/* ── LEVEL 2: PRIORITY (WHAT DESERVES ATTENTION NOW) ───────────────────── */}
