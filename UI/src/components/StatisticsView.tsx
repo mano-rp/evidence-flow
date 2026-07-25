@@ -29,6 +29,8 @@ import {
 } from '../services/analysisService';
 import { TechniqueBadge } from './TechniqueBadge';
 import { RecommendationBadge } from './RecommendationBadge';
+import { StatMetricItem, SectionHeader, LineDivider, VerticalDivider } from './StatisticsPrimitives';
+
 
 export interface StatisticsViewProps {
   artifacts: ParserResultInput[];
@@ -132,155 +134,113 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-bg-base font-sans select-none overflow-y-auto p-4 space-y-6 text-text-primary">
-      {/* ── HEADER & WORKSPACE SCOPE BAR ──────────────────────────────────────── */}
-      <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
-            <BarChart3 className="w-5 h-5 text-emerald-400" />
+    <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-bg-base font-mono select-none overflow-y-auto p-4 sm:p-6 space-y-6 text-text-primary">
+      {/* ── TOP HEADER & PRIMARY ACTION BAR ────────────────────────────────────── */}
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-2 border-b border-border-subtle">
+        <div className="space-y-1">
+          <div className="flex items-center space-x-2.5">
+            <Activity className="w-5 h-5 text-emerald-500 shrink-0" />
+            <h1 className="text-lg font-bold tracking-widest uppercase text-text-primary">
+              FORENSIC ANALYSIS <span className="text-emerald-400">&amp; STATISTICS</span>
+            </h1>
+            <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-bg-panel border border-border-subtle text-text-muted">
+              Deterministic Derivation
+            </span>
           </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-base font-bold font-mono uppercase tracking-wider text-text-primary">
-                Forensic Analysis & Analytical Statistics
-              </h1>
-              <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                Deterministic Workspace Derivation
-              </span>
-            </div>
-            <p className="text-xs text-text-muted mt-0.5 font-mono">
-              Workspace Scope: <span className="text-text-primary font-semibold">{inventory.totalFiles} files</span> |{' '}
-              <span className="text-text-primary font-semibold">{findings.totalFindings} findings</span> |{' '}
-              <span className="text-text-primary font-semibold">{formatBytes(inventory.totalByteSize)}</span>
-            </p>
-          </div>
+          <p className="text-[11px] text-text-muted tracking-wider uppercase">
+            Workspace Scope: <span className="text-text-primary font-bold">{inventory.totalFiles} files</span> •{' '}
+            <span className="text-text-primary font-bold">{findings.totalFindings} findings</span> •{' '}
+            <span className="text-text-primary font-bold">{formatBytes(inventory.totalByteSize)}</span>
+          </p>
         </div>
 
-        {/* Action button bar */}
-        <div className="flex items-center space-x-2 self-end sm:self-auto">
+        {/* Executive Action Buttons */}
+        <div className="flex items-center space-x-3 self-end md:self-auto">
           {onOpenReportConfig && (
             <button
               onClick={onOpenReportConfig}
-              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold transition-colors shadow-xs cursor-pointer"
+              className="px-3.5 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition-colors cursor-pointer"
             >
-              <span>Generate Forensic Report</span>
+              Generate Forensic Report
             </button>
           )}
           <button
             onClick={() => onSwitchView?.('raw')}
-            className="px-3 py-1.5 rounded-lg bg-bg-panel hover:bg-bg-surface border border-border-subtle text-text-primary font-mono text-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded bg-bg-panel hover:bg-bg-surface border border-border-subtle text-text-primary text-xs flex items-center space-x-1.5 transition-colors cursor-pointer"
           >
             <span>Raw View</span>
-            <ArrowRight className="w-3 h-3 text-text-muted" />
+            <ArrowRight className="w-3.5 h-3.5 text-text-muted" />
           </button>
         </div>
       </div>
 
-      {/* ── SECTION 1: EXECUTIVE FORENSIC OVERVIEW (CARDS GRID) ─────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Card 1: Evidence Inventory */}
-        <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col justify-between shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-text-muted">Evidence Files</span>
-            <Database className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold font-mono text-text-primary">{inventory.totalFiles}</div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-text-muted mt-1">
-              <span>Parsed: {inventory.parsedFilesCount}</span>
-              {inventory.failedFilesCount > 0 && (
-                <span className="text-amber-400 font-semibold">Failed: {inventory.failedFilesCount}</span>
-              )}
-            </div>
-          </div>
-          <div className="mt-3 pt-2 border-t border-border-subtle/50 text-[10px] font-mono text-text-muted flex justify-between">
-            <span>Size: {formatBytes(inventory.totalByteSize)}</span>
-            <span>Duration: {inventory.totalParseDurationMs}ms</span>
-          </div>
-        </div>
+      {/* ── SECTION 1: EXECUTIVE ANALYSIS TELEMETRY BANNER ───────────────────── */}
+      <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 sm:p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4 md:gap-0 md:divide-x md:divide-border-subtle">
+          
+          {/* Pillar 1: Evidence Files */}
+          <StatMetricItem
+            label="Evidence Files"
+            value={inventory.totalFiles}
+            subLabel={
+              <div className="flex flex-col space-y-0.5">
+                <span>Parsed: {inventory.parsedFilesCount} {inventory.failedFilesCount > 0 && <strong className="text-amber-400 ml-1">Failed: {inventory.failedFilesCount}</strong>}</span>
+                <span>Size: {formatBytes(inventory.totalByteSize)} • {inventory.totalParseDurationMs}ms</span>
+              </div>
+            }
+          />
 
-        {/* Card 2: Total Findings & Confidence */}
-        <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col justify-between shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-text-muted">Total Findings</span>
-            <FileText className="w-4 h-4 text-cyan-400" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold font-mono text-text-primary">{findings.totalFindings}</div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-text-muted mt-1">
-              <span className="text-emerald-400 font-semibold">High Conf: {findings.confidenceDistribution.HIGH}</span>
-              <span className="text-amber-400">Low Conf: {findings.confidenceDistribution.LOW}</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2 border-t border-border-subtle/50 text-[10px] font-mono text-text-muted flex justify-between">
-            <span>High Significance:</span>
-            <span className="font-bold text-cyan-400">{findings.highSignificanceCount}</span>
-          </div>
-        </div>
+          {/* Pillar 2: Total Findings */}
+          <StatMetricItem
+            label="Total Findings"
+            value={findings.totalFindings}
+            subLabel={
+              <div className="flex flex-col space-y-0.5">
+                <span>High Conf: <strong className="text-emerald-400">{findings.confidenceDistribution.HIGH}</strong> • Low: {findings.confidenceDistribution.LOW}</span>
+                <span>High Significance: <strong className="text-text-primary">{findings.highSignificanceCount}</strong></span>
+              </div>
+            }
+          />
 
-        {/* Card 3: Temporal Coverage */}
-        <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col justify-between shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-text-muted">Temporal Range</span>
-            <Clock className="w-4 h-4 text-purple-400" />
-          </div>
-          <div className="mt-3">
-            <div className="text-xl font-bold font-mono text-text-primary truncate">
-              {formatDuration(temporal.investigationTimespanMs)}
-            </div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-text-muted mt-1">
-              <span>Dated: {temporal.datedFindingsCount}</span>
-              <span className="text-text-muted font-mono">Undated: {temporal.undatedFindingsCount}</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2 border-t border-border-subtle/50 text-[10px] font-mono text-text-muted flex justify-between items-center">
-            <span>Dated Ratio:</span>
-            <span className="px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-400 font-mono font-bold">
-              {Math.round(temporal.datedRatio * 100)}%
-            </span>
-          </div>
-        </div>
+          {/* Pillar 3: Temporal Range */}
+          <StatMetricItem
+            label="Temporal Range"
+            value={formatDuration(temporal.investigationTimespanMs)}
+            subLabel={
+              <div className="flex flex-col space-y-0.5">
+                <span>Dated: {temporal.datedFindingsCount} • Undated: {temporal.undatedFindingsCount}</span>
+                <span>Dated Ratio: <strong className="text-text-primary">{Math.round(temporal.datedRatio * 100)}%</strong></span>
+              </div>
+            }
+          />
 
-        {/* Card 4: ATT&CK Techniques */}
-        <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col justify-between shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-text-muted">ATT&CK Coverage</span>
-            <Tag className="w-4 h-4 text-indigo-400" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold font-mono text-indigo-400">{mitre.uniqueTechniquesCount}</div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-text-muted mt-1">
-              <span>Total Tags: {mitre.totalAttachedTechniques}</span>
-              <span>Tactics: {Object.keys(mitre.tacticDistribution).length}</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2 border-t border-border-subtle/50 text-[10px] font-mono text-text-muted flex justify-between">
-            <span>Manual: {mitre.manuallyAttachedCount}</span>
-            <span className="text-indigo-400 font-semibold">Accepted: {mitre.recommendationAcceptedCount}</span>
-          </div>
-        </div>
+          {/* Pillar 4: ATT&CK Coverage */}
+          <StatMetricItem
+            label="ATT&CK Coverage"
+            value={mitre.uniqueTechniquesCount}
+            subLabel={
+              <div className="flex flex-col space-y-0.5">
+                <span>Tags: {mitre.totalAttachedTechniques} • Tactics: {Object.keys(mitre.tacticDistribution).length}</span>
+                <span>Manual: {mitre.manuallyAttachedCount} • Accepted: {mitre.recommendationAcceptedCount}</span>
+              </div>
+            }
+          />
 
-        {/* Card 5: Analyst Annotation & Starred */}
-        <div className="bg-bg-surface border border-border-subtle rounded-xl p-4 flex flex-col justify-between shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono font-semibold uppercase tracking-wider text-text-muted">Analyst Notes</span>
-            <Star className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold font-mono text-text-primary">{analyst.annotatedFindingsCount}</div>
-            <div className="flex items-center justify-between text-[11px] font-mono text-text-muted mt-1">
-              <span className="text-amber-400 font-semibold">Starred: {analyst.starredFindingsCount}</span>
-              <span>Pending Recs: {recommendations.unresolvedRecommendationsCount}</span>
-            </div>
-          </div>
-          <div className="mt-3 pt-2 border-t border-border-subtle/50 text-[10px] font-mono text-text-muted flex justify-between items-center">
-            <span>Annotation Ratio:</span>
-            <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 font-mono font-bold">
-              {Math.round(analyst.annotationRatio * 100)}%
-            </span>
-          </div>
+          {/* Pillar 5: Analyst Notes */}
+          <StatMetricItem
+            label="Analyst Notes"
+            value={analyst.annotatedFindingsCount}
+            subLabel={
+              <div className="flex flex-col space-y-0.5">
+                <span>Starred: {analyst.starredFindingsCount} • Pending Recs: {recommendations.unresolvedRecommendationsCount}</span>
+                <span>Coverage Ratio: <strong className="text-text-primary">{Math.round(analyst.annotationRatio * 100)}%</strong></span>
+              </div>
+            }
+          />
+
         </div>
       </div>
+
 
       {/* ── SECTION 2 & 3: EVIDENCE COMPOSITION & TEMPORAL CONCENTRATION ─────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
