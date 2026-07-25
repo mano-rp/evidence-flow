@@ -213,13 +213,10 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
                 No high-signal priority findings detected in current evidence.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-1.5">
                 {highSignalQueue.slice(0, 10).map((item: PrioritizedFindingItem) => {
                   const isSelected = item.findingId === selectedFindingId;
-                  let badgeColor = 'bg-bg-panel text-text-muted border-border-subtle';
-                  if (item.priorityTier === 'CRITICAL') badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
-                  else if (item.priorityTier === 'HIGH') badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-                  else if (item.priorityTier === 'MEDIUM') badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+                  const badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
 
                   return (
                     <div
@@ -228,53 +225,59 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
                         onSelectFinding?.(item.findingId, item.finding);
                         onFocusInspector?.(item.findingId, item.finding);
                       }}
-                      className={`p-3 rounded border transition-all cursor-pointer ${
+                      className={`px-3 py-2 rounded border transition-all cursor-pointer space-y-1 ${
                         isSelected
                           ? 'bg-bg-selected border-border-selected'
-                          : 'bg-bg-panel/40 hover:bg-bg-panel/80 border-border-subtle'
+                          : 'bg-bg-panel/30 hover:bg-bg-panel/70 border-border-subtle'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center space-x-2">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${badgeColor}`}>
+                      {/* Line 1: Priority Badge, Artifact Type, Field Name, Star, Value Snippet, and File Name */}
+                      <div className="flex items-center justify-between gap-2 text-xs font-mono min-w-0">
+                        <div className="flex items-center space-x-2 min-w-0 overflow-hidden">
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border shrink-0 ${badgeColor}`}>
                             {item.priorityTier} ({item.priorityScore})
                           </span>
-                          <span className="text-xs text-text-muted">{item.finding.artifactType}</span>
-                          <span className="text-xs font-bold text-text-primary">{item.finding.field}</span>
-                          {item.isStarred && <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />}
+                          <span className="text-text-muted text-[11px] shrink-0">{item.finding.artifactType}</span>
+                          <span className="font-bold text-text-primary text-[11px] shrink-0">{item.finding.field}</span>
+                          {item.isStarred && <Star className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400/20 shrink-0" />}
+                          <span className="text-text-muted text-[11px] shrink-0">•</span>
+                          <span className="text-text-primary font-mono text-xs truncate">
+                            {String(item.finding.value)}
+                          </span>
                         </div>
-                        <span className="text-[11px] text-text-muted shrink-0">
+                        <span className="text-[11px] text-text-muted shrink-0 ml-auto font-mono">
                           {item.finding.fileName}
                         </span>
                       </div>
 
-                      <div className="mt-1 text-xs text-text-primary bg-bg-base/70 p-2 rounded border border-border-subtle/50 truncate">
-                        {String(item.finding.value)}
-                      </div>
+                      {/* Line 2: Reasons and Inline Badges */}
+                      {(item.reasons.length > 0 || item.attachedTechniqueIds.length > 0 || item.pendingRecommendations.length > 0) && (
+                        <div className="flex items-center justify-between gap-3 text-[11px] font-mono text-text-muted pt-1 border-t border-border-subtle/30">
+                          <div className="truncate">
+                            <span>Reasons: {item.reasons.join(' | ')}</span>
+                          </div>
 
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
-                        <div className="flex items-center space-x-2">
-                          <span>Reasons: {item.reasons.join(' | ')}</span>
+                          {/* Attached badges & recommendations */}
+                          <div className="flex items-center space-x-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {item.attachedTechniqueIds.map((tId) => (
+                              <TechniqueBadge
+                                key={tId}
+                                techniqueId={tId}
+                                size="sm"
+                                onRemove={() => onDetachTechnique?.(item.findingId, tId)}
+                              />
+                            ))}
+                            {item.pendingRecommendations.map((rec) => (
+                              <RecommendationBadge
+                                key={rec.techniqueId}
+                                recommendation={rec}
+                                size="sm"
+                                onAccept={(techId) => onAttachTechnique?.(item.findingId, techId)}
+                              />
+                            ))}
+                          </div>
                         </div>
-
-                        {/* Attached badges & recommendations */}
-                        <div className="flex items-center space-x-1.5" onClick={(e) => e.stopPropagation()}>
-                          {item.attachedTechniqueIds.map((tId) => (
-                            <TechniqueBadge
-                              key={tId}
-                              techniqueId={tId}
-                              onRemove={() => onDetachTechnique?.(item.findingId, tId)}
-                            />
-                          ))}
-                          {item.pendingRecommendations.map((rec) => (
-                            <RecommendationBadge
-                              key={rec.techniqueId}
-                              recommendation={rec}
-                              onAccept={(techId) => onAttachTechnique?.(item.findingId, techId)}
-                            />
-                          ))}
-                        </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })}
