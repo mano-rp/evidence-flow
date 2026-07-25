@@ -1,41 +1,69 @@
 import React from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  AlertCircle,
+  Clock,
+  Shield,
+  Edit3,
+} from 'lucide-react';
 
 interface OrientationItem {
   label: string;
   primary: string | number;
   secondary?: string;
   detail?: string;
+  iconType?: 'file' | 'finding' | 'time' | 'mitre' | 'analyst';
 }
 
 interface OrientationBarProps {
   items: OrientationItem[];
 }
 
+const ICON_MAP = {
+  file: FileText,
+  finding: AlertCircle,
+  time: Clock,
+  mitre: Shield,
+  analyst: Edit3,
+};
+
 export const OrientationBar: React.FC<OrientationBarProps> = ({ items }) => {
   return (
-    <div className="w-full p-2.5 sm:p-3 bg-bg-panel/40 border border-border-subtle rounded grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5 text-xs font-mono select-none">
-      {items.map((item) => (
-        <div
-          key={item.label}
-          className="flex flex-col space-y-0.5 p-2 rounded bg-bg-surface/50 border border-border-subtle/50 min-w-0"
-        >
-          <span className="text-[10px] uppercase tracking-wider text-text-muted truncate">
-            {item.label}
-          </span>
-          <div className="flex items-baseline space-x-1.5 min-w-0 truncate">
-            <span className="font-bold text-text-primary text-xs truncate">{item.primary}</span>
-            {item.secondary && (
-              <span className="text-[10px] text-text-muted truncate">{item.secondary}</span>
+    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs font-mono select-none">
+      {items.map((item) => {
+        const IconComponent = item.iconType ? ICON_MAP[item.iconType] : null;
+
+        return (
+          <div
+            key={item.label}
+            className="flex flex-col justify-between p-3.5 sm:p-4 rounded-lg bg-bg-surface border border-border-subtle hover:border-emerald-500/30 transition-all shadow-xs space-y-2 min-w-0"
+          >
+            <div className="flex items-center justify-between text-text-muted">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
+                {item.label}
+              </span>
+              {IconComponent && <IconComponent className="w-3.5 h-3.5 text-emerald-400/80 shrink-0" />}
+            </div>
+
+            <div className="flex items-baseline space-x-1.5 min-w-0">
+              <span className="font-bold text-text-primary text-sm sm:text-base tracking-tight truncate">
+                {item.primary}
+              </span>
+              {item.secondary && (
+                <span className="text-[11px] text-text-muted truncate">{item.secondary}</span>
+              )}
+            </div>
+
+            {item.detail && (
+              <div className="text-[10px] text-text-muted/80 truncate pt-1 border-t border-border-subtle/30 font-mono">
+                {item.detail}
+              </div>
             )}
           </div>
-          {item.detail && (
-            <span className="text-[10px] text-text-muted/80 truncate pt-0.5 border-t border-border-subtle/30">
-              {item.detail}
-            </span>
-          )}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 };
@@ -118,7 +146,7 @@ export const TemporalDensityGraph: React.FC<TemporalDensityGraphProps> = ({
   const maxDateStr = maxTimestamp ? new Date(maxTimestamp).toISOString().split('T')[0] : 'N/A';
 
   return (
-    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs">
+    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs h-full min-h-[220px]">
       <div className="flex items-center justify-between min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -134,7 +162,7 @@ export const TemporalDensityGraph: React.FC<TemporalDensityGraphProps> = ({
       </div>
 
       {/* Histogram Bar Chart */}
-      <div className="h-28 sm:h-32 w-full flex items-end justify-between gap-1 pt-3 pb-1.5 px-2 bg-bg-panel/40 rounded border border-border-subtle/50">
+      <div className="h-36 sm:h-40 w-full flex items-end justify-between gap-1 pt-3 pb-1.5 px-2 bg-bg-panel/40 rounded border border-border-subtle/50">
         {buckets.length === 0 ? (
           <div className="w-full h-full flex items-center justify-center text-[11px] text-text-muted">
             No dated events available for timeline density graph.
@@ -161,7 +189,7 @@ export const TemporalDensityGraph: React.FC<TemporalDensityGraphProps> = ({
                   style={{ height: `${heightPercent}%` }}
                   className={`w-full max-w-[14px] rounded-t transition-all ${
                     isPeak
-                      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
+                      ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]'
                       : bucket.count > 0
                       ? 'bg-emerald-500/60 hover:bg-emerald-400/90'
                       : 'bg-border-subtle/30'
@@ -206,7 +234,7 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
   ];
 
   return (
-    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs">
+    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs h-full min-h-[220px]">
       <div className="flex items-center justify-between min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -220,8 +248,8 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
       </div>
 
       {/* Stacked Percentage Progress Bar */}
-      <div className="space-y-2.5">
-        <div className="h-3.5 w-full bg-bg-panel/60 rounded-full overflow-hidden flex border border-border-subtle/50 p-0.5">
+      <div className="space-y-3 flex-1 flex flex-col justify-center">
+        <div className="h-4 w-full bg-bg-panel/60 rounded-full overflow-hidden flex border border-border-subtle/50 p-0.5">
           {entries.map(([type, count], idx) => {
             const pct = (count / totalArtifactFindings) * 100;
             return (
@@ -236,16 +264,16 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
         </div>
 
         {/* Legend Pills Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
           {entries.map(([type, count], idx) => {
             const pct = Math.round((count / totalArtifactFindings) * 100);
             return (
               <div
                 key={type}
-                className="flex items-center justify-between px-2 py-1 rounded bg-bg-panel/40 border border-border-subtle/40 text-[10px]"
+                className="flex items-center justify-between px-2.5 py-1.5 rounded bg-bg-panel/40 border border-border-subtle/40 text-[10px]"
               >
                 <div className="flex items-center space-x-1.5 min-w-0 truncate">
-                  <span className={`w-1.5 h-1.5 rounded-full ${barColors[idx % barColors.length]} shrink-0`} />
+                  <span className={`w-2 h-2 rounded-full ${barColors[idx % barColors.length]} shrink-0`} />
                   <span className="font-bold text-text-primary truncate">{type}</span>
                 </div>
                 <span className="text-text-muted shrink-0 ml-1 font-mono">{count} ({pct}%)</span>
@@ -259,6 +287,86 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
       <div className="flex items-center justify-between text-[10px] text-text-muted pt-0.5">
         <span>Confidence: <strong className="text-emerald-400">{confidenceDistribution.HIGH} High Conf</strong></span>
         <span>Total: <strong className="text-text-primary">{totalFindings} Findings</strong></span>
+      </div>
+    </div>
+  );
+};
+
+interface CompletenessGaugeCardProps {
+  annotationCoveragePercentage: number;
+  temporalCoveragePercentage: number;
+  highSignificanceCount: number;
+  starredCount: number;
+  unresolvedRecommendationsCount: number;
+}
+
+export const CompletenessGaugeCard: React.FC<CompletenessGaugeCardProps> = ({
+  annotationCoveragePercentage,
+  temporalCoveragePercentage,
+  highSignificanceCount,
+  starredCount,
+  unresolvedRecommendationsCount,
+}) => {
+  return (
+    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs h-full min-h-[220px]">
+      <div className="flex items-center justify-between min-w-0">
+        <div className="flex items-center space-x-2 min-w-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+          <h3 className="text-xs font-bold uppercase tracking-wider text-text-primary truncate">
+            Analyst Intelligence &amp; Scope
+          </h3>
+        </div>
+        <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shrink-0 font-mono font-semibold">
+          Workflow Scope
+        </span>
+      </div>
+
+      <div className="space-y-3 py-1 flex-1 flex flex-col justify-center">
+        {/* Progress bar 1: Analyst Notes & Starred Coverage */}
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px]">
+            <span className="text-text-muted">Analyst Annotation Ratio</span>
+            <span className="font-bold text-emerald-400">{annotationCoveragePercentage}%</span>
+          </div>
+          <div className="h-2 w-full bg-bg-panel/60 rounded-full overflow-hidden border border-border-subtle/50">
+            <div
+              className="h-full bg-emerald-400 rounded-full transition-all"
+              style={{ width: `${Math.max(annotationCoveragePercentage, 4)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Progress bar 2: Temporal Timestamp Precision */}
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px]">
+            <span className="text-text-muted">Temporal Timestamp Precision</span>
+            <span className="font-bold text-text-primary">{temporalCoveragePercentage}%</span>
+          </div>
+          <div className="h-2 w-full bg-bg-panel/60 rounded-full overflow-hidden border border-border-subtle/50">
+            <div
+              className="h-full bg-emerald-500/80 rounded-full transition-all"
+              style={{ width: `${Math.max(temporalCoveragePercentage, 4)}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Key Indicators Row */}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="p-1.5 rounded bg-bg-panel/40 border border-border-subtle/40 flex items-center justify-between text-[10px]">
+            <span className="text-text-muted truncate">High-Sig Findings:</span>
+            <span className="font-bold text-text-primary ml-1">{highSignificanceCount}</span>
+          </div>
+          <div className="p-1.5 rounded bg-bg-panel/40 border border-border-subtle/40 flex items-center justify-between text-[10px]">
+            <span className="text-text-muted truncate">Starred Findings:</span>
+            <span className="font-bold text-emerald-400 ml-1">{starredCount}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Footer Info */}
+      <div className="flex items-center justify-between text-[10px] text-text-muted pt-0.5">
+        <span>Recommendations: <strong className="text-emerald-400">{unresolvedRecommendationsCount} Pending</strong></span>
+        <span className="text-text-muted/70">Forensic Integrity Score</span>
       </div>
     </div>
   );
