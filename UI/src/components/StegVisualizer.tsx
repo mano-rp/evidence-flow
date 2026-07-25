@@ -26,6 +26,12 @@ interface StegData {
     blue: Uint8ClampedArray;
   };
   imageBlob: Blob;
+  decodedPayload?: {
+    text: string | null;
+    score: number;
+    method: string;
+    byteLength: number;
+  } | null;
 }
 
 interface StegVisualizerProps {
@@ -55,7 +61,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
   const heatmapCanvasRef = useRef<HTMLCanvasElement>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
-  const { width, height, lsbResult, lsbPlanes } = stegData;
+  const { width, height, lsbResult, lsbPlanes, decodedPayload } = stegData;
   const verdict = lsbResult.embeddingLikelihood;
   const verdictStyle = VERDICT_STYLES[verdict] || VERDICT_STYLES.NONE;
 
@@ -143,7 +149,6 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
         </div>
       </div>
 
-      {/* ── Appended Payload Alert Banner (If EOF stego detected) ── */}
       {appendedFinding && (
         <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 flex items-start space-x-3">
           <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
@@ -156,6 +161,42 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
             <p className="text-xs text-text-primary mt-0.5 font-mono truncate">
               {appendedFinding.value}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Recovered LSB Payload Banner ── */}
+      {decodedPayload && decodedPayload.score >= 0.55 && (
+        <div className="rounded-lg border border-purple-500/50 bg-purple-500/10 p-3.5 flex items-start space-x-3 shadow-lg shadow-purple-500/10">
+          <div className="w-8 h-8 rounded-full bg-purple-500/20 border border-purple-500/40 flex items-center justify-center shrink-0">
+            <span className="text-purple-300 text-sm">🔓</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center space-x-2 mb-1">
+              <span className="font-mono text-xs font-bold text-purple-300 uppercase tracking-wider">
+                LSB Payload Recovered
+              </span>
+              <span className="font-mono text-[9px] text-purple-400 bg-purple-500/20 px-1.5 py-0.5 rounded border border-purple-500/30">
+                {decodedPayload.method}
+              </span>
+              <span className="font-mono text-[9px] text-purple-400">
+                confidence: {(decodedPayload.score * 100).toFixed(0)}%
+              </span>
+            </div>
+            {decodedPayload.text ? (
+              <div className="bg-bg-panel rounded border border-purple-500/30 px-3 py-2 mt-1">
+                <p className="font-mono text-xs text-purple-200 break-all whitespace-pre-wrap">
+                  {decodedPayload.text.substring(0, 300)}
+                  {decodedPayload.text.length > 300 && (
+                    <span className="text-purple-400"> …({decodedPayload.byteLength} bytes total)</span>
+                  )}
+                </p>
+              </div>
+            ) : (
+              <p className="text-xs text-text-muted font-mono">
+                Binary payload — {decodedPayload.byteLength} bytes extracted
+              </p>
+            )}
           </div>
         </div>
       )}

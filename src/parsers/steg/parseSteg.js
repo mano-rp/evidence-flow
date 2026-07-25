@@ -15,6 +15,7 @@
 
 import { extractMetadata } from './extractMetadata.js';
 import { analyzeLSB, extractLSBPlane } from './analyzeLSB.js';
+import { decodeLSBPayload } from './decodeLSBPayload.js';
 import { getSignificance } from '../../utils/significanceLookup.js';
 
 const IMAGE_FORMAT_LABELS = {
@@ -262,6 +263,42 @@ export async function parseSteg(buffer, fileName, fileHash, imageType) {
         // Store the original image blob URL for preview
         imageBlob: new Blob([buffer], { type: MIME_TYPES[imageType] || 'image/png' }),
       };
+      // ── Step 5: Active LSB Decode (steganography.js algorithm + variants)
+      // Tries to actually extract and decode a hidden payload from LSBs.
+      // If a readable/structured payload is recovered (score >= 0.55), this is
+      // a HIGH-confidence confirmation of steganography — much stronger than stats alone.
+      try {
+        const decodeResult = decodeLSBPayload(rgbaData, 2048);
+        if (decodeResult.score >= 0.55) {
+          // Escalate to HIGH — we actually found readable hidden data
+          lsbResult.embeddingLikelihood = 'HIGH';
+
+          result.findings.push({
+            timestamp: null,
+            artifactType: 'IMAGE_STEG',
+            field: 'LSB.RecoveredPayload',
+            value: decodeResult.payloadText
+              ? `"${decodeResult.payloadText.substring(0, 200)}" [via ${decodeResult.method}]`
+              : `Binary payload recovered (${decodeResult.payload?.length ?? 0} bytes) [via ${decodeResult.method}]`,
+            offset: 0,
+            length: decodeResult.payload?.length ?? 0,
+            significance: 'Active LSB decode successfully extracted a readable payload from the image LSB plane. This is a high-confidence confirmation of intentional steganographic data embedding.',
+            confidence: 'HIGH',
+          });
+
+          // Store decode result in _stegData for UI
+          if (result._stegData) {
+            result._stegData.decodedPayload = {
+              text: decodeResult.payloadText,
+              score: decodeResult.score,
+              method: decodeResult.method,
+              byteLength: decodeResult.payload?.length ?? 0,
+            };
+          }
+        }
+      } catch (decodeErr) {
+        // Non-fatal
+      }
 
     } catch (lsbError) {
       result.errors.push({
