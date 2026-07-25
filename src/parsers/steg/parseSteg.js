@@ -181,10 +181,17 @@ export async function parseSteg(buffer, fileName, fileHash, imageType) {
     try {
       const lsbResult = analyzeLSB(rgbaData, width, height);
 
-      // Check if AppendedData finding exists (EOF trailing payload)
-      const hasAppended = result.findings.some(f => f.field === 'AppendedData');
-      if (hasAppended) {
-        lsbResult.embeddingLikelihood = 'HIGH';
+      // Check if AppendedData finding exists (EOF trailing payload).
+      // Only auto-escalate to HIGH for clearly malicious recognized archive signatures.
+      // "Appended Raw Binary Payload" alone should NOT override LSB statistics —
+      // many camera JPEGs have minor trailing padding after EOI.
+      const appendedFinding = result.findings.find(f => f.field === 'AppendedData');
+      if (appendedFinding) {
+        const val = appendedFinding.value || '';
+        const isRecognizedArchive = val.includes('ZIP') || val.includes('7z') || val.includes('RAR');
+        if (isRecognizedArchive) {
+          lsbResult.embeddingLikelihood = 'HIGH';
+        }
       }
 
       // Overall embedding likelihood

@@ -766,11 +766,31 @@ function checkAppendedData(buffer, imageType) {
       }
     }
   } else if (imageType === 'IMAGE_JPEG') {
-    for (let i = totalSize - 2; i >= 2; i--) {
-      if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9) {
-        expectedEndOffset = i + 2;
+    // Forward-scan all JPEG markers to find the TRUE end of the main image.
+    // Backward scanning from the end finds the inner thumbnail EOI (inside EXIF APP1),
+    // which makes the rest of the real image look like "appended data" (false positive).
+    // We walk segments: skip APP1 (0xFFE1) payloads entirely to skip embedded thumbnails.
+    let pos = 2; // skip SOI 0xFFD8
+    let foundEOI = -1;
+    while (pos + 1 < totalSize) {
+      if (bytes[pos] !== 0xFF) break;
+      const marker = bytes[pos + 1];
+      if (marker === 0xD9) { // EOI
+        foundEOI = pos + 2;
         break;
       }
+      // Standalone markers (no length): SOI, EOI, RST0-RST7
+      if (marker === 0xD8 || (marker >= 0xD0 && marker <= 0xD7)) {
+        pos += 2;
+        continue;
+      }
+      if (pos + 3 >= totalSize) break;
+      const segLen = (bytes[pos + 2] << 8) | bytes[pos + 3];
+      if (segLen < 2) break;
+      pos += 2 + segLen;
+    }
+    if (foundEOI > 0) {
+      expectedEndOffset = foundEOI;
     }
   } else if (imageType === 'IMAGE_BMP') {
     if (totalSize >= 6) {
@@ -788,7 +808,9 @@ function checkAppendedData(buffer, imageType) {
     }
   }
 
-  if (expectedEndOffset > 0 && totalSize - expectedEndOffset >= 16) {
+  // Require at least 64 bytes of trailing data to avoid false positives from
+  // JPEG/JFIF padding bytes and minor encoder-specific alignment bytes.
+  if (expectedEndOffset > 0 && totalSize - expectedEndOffset >= 64) {
     const trailingSize = totalSize - expectedEndOffset;
     const trailingBytes = bytes.subarray(expectedEndOffset);
 

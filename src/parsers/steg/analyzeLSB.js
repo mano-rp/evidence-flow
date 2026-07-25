@@ -196,14 +196,16 @@ function determineEmbeddingLikelihood(channelResults, blocks = []) {
   }
   const blockAnomalyRatio = blocks.length > 0 ? highAnomalyBlocks / blocks.length : 0;
 
-  // Scoring: Requires strong statistical evidence across channels or widespread block anomalies
-  if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.25) {
+  // Scoring: Requires strong statistical evidence across channels or widespread block anomalies.
+  // Block thresholds are intentionally high to avoid false positives on large natural images
+  // (a 4MP image has ~18k blocks — even 3% is 540 blocks, easily hit by chance).
+  if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.40) {
     return 'HIGH';
   }
-  if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.10) {
+  if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.20) {
     return 'MODERATE';
   }
-  if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.03) {
+  if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.08) {
     return 'LOW';
   }
   return 'NONE';
