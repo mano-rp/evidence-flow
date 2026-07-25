@@ -336,11 +336,11 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
               <div className="divide-y divide-border-subtle/50 border-t border-b border-border-subtle">
                 {metadataFindings.length > 0 ? (
                   metadataFindings.map((f, i) => (
-                    <div key={i} className="flex items-baseline justify-between py-2 font-mono text-xs">
+                    <div key={i} className="flex items-baseline justify-between py-1.5 font-mono text-xs">
                       <span className="text-text-muted text-[11px] uppercase shrink-0 mr-3">
                         {f.field.replace('EXIF.', '')}
                       </span>
-                      <span className="text-text-primary text-right truncate font-semibold" title={String(f.value)}>
+                      <span className="text-text-primary text-right truncate font-medium" title={String(f.value)}>
                         {String(f.value)}
                       </span>
                     </div>
@@ -368,12 +368,12 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           Statistical Metrics & Spatial Heatmap Analytics (100% width)
           Uses standard EvidenceFlow theme tokens (bg-bg-surface / border-border-subtle)
           ═════════════════════════════════════════════════════════════════════ */}
-      <div className="bg-bg-surface border border-border-subtle rounded-lg overflow-hidden shadow-md w-full">
+      <div className="bg-bg-surface border border-border-subtle rounded-lg overflow-hidden shadow-xs w-full">
         {/* Permanent Section Header */}
-        <div className="px-4 py-3 flex items-center justify-between font-mono text-xs border-b border-border-subtle bg-bg-panel/40">
+        <div className="px-4 py-2.5 flex items-center justify-between font-mono text-xs border-b border-border-subtle bg-bg-panel/40">
           <div className="flex items-center space-x-2">
             <Grid3X3 className="w-4 h-4 text-emerald-400" />
-            <span className="font-semibold tracking-wide text-text-primary">
+            <span className="font-semibold tracking-wide text-text-primary uppercase">
               STATISTICAL METRICS &amp; HEATMAP ANALYTICS
             </span>
           </div>
@@ -412,11 +412,11 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
             <table className="w-full font-mono text-[11px]">
               <thead>
                 <tr className="border-b border-border-subtle bg-bg-panel/30 text-text-muted text-left">
-                  <th className="py-2 px-3 font-semibold">CHANNEL</th>
-                  <th className="py-2 px-3 text-right font-semibold">CHI-SQUARE (χ²)</th>
-                  <th className="py-2 px-3 text-right font-semibold">p-VALUE</th>
-                  <th className="py-2 px-3 text-right font-semibold">ENTROPY</th>
-                  <th className="py-2 px-3 text-right font-semibold">SEQ. RATIO</th>
+                  <th className="py-2 px-3 font-semibold uppercase">CHANNEL</th>
+                  <th className="py-2 px-3 text-right font-semibold uppercase">CHI-SQUARE (χ²)</th>
+                  <th className="py-2 px-3 text-right font-semibold uppercase">p-VALUE</th>
+                  <th className="py-2 px-3 text-right font-semibold uppercase">ENTROPY</th>
+                  <th className="py-2 px-3 text-right font-semibold uppercase">SEQ. RATIO</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle/40">
