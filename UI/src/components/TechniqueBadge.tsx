@@ -20,10 +20,11 @@ const TechniqueBadgeInner: React.FC<TechniqueBadgeProps> = ({
   if (size === 'sm') {
     return (
       <span 
-        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/25 shrink-0 select-none"
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shrink-0 select-none"
         title={tech ? `${tech.id} — ${tech.fullName} (${tech.tacticNames.join(', ')})` : techniqueId}
       >
-        <span className="font-semibold text-indigo-300">{techniqueId}</span>
+        <span className="font-semibold text-emerald-400">{techniqueId}</span>
+
         {onRemove && (
           <button
             type="button"
