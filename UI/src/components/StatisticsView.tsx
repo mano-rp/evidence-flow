@@ -28,7 +28,9 @@ import {
   SectionHeader,
   TemporalDensityGraph,
   ArtifactDistributionGraph,
+  CompletenessGaugeCard,
 } from './StatisticsPrimitives';
+
 
 
 
@@ -181,37 +183,42 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
                 primary: `${inventory.totalFiles} files`,
                 secondary: `${formatBytes(inventory.totalByteSize)}`,
                 detail: `${inventory.parsedFilesCount} parsed${inventory.failedFilesCount > 0 ? ` • ${inventory.failedFilesCount} failed` : ''}`,
+                iconType: 'file',
               },
               {
                 label: 'Findings',
                 primary: `${findings.totalFindings} findings`,
                 secondary: `${findings.confidenceDistribution.HIGH} high conf`,
                 detail: `${findings.highSignificanceCount} high sig • ${findings.confidenceDistribution.LOW} low conf`,
+                iconType: 'finding',
               },
               {
                 label: 'Timespan',
                 primary: `${formatDuration(temporal.investigationTimespanMs)}`,
                 secondary: `${Math.round(temporal.datedRatio * 100)}% dated`,
                 detail: `${temporal.datedFindingsCount} dated • ${temporal.undatedFindingsCount} undated`,
+                iconType: 'time',
               },
               {
                 label: 'ATT&CK',
                 primary: `${mitre.uniqueTechniquesCount} techniques`,
                 secondary: `${mitre.totalAttachedTechniques} tags`,
                 detail: `${Object.keys(mitre.tacticDistribution).length} tactics • ${mitre.recommendationAcceptedCount} accepted`,
+                iconType: 'mitre',
               },
               {
                 label: 'Analyst Notes',
                 primary: `${analyst.annotatedFindingsCount} notes`,
                 secondary: `${analyst.starredFindingsCount} starred`,
                 detail: `${recommendations.unresolvedRecommendationsCount} recs • ${Math.round(analyst.annotationRatio * 100)}% ratio`,
+                iconType: 'analyst',
               },
             ]}
           />
         </div>
 
-        {/* Middle Graphs: Two Forensic Visualizations */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-auto py-2">
+        {/* Middle Visualizations: Three Forensic Intelligence Suite Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 flex-1 my-2">
           <TemporalDensityGraph
             buckets={temporal.density.buckets.map((b) => ({
               label: b.label,
@@ -239,7 +246,16 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
             totalFindings={findings.totalFindings}
             confidenceDistribution={findings.confidenceDistribution}
           />
+          <CompletenessGaugeCard
+            annotationCoveragePercentage={completeness.annotationPercentage}
+            temporalCoveragePercentage={completeness.temporalCoveragePercentage}
+
+            highSignificanceCount={findings.highSignificanceCount}
+            starredCount={analyst.starredFindingsCount}
+            unresolvedRecommendationsCount={recommendations.unresolvedRecommendationsCount}
+          />
         </div>
+
 
 
         {/* Hero Bottom Scroll Prompt */}
