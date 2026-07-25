@@ -140,8 +140,8 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-bg-base font-mono select-none overflow-y-auto p-4 sm:p-6 space-y-6 text-text-primary">
-      {/* ── LEVEL 1: ORIENTATION HERO SECTION (DYNAMIC FULL VIEWPORT HEIGHT) ──────── */}
-      <div className="min-h-[calc(100vh-6.5rem)] flex flex-col justify-between space-y-4 pb-4">
+      {/* ── LEVEL 1: ORIENTATION HERO SECTION (BALANCED GRAPH LAYOUT) ──────── */}
+      <div className="space-y-4 pb-4 border-b border-border-subtle/40">
         {/* Top Header & Telemetry Grid */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
@@ -217,49 +217,53 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           />
         </div>
 
-        {/* Middle Visualizations: Three Forensic Intelligence Suite Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 flex-1 my-2">
-          <TemporalDensityGraph
-            buckets={temporal.density.buckets.map((b) => ({
-              label: b.label,
-              count: b.totalCount,
-              timestamp: b.startTimeMs,
-            }))}
-            peakBucket={
-              temporal.density.maxBucketCount > 0 && temporal.density.buckets.length > 0
-                ? (() => {
-                    const peak = temporal.density.buckets.reduce(
-                      (max, b) => (b.totalCount > max.totalCount ? b : max),
-                      temporal.density.buckets[0]
-                    );
-                    return peak && peak.totalCount > 0
-                      ? { label: peak.label, count: peak.totalCount }
-                      : null;
-                  })()
-                : null
-            }
-            minTimestamp={temporal.minTimestampMs}
-            maxTimestamp={temporal.maxTimestampMs}
-          />
-          <ArtifactDistributionGraph
-            artifactTypeDistribution={inventory.artifactTypeCounts}
-            totalFindings={findings.totalFindings}
-            confidenceDistribution={findings.confidenceDistribution}
-          />
-          <CompletenessGaugeCard
-            annotationCoveragePercentage={completeness.annotationPercentage}
-            temporalCoveragePercentage={completeness.temporalCoveragePercentage}
+        {/* Visualizations Stack: Top Full Width Timeline Histogram + Bottom 50/50 Split */}
+        <div className="space-y-4 pt-1">
+          {/* 1. Full-Width Timeline Density Histogram */}
+          <div className="w-full">
+            <TemporalDensityGraph
+              buckets={temporal.density.buckets.map((b) => ({
+                label: b.label,
+                count: b.totalCount,
+                timestamp: b.startTimeMs,
+              }))}
+              peakBucket={
+                temporal.density.maxBucketCount > 0 && temporal.density.buckets.length > 0
+                  ? (() => {
+                      const peak = temporal.density.buckets.reduce(
+                        (max, b) => (b.totalCount > max.totalCount ? b : max),
+                        temporal.density.buckets[0]
+                      );
+                      return peak && peak.totalCount > 0
+                        ? { label: peak.label, count: peak.totalCount }
+                        : null;
+                    })()
+                  : null
+              }
+              minTimestamp={temporal.minTimestampMs}
+              maxTimestamp={temporal.maxTimestampMs}
+            />
+          </div>
 
-            highSignificanceCount={findings.highSignificanceCount}
-            starredCount={analyst.starredFindingsCount}
-            unresolvedRecommendationsCount={recommendations.unresolvedRecommendationsCount}
-          />
+          {/* 2. Bottom 50/50 Split: Artifact Breakdown & Analyst Scope */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ArtifactDistributionGraph
+              artifactTypeDistribution={inventory.artifactTypeCounts}
+              totalFindings={findings.totalFindings}
+              confidenceDistribution={findings.confidenceDistribution}
+            />
+            <CompletenessGaugeCard
+              annotationCoveragePercentage={completeness.annotationPercentage}
+              temporalCoveragePercentage={completeness.temporalCoveragePercentage}
+              highSignificanceCount={findings.highSignificanceCount}
+              starredCount={analyst.starredFindingsCount}
+              unresolvedRecommendationsCount={recommendations.unresolvedRecommendationsCount}
+            />
+          </div>
         </div>
 
-
-
-        {/* Hero Bottom Scroll Prompt */}
-        <div className="flex items-center justify-between text-[11px] font-mono text-text-muted pt-2 border-t border-border-subtle/40 select-none">
+        {/* Section Footer Scroll Cue */}
+        <div className="flex items-center justify-between text-[11px] font-mono text-text-muted pt-1 select-none">
           <div className="flex items-center space-x-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span className="uppercase tracking-widest text-[10px] text-text-muted">Forensic Telemetry Active</span>
@@ -270,6 +274,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           </div>
         </div>
       </div>
+
 
 
 
