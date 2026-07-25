@@ -630,15 +630,52 @@ The Statistics & Forensic Reporting milestone is fully integrated across all Evi
 
 ---
 
-## 36. Statistics View Visual & UX Refinement Architecture
+---
 
-### Visual System & UX Enhancements (`StatisticsView.tsx`)
-1. **Restrained Emerald Theme:** Aligned Statistics View header, derivation badges, executive summary cards, and action buttons with EvidenceFlow's signature emerald (`emerald-500` / `emerald-400` / `emerald-600`) terminal identity. Reserved secondary semantic colors (`amber-400`, `rose-400`, `purple-400`) exclusively for priority tiers, warnings, and confidence levels.
-2. **Report Entry-Point Refinement:** Removed the decorative icon adjacent to the "Generate Forensic Report" header action button while preserving full button functionality and configuration modal triggering.
-3. **Collapsible Analytical Sections:**
-   - **Prioritized High-Signal Findings Attention Queue:** Implemented expandable/collapsible toggle control with a summary badge (`X Prioritized Findings`).
-   - **Deterministic Cross-Artifact Context & Correlations:** Implemented expandable/collapsible toggle control with a summary badge (`Y Correlations`).
-4. **Preserved Inspector Synchronization:** All finding selection handlers, Inspector drawer focus triggers (`onSelectFinding`, `onFocusInspector`), and MITRE recommendation accept/detach actions remain fully active and synchronized across collapsed/expanded section states.
+## 37. Phase 1 Persistent Investigation Layer Architecture
+
+### Architectural Overview
+Phase 1 introduces an investigation/case management layer above the existing EvidenceFlow workbench while leaving working forensic parsers, Raw/Timeline/Density/Stats views, Analyst Inspector, MITRE ATT&CK associations, and report generation systems fully intact.
+
+### Component & Data Hierarchy
+```
+HOME SCREEN (No active case selected)
+  ├── New Case Modal (creates persistent IndexedDB Case -> Workspace)
+  ├── Temporary Investigation Action (opens in-memory Workbench)
+  └── Recent Cases List (lists local IndexedDB cases with quick resume & delete)
+        ↓
+CASE WORKSPACE (Active case or temporary investigation open)
+  ├── Case Navigation Header (Home button, Case badge, View switcher, Save as Case action)
+  ├── Collapsible Case Context Panel (Left sidebar: Case metadata, metrics, evidence list, settings)
+  └── Existing Workbench
+        ├── Top/Bottom Evidence Queue (Active evidence selection for analysis)
+        ├── Multi-View Workspace (Raw, Timeline, Activity Density, Statistics, Steganography)
+        ├── Analyst Inspector & Notes Drawer (Notes & MITRE ATT&CK tagging)
+        └── Report Generation System (Config, Preview, Multi-format Exporter)
+```
+
+### Case Domain Model (`EFCase`)
+- **Versioned Domain Schema (`schemaVersion: 1`)**: Standardized serializable model used by in-memory state, IndexedDB storage, and future `.evow` file bundles.
+- **Model Structure**:
+  - `metadata`: `id`, `name`, `status` ('active' | 'archived' | 'completed' | 'draft'), `createdAt`, `updatedAt`, `investigator`, `description`, `tags`.
+  - `evidence`: File metadata inventory (`id`, `fileName`, `fileSize`, `fileType`, `fileHash`, `addedAt`, `isSteg`).
+  - `findingsData`: Parsed forensic artifacts (`artifacts`, `stegArtifacts`, `selectedHashes`, `selectedStegHash`).
+  - `analystNotes`: Notes, stars, and attached ATT&CK technique IDs per finding (`Record<string, AnalystFindingMetadata>`).
+  - `mitreAssociations`: Attached & recommended MITRE ATT&CK technique mappings.
+  - `reportConfig`: Optional saved report configuration.
+  - `isTemporary`: Flag distinguishing in-memory temporary investigations from persistent cases.
+
+### Browser-Native Local Persistence Layer (`caseRepository.ts` & `caseService.ts`)
+- **IndexedDB Database (`EvidenceFlowCasesDB`, store `cases`)**:
+  - `createCase(params)`: Initializes a new persistent case in IndexedDB.
+  - `saveCase(efCase)`: Saves/updates serializable case data in IndexedDB.
+  - `loadCase(id)`: Retrieves serializable case data by ID.
+  - `listRecentCases()`: Retrieves sorted recent case headers (sorted by `updatedAt` desc).
+  - `deleteCase(id)`: Removes case record from IndexedDB.
+- **Temporary Investigation Handling**:
+  - Operates exclusively in memory.
+  - Features explicit "Save as Case" workflow which converts in-memory state into a persistent IndexedDB Case without losing evidence, findings, analyst notes, or ATT&CK associations.
+
 
 
 
