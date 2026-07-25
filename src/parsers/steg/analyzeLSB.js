@@ -161,14 +161,18 @@ function extractChannel(rgba, channelIndex) {
  *   SECONDARY — natural images already have high LSB entropy (~0.99+) and
  *   sequential ratios near 50%, so these alone cannot flag steg.
  *
- *   We use a "histogram coverage" gate: chi-square is only meaningful when
- *   the histogram has enough occupied value pairs (>= 64 out of 128 pairs).
- *   Sparse histograms (e.g., flat-color images) produce unreliable chi-square.
+ *   KEY CALIBRATION: JPEG vs PNG/GIF/BMP require DIFFERENT thresholds.
+ *   JPEG Canvas decoding is LOSSY — quantization noise itself randomizes LSBs,
+ *   causing natural JPEGs to exhibit partially-equalized pair distributions.
+ *   PNG/BMP/GIF Canvas decoding is LOSSLESS — natural images have correlated,
+ *   non-random LSBs, so steganographic modification is clearly distinguishable.
  *
  * @param {Object[]} channelResults - array of per-channel analysis results
+ * @param {Array}    blocks         - block heatmap array
+ * @param {boolean}  isLossyFormat  - true for JPEG (strict thresholds), false for PNG/BMP/GIF (lenient)
  * @returns {'NONE' | 'LOW' | 'MODERATE' | 'HIGH'}
  */
-function determineEmbeddingLikelihood(channelResults, blocks = []) {
+function determineEmbeddingLikelihood(channelResults, blocks = [], isLossyFormat = false) {
   let chiSquareFlags = 0;      // Primary: equalized pair distributions
   let secondaryFlags = 0;      // Weak: entropy + sequential combined
 
@@ -196,17 +200,30 @@ function determineEmbeddingLikelihood(channelResults, blocks = []) {
   }
   const blockAnomalyRatio = blocks.length > 0 ? highAnomalyBlocks / blocks.length : 0;
 
-  // Scoring: Requires strong statistical evidence across channels or widespread block anomalies.
-  // Block thresholds are intentionally high to avoid false positives on large natural images
-  // (a 4MP image has ~18k blocks — even 3% is 540 blocks, easily hit by chance).
-  if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.40) {
-    return 'HIGH';
-  }
-  if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.20) {
-    return 'MODERATE';
-  }
-  if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.08) {
-    return 'LOW';
+  if (isLossyFormat) {
+    // ── JPEG (lossy): stricter block thresholds to suppress quantization noise false positives.
+    // JPEG LSBs are partially randomized by the decode itself, so we need a larger signal.
+    if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.40) {
+      return 'HIGH';
+    }
+    if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.20) {
+      return 'MODERATE';
+    }
+    if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.08) {
+      return 'LOW';
+    }
+  } else {
+    // ── PNG / BMP / GIF (lossless): original sensitive thresholds.
+    // Lossless Canvas decode preserves true LSBs — steganographic randomization is clearly visible.
+    if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.25) {
+      return 'HIGH';
+    }
+    if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.10) {
+      return 'MODERATE';
+    }
+    if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.03) {
+      return 'LOW';
+    }
   }
   return 'NONE';
 }
@@ -261,12 +278,13 @@ function blockAnalysis(rgba, width, height, blockSize = 32) {
 /**
  * Main LSB analysis entry point.
  *
- * @param {Uint8ClampedArray} rgbaData - RGBA pixel data from canvas getImageData
- * @param {number} width - image width in pixels
- * @param {number} height - image height in pixels
+ * @param {Uint8ClampedArray} rgbaData   - RGBA pixel data from canvas getImageData
+ * @param {number}            width      - image width in pixels
+ * @param {number}            height     - image height in pixels
+ * @param {boolean}           isLossyFormat - true for JPEG (strict thresholds), false for PNG/BMP/GIF
  * @returns {{ channels: Object[], embeddingLikelihood: string, blockAnalysis: Object }}
  */
-export function analyzeLSB(rgbaData, width, height) {
+export function analyzeLSB(rgbaData, width, height, isLossyFormat = false) {
   const channelNames = ['Red', 'Green', 'Blue'];
   const channelResults = [];
 
@@ -285,7 +303,7 @@ export function analyzeLSB(rgbaData, width, height) {
   }
 
   const blocks = blockAnalysis(rgbaData, width, height, 32);
-  const embeddingLikelihood = determineEmbeddingLikelihood(channelResults, blocks.blocks);
+  const embeddingLikelihood = determineEmbeddingLikelihood(channelResults, blocks.blocks, isLossyFormat);
   const heatmap = blockAnalysis(rgbaData, width, height);
 
   return {

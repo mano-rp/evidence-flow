@@ -179,7 +179,7 @@ export async function parseSteg(buffer, fileName, fileHash, imageType) {
     }
 
     try {
-      const lsbResult = analyzeLSB(rgbaData, width, height);
+      const lsbResult = analyzeLSB(rgbaData, width, height, imageType === 'IMAGE_JPEG');
 
       // Check if AppendedData finding exists (EOF trailing payload).
       // Only auto-escalate to HIGH for clearly malicious recognized archive signatures.
