@@ -176,10 +176,13 @@ function determineEmbeddingLikelihood(channelResults, blocks = [], isLossyFormat
   let chiSquareFlags = 0;      // Primary: equalized pair distributions
   let secondaryFlags = 0;      // Weak: entropy + sequential combined
 
+  // Chi-square threshold differs by format:
+  // - Lossless (PNG/BMP/GIF): 0.70 — even partial steg (short messages) produces moderate equalization.
+  // - Lossy (JPEG): 0.85 — quantization already partially equalizes pairs, need strong signal.
+  const chiSqThreshold = isLossyFormat ? 0.85 : 0.70;
+
   for (const ch of channelResults) {
-    // Chi-square: High p-value (> 0.85) means pair frequencies are strongly equalized,
-    // which is the mathematical hallmark of LSB steganography embedding.
-    if (ch.chiSquare.degreesOfFreedom >= 16 && ch.chiSquare.pValue > 0.85) {
+    if (ch.chiSquare.degreesOfFreedom >= 16 && ch.chiSquare.pValue > chiSqThreshold) {
       chiSquareFlags++;
     }
 
@@ -191,18 +194,20 @@ function determineEmbeddingLikelihood(channelResults, blocks = [], isLossyFormat
     }
   }
 
-  // Check localized block anomalies (catch partial LSB payloads embedded in specific regions)
+  // Check localized block anomalies (catch partial LSB payloads embedded in specific regions).
+  // Block score gate is lower for lossless formats: natural PNGs don't produce false block anomalies,
+  // so a less strict threshold safely catches even sparsely-embedded steg.
+  const blockScoreGate = isLossyFormat ? 0.85 : 0.65;
   let highAnomalyBlocks = 0;
   if (blocks.length > 0) {
     for (const b of blocks) {
-      if (b.score > 0.80) highAnomalyBlocks++;
+      if (b.score > blockScoreGate) highAnomalyBlocks++;
     }
   }
   const blockAnomalyRatio = blocks.length > 0 ? highAnomalyBlocks / blocks.length : 0;
 
   if (isLossyFormat) {
     // ── JPEG (lossy): stricter block thresholds to suppress quantization noise false positives.
-    // JPEG LSBs are partially randomized by the decode itself, so we need a larger signal.
     if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.40) {
       return 'HIGH';
     }
@@ -213,15 +218,14 @@ function determineEmbeddingLikelihood(channelResults, blocks = [], isLossyFormat
       return 'LOW';
     }
   } else {
-    // ── PNG / BMP / GIF (lossless): original sensitive thresholds.
-    // Lossless Canvas decode preserves true LSBs — steganographic randomization is clearly visible.
-    if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.25) {
+    // ── PNG / BMP / GIF (lossless): sensitive thresholds since Canvas decode is lossless.
+    if (chiSquareFlags >= 3 || (chiSquareFlags >= 2 && secondaryFlags >= 1) || blockAnomalyRatio > 0.20) {
       return 'HIGH';
     }
-    if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.10) {
+    if (chiSquareFlags >= 2 || (chiSquareFlags >= 1 && secondaryFlags >= 2) || blockAnomalyRatio > 0.07) {
       return 'MODERATE';
     }
-    if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.03) {
+    if (chiSquareFlags >= 1 || secondaryFlags >= 2 || blockAnomalyRatio > 0.02) {
       return 'LOW';
     }
   }
@@ -250,12 +254,15 @@ function blockAnalysis(rgba, width, height, blockSize = 32) {
       const endX = Math.min(startX + blockSize, width);
       const endY = Math.min(startY + blockSize, height);
 
-      // Collect pixel values for this block (R channel for simplicity)
+      // Collect pixel values for this block — AVERAGE of R+G+B channels
+      // (using only R misses steg embedded in G or B channels)
       const blockPixels = [];
       for (let y = startY; y < endY; y++) {
         for (let x = startX; x < endX; x++) {
           const idx = (y * width + x) * 4;
-          blockPixels.push(rgba[idx]); // R channel
+          // Average the three channels to catch steg in any channel
+          const avg = Math.round((rgba[idx] + rgba[idx + 1] + rgba[idx + 2]) / 3);
+          blockPixels.push(avg);
         }
       }
 
