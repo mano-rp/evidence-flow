@@ -44,8 +44,8 @@ interface StegVisualizerProps {
 
 const VERDICT_CONFIG: Record<string, { bg: string; border: string; text: string; dotBg: string; pulseBg: string }> = {
   NONE:     { bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', text: 'text-emerald-400', dotBg: 'bg-emerald-500', pulseBg: 'bg-emerald-400' },
-  LOW:      { bg: 'bg-amber-500/10',   border: 'border-amber-500/20',   text: 'text-amber-400',   dotBg: 'bg-amber-500',   pulseBg: 'bg-amber-400' },
-  MODERATE: { bg: 'bg-orange-500/10',  border: 'border-orange-500/20',  text: 'text-orange-400',  dotBg: 'bg-orange-500',  pulseBg: 'bg-orange-400' },
+  LOW:      { bg: 'bg-slate-800/40',   border: 'border-slate-700/50',   text: 'text-slate-300',   dotBg: 'bg-slate-400',   pulseBg: 'bg-slate-400' },
+  MODERATE: { bg: 'bg-rose-500/10',    border: 'border-rose-500/20',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
   HIGH:     { bg: 'bg-rose-500/10',    border: 'border-rose-500/20',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
 };
 
@@ -129,21 +129,21 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
   };
 
   return (
-    <div className="w-full space-y-4 animate-fade-in font-sans text-gray-200">
+    <div className="w-full font-sans text-gray-200 animate-fade-in">
       {/* ═════════════════════════════════════════════════════════════════════
-          ASYMMETRIC 2-PANE IDE/FORENSIC LAYOUT
-          Left Pane: dominant Visual Canvas & Analytics (~65% / 7 cols)
-          Right Pane: Unified Forensic Inspector Panel (~35% / 5 cols)
+          ASYMMETRIC 2-PANE IDE / FORENSIC INSPECTOR LAYOUT
+          Equal Height Stretch: items-stretch guarantees left & right columns
+          always match bottom alignment perfectly.
           ═════════════════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         
-        {/* ── LEFT PANE: Dominant Visual Canvas & Metrics (7 Cols) ── */}
-        <div className="lg:col-span-7 space-y-4">
+        {/* ── LEFT COLUMN: Dominant Visual Canvas & Analytics (~65% / 7 cols) ── */}
+        <div className="lg:col-span-7 flex flex-col space-y-4">
           
           {/* Main Visual Canvas Card */}
-          <div className="bg-[#0e1117] border border-white/5 rounded-xl overflow-hidden shadow-2xl flex flex-col">
+          <div className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden shadow-2xl flex flex-col flex-1">
             {/* Control Bar Header */}
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5 bg-[#0b0e12]/60">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5 bg-[#080a0e]/70">
               <div className="flex items-center space-x-1.5 font-mono text-[11px]">
                 <button
                   onClick={() => setActiveTab('original')}
@@ -170,7 +170,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
 
               {/* Channel Selector Pill */}
               {activeTab === 'lsb' && (
-                <div className="flex items-center bg-[#07090e] p-0.5 rounded-lg border border-white/5 space-x-0.5">
+                <div className="flex items-center bg-[#080a0e] p-0.5 rounded-lg border border-white/5 space-x-0.5">
                   {(['all', 'red', 'green', 'blue'] as const).map(ch => (
                     <button
                       key={ch}
@@ -192,13 +192,13 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
             </div>
 
             {/* Canvas Display Viewport */}
-            <div className="relative p-4 flex items-center justify-center bg-[#07090e] min-h-[380px] max-h-[500px]">
+            <div className="relative p-4 flex items-center justify-center bg-[#080a0e] flex-1 min-h-[360px]">
               {activeTab === 'original' ? (
                 imageUrl ? (
                   <img
                     src={imageUrl}
                     alt="Original Artifact"
-                    className="max-w-full max-h-[460px] object-contain rounded-md shadow-lg"
+                    className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
                   />
                 ) : (
                   <span className="text-xs text-gray-500 font-mono">Image stream unreadable</span>
@@ -206,7 +206,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
               ) : (
                 <canvas
                   ref={lsbCanvasRef}
-                  className="max-w-full max-h-[460px] object-contain rounded-md shadow-lg"
+                  className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
                   style={{ imageRendering: 'pixelated' }}
                 />
               )}
@@ -214,8 +214,8 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           </div>
 
           {/* Collapsible Advanced Analytics Panel */}
-          <details className="bg-[#0e1117] border border-white/5 rounded-xl overflow-hidden group shadow-xl">
-            <summary className="px-4 py-3 flex items-center justify-between cursor-pointer select-none font-mono text-xs text-gray-400 hover:text-gray-200 bg-[#0b0e12]/40 transition-colors">
+          <details className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden group shadow-xl shrink-0">
+            <summary className="px-4 py-3 flex items-center justify-between cursor-pointer select-none font-mono text-xs text-gray-400 hover:text-gray-200 bg-[#080a0e]/40 transition-colors">
               <div className="flex items-center space-x-2">
                 <Grid3X3 className="w-4 h-4 text-emerald-400" />
                 <span className="font-semibold tracking-wide">STATISTICAL METRICS &amp; HEATMAP ANALYTICS</span>
@@ -223,9 +223,9 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
               <ChevronDown className="w-4 h-4 text-gray-500 group-open:rotate-180 transition-transform" />
             </summary>
 
-            <div className="p-4 space-y-4 border-t border-white/5 bg-[#0b0e12]/20">
+            <div className="p-4 space-y-4 border-t border-white/5 bg-[#080a0e]/20">
               {/* Block Anomaly Heatmap Section */}
-              <div className="bg-[#07090e] border border-white/5 rounded-lg p-3 space-y-3">
+              <div className="bg-[#080a0e] border border-white/5 rounded-lg p-3 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[11px] text-gray-400 font-medium tracking-wide">
                     CHI-SQUARE SPATIAL ANOMALY HEATMAP
@@ -286,146 +286,153 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           </details>
         </div>
 
-        {/* ── RIGHT PANE: Unified Forensic Inspector Panel (5 Cols) ── */}
-        <div className="lg:col-span-5 bg-[#0e1117] border border-white/5 rounded-xl p-5 space-y-5 shadow-2xl flex flex-col">
+        {/* ── RIGHT COLUMN: Unified Forensic Inspector Sidebar Panel (~35% / 5 cols) ── */}
+        <div className="lg:col-span-5 bg-[#0d1117] border border-white/5 rounded-xl p-5 shadow-2xl flex flex-col justify-between space-y-4">
           
-          {/* Header & Status Indicator */}
-          <div className="flex items-center justify-between pb-3 border-b border-white/5">
-            <div className="flex items-center space-x-2">
-              <Shield className="w-4 h-4 text-emerald-400" />
-              <span className="font-mono text-xs tracking-wider uppercase font-semibold text-gray-300">
-                FORENSIC INSPECTOR
-              </span>
-            </div>
-            <span className="font-mono text-[10px] text-gray-500">
-              {width}×{height} ({((width * height) / 1e6).toFixed(1)} MP)
-            </span>
-          </div>
-
-          {/* Section 1: Detection Alert & Confidence Badge */}
-          <div className={`p-4 rounded-lg border ${verdictCfg.border} ${verdictCfg.bg} space-y-2 relative overflow-hidden`}>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2.5">
-                {/* Minimalist Animated Pulse Indicator */}
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${verdictCfg.pulseBg} opacity-75`} />
-                  <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${verdictCfg.dotBg}`} />
-                </span>
-                <span className={`font-mono text-xs font-bold uppercase tracking-widest ${verdictCfg.text}`}>
-                  {verdict} LIKELIHOOD
+          <div className="space-y-4">
+            {/* Header & Status Indicator */}
+            <div className="flex items-center justify-between pb-3 border-b border-white/5">
+              <div className="flex items-center space-x-2">
+                <Shield className="w-4 h-4 text-emerald-400" />
+                <span className="font-mono text-xs tracking-wider uppercase font-semibold text-gray-300">
+                  FORENSIC INSPECTOR
                 </span>
               </div>
-              <span className="font-mono text-[9px] uppercase px-2 py-0.5 rounded bg-black/40 text-gray-400 border border-white/5">
-                Steg Analysis
+              <span className="font-mono text-[10px] text-gray-500">
+                {width}×{height} ({((width * height) / 1e6).toFixed(1)} MP)
               </span>
             </div>
-            <p className="text-xs text-gray-400 font-sans leading-relaxed">
-              {VERDICT_LABELS[verdict]}
-            </p>
-          </div>
 
-          {/* Section 2: Recovered Payload Terminal (If decoded text/bytes exist) */}
-          {hasPayload && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <div className="flex items-center space-x-1.5 text-emerald-400 font-semibold">
-                  <Terminal className="w-3.5 h-3.5" />
-                  <span className="tracking-wide">RECOVERED LSB PAYLOAD</span>
-                </div>
-                {decodedPayload?.text && (
-                  <button
-                    onClick={handleCopyPayload}
-                    className="flex items-center space-x-1 text-[10px] text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 px-2 py-0.5 rounded border border-white/10 transition-all cursor-pointer"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-400" />
-                        <span className="text-emerald-400">COPIED</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>COPY</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-
-              {/* Dark Snippet Terminal Container */}
-              <div className="bg-[#07090e] border border-white/10 rounded-lg p-3 space-y-2">
-                <div className="flex items-center justify-between text-[10px] font-mono text-gray-500 pb-1.5 border-b border-white/5">
-                  <span className="text-emerald-400/80 font-medium">
-                    {decodedPayload!.method}
+            {/* Section 1: Refined Detection Alert & Confidence Badge */}
+            <div className={`p-3 rounded-lg border ${verdictCfg.border} ${verdictCfg.bg} space-y-1 relative overflow-hidden`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  {/* Minimalist Animated Pulse Dot Indicator */}
+                  <span className="relative flex h-2 w-2">
+                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${verdictCfg.pulseBg} opacity-75`} />
+                    <span className={`relative inline-flex rounded-full h-2 w-2 ${verdictCfg.dotBg}`} />
                   </span>
-                  <span>{(decodedPayload!.score * 100).toFixed(0)}% confidence</span>
+                  <span className={`font-mono text-xs font-bold uppercase tracking-widest ${verdictCfg.text}`}>
+                    {verdict} LIKELIHOOD
+                  </span>
                 </div>
-
-                {decodedPayload!.text ? (
-                  <pre className="font-mono text-xs text-emerald-400 leading-relaxed break-all whitespace-pre-wrap select-all font-normal">
-                    {decodedPayload!.text}
-                  </pre>
-                ) : (
-                  <p className="font-mono text-xs text-gray-400 italic">
-                    [Binary payload — {decodedPayload!.byteLength} bytes recovered]
-                  </p>
-                )}
+                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-black/40 text-gray-400 border border-white/5">
+                  Steg Analysis
+                </span>
               </div>
-            </div>
-          )}
-
-          {/* Section 3: Appended Overlay Warning (If EOF data found) */}
-          {appendedFinding && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg space-y-1">
-              <div className="flex items-center space-x-2 text-rose-400 text-xs font-mono font-bold">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                <span>EOF OVERLAY / APPENDED DATA</span>
-              </div>
-              <p className="font-mono text-xs text-gray-300 break-all">
-                {appendedFinding.value}
+              <p className="text-[11px] text-gray-400 font-mono leading-relaxed">
+                {VERDICT_LABELS[verdict]}
               </p>
             </div>
-          )}
 
-          {/* Section 4: Forensic Metadata List (Divided by subtle horizontal borders) */}
-          <div className="space-y-3 pt-2">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-semibold tracking-wider text-gray-400 uppercase">
-                FORENSIC METADATA
-              </span>
-              {hasGPS && (
-                <a
-                  href={`https://www.google.com/maps?q=${gpsLat.value},${gpsLon.value}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center space-x-1 text-[10px] font-mono uppercase bg-sky-500/10 text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 px-2 py-0.5 rounded transition-all"
-                >
-                  <MapPin className="w-3 h-3" />
-                  <span>View on Map</span>
-                  <ExternalLink className="w-2.5 h-2.5 opacity-60" />
-                </a>
-              )}
-            </div>
-
-            <div className="divide-y divide-white/5 border-t border-b border-white/5">
-              {metadataFindings.length > 0 ? (
-                metadataFindings.map((f, i) => (
-                  <div key={i} className="flex items-baseline justify-between py-2 font-mono text-xs">
-                    <span className="text-gray-400 text-[11px] uppercase shrink-0 mr-3">
-                      {f.field.replace('EXIF.', '')}
-                    </span>
-                    <span className="text-gray-200 text-right truncate font-semibold" title={String(f.value)}>
-                      {String(f.value)}
-                    </span>
+            {/* Section 2: Clean Payload & Terminal Container */}
+            {hasPayload && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <div className="flex items-center space-x-1.5 text-emerald-400 font-semibold">
+                    <Terminal className="w-3.5 h-3.5" />
+                    <span className="tracking-wide text-[11px]">RECOVERED LSB PAYLOAD</span>
                   </div>
-                ))
-              ) : (
-                <div className="py-6 text-center space-y-1">
-                  <Camera className="w-5 h-5 text-gray-600 mx-auto" />
-                  <p className="text-xs text-gray-500 font-mono">No EXIF metadata embedded</p>
+                  {decodedPayload?.text && (
+                    <button
+                      onClick={handleCopyPayload}
+                      className="flex items-center space-x-1 text-[10px] text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 px-2 py-0.5 rounded border border-white/10 transition-all cursor-pointer"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          <span className="text-emerald-400">COPIED</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>COPY</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
-              )}
+
+                {/* Clean Snippet Terminal Container */}
+                <div className="bg-[#080a0e] border border-emerald-500/20 rounded-lg p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-gray-500 pb-1.5 border-b border-white/5">
+                    <span className="text-emerald-400/80 font-medium">
+                      {decodedPayload!.method}
+                    </span>
+                    <span>{(decodedPayload!.score * 100).toFixed(0)}% confidence</span>
+                  </div>
+
+                  {decodedPayload!.text ? (
+                    <pre className="font-mono text-xs text-emerald-400 leading-relaxed break-all whitespace-pre-wrap select-all font-normal">
+                      {decodedPayload!.text}
+                    </pre>
+                  ) : (
+                    <p className="font-mono text-xs text-gray-400 italic">
+                      [Binary payload — {decodedPayload!.byteLength} bytes recovered]
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Section 3: Appended Overlay Warning (If EOF data found) */}
+            {appendedFinding && (
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg space-y-1">
+                <div className="flex items-center space-x-2 text-rose-400 text-xs font-mono font-bold">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>EOF OVERLAY / APPENDED DATA</span>
+                </div>
+                <p className="font-mono text-xs text-gray-300 break-all">
+                  {appendedFinding.value}
+                </p>
+              </div>
+            )}
+
+            {/* Section 4: Forensic Metadata List (Divided by subtle horizontal borders) */}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
+                  FORENSIC METADATA
+                </span>
+                {hasGPS && (
+                  <a
+                    href={`https://www.google.com/maps?q=${gpsLat.value},${gpsLon.value}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center space-x-1 text-[10px] font-mono uppercase bg-sky-500/10 text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 px-2 py-0.5 rounded transition-all"
+                  >
+                    <MapPin className="w-3 h-3" />
+                    <span>View on Map</span>
+                    <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+                  </a>
+                )}
+              </div>
+
+              <div className="divide-y divide-white/5 border-t border-b border-white/5">
+                {metadataFindings.length > 0 ? (
+                  metadataFindings.map((f, i) => (
+                    <div key={i} className="flex items-baseline justify-between py-2 font-mono text-xs">
+                      <span className="text-gray-400 text-[11px] uppercase shrink-0 mr-3">
+                        {f.field.replace('EXIF.', '')}
+                      </span>
+                      <span className="text-gray-200 text-right truncate font-semibold" title={String(f.value)}>
+                        {String(f.value)}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="py-6 text-center space-y-1">
+                    <Camera className="w-5 h-5 text-gray-600 mx-auto" />
+                    <p className="text-xs text-gray-500 font-mono">No EXIF metadata embedded</p>
+                  </div>
+                )}
+              </div>
             </div>
+          </div>
+
+          {/* Footer note */}
+          <div className="pt-2 text-center border-t border-white/5">
+            <span className="font-mono text-[10px] text-gray-600">EVIDENCEFLOW DFIR PARSER ENGINE v2.4</span>
           </div>
 
         </div>
