@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import {
   Shield, Eye, Grid3X3, MapPin, Camera, AlertTriangle,
-  ChevronDown, Copy, Check, Terminal, ExternalLink
+  Copy, Check, Terminal, ExternalLink
 } from 'lucide-react';
 
 interface StegData {
@@ -364,19 +364,24 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
       </div>
 
       {/* ═════════════════════════════════════════════════════════════════════
-          BOTTOM SECTION: FULL WIDTH SPAN
-          Collapsible Advanced Analytics & Heatmap Panel (spans 100% width)
+          BOTTOM SECTION: FULL-WIDTH PERMANENTLY EXPANDED CARD
+          Statistical Metrics & Spatial Heatmap Analytics (100% width)
           ═════════════════════════════════════════════════════════════════════ */}
-      <details className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden group shadow-xl w-full">
-        <summary className="px-4 py-3 flex items-center justify-between cursor-pointer select-none font-mono text-xs text-gray-400 hover:text-gray-200 bg-[#080a0e]/40 transition-colors">
+      <div className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden shadow-xl w-full">
+        {/* Permanent Section Header */}
+        <div className="px-4 py-3 flex items-center justify-between font-mono text-xs border-b border-white/5 bg-[#080a0e]/60">
           <div className="flex items-center space-x-2">
             <Grid3X3 className="w-4 h-4 text-emerald-400" />
-            <span className="font-semibold tracking-wide">STATISTICAL METRICS &amp; HEATMAP ANALYTICS</span>
+            <span className="font-semibold tracking-wide text-gray-300">
+              STATISTICAL METRICS &amp; HEATMAP ANALYTICS
+            </span>
           </div>
-          <ChevronDown className="w-4 h-4 text-gray-500 group-open:rotate-180 transition-transform" />
-        </summary>
+          <span className="text-[10px] text-gray-500 uppercase">
+            Chi-Square Pair Distribution &amp; Shannon Entropy
+          </span>
+        </div>
 
-        <div className="p-4 space-y-4 border-t border-white/5 bg-[#080a0e]/20">
+        <div className="p-4 space-y-4 bg-[#080a0e]/20">
           {/* Block Anomaly Heatmap Section */}
           <div className="bg-[#080a0e] border border-white/5 rounded-lg p-3 space-y-3">
             <div className="flex items-center justify-between">
@@ -436,7 +441,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
             </table>
           </div>
         </div>
-      </details>
+      </div>
 
     </div>
   );
