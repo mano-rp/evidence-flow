@@ -105,11 +105,31 @@ const SIGNIFICANCE_MAP = {
     'A mismatch between this hash and the current path indicates the file was moved ' +
     'or renamed after prefetch was created, a common anti-forensics indicator.',
 
-  'REGISTRY.KeyLastWriteTime': '',
-  'REGISTRY.KeyName': '',
-  'REGISTRY.ValueName': '',
-  'REGISTRY.ValueData': '',
-  'REGISTRY.ValueType': '',
+  'REGISTRY.HiveName':
+    'Embedded hive name from REGF header — identifies the Windows registry hive ' +
+    'type (e.g. NTUSER.DAT, SYSTEM, SOFTWARE, SAM, SECURITY).',
+
+  'REGISTRY.KeyLastWriteTime':
+    'Timestamp when the registry key was last modified — equivalent to file modification time. ' +
+    'Critical for timeline analysis, establishing when persistence keys, installed applications, ' +
+    'or system settings were modified.',
+
+  'REGISTRY.KeyName':
+    'Full path of the registry key — identifies the configuration location, ' +
+    'system subsystem, or persistence mechanism (e.g. Run/RunOnce keys, Services, USBSTOR).',
+
+  'REGISTRY.ValueName':
+    'Name of the registry value entry — identifies specific settings, ' +
+    'executable startup names, or hardware identifiers.',
+
+  'REGISTRY.ValueData':
+    'Data stored within the registry value — contains configuration strings, ' +
+    'executable command lines, binary blobs, or numeric flags. Essential for uncovering ' +
+    'malicious commands, staging paths, or device serial numbers.',
+
+  'REGISTRY.ValueType':
+    'Windows registry data type (REG_SZ, REG_DWORD, REG_BINARY, REG_MULTI_SZ, etc.) — ' +
+    'defines data encoding and interpretation rules.',
 
   'EVTX.EventID': 'The specific Windows Event ID associated with the logged event.',
   'EVTX.Timestamp': 'The date and time when the event was recorded by the operating system.',
