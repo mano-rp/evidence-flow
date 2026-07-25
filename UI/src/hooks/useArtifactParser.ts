@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { parseArtifact } from '../../../src/dispatcher.js';
 import { parseSteg } from '../../../src/parsers/steg/parseSteg.js';
 import { computeSHA256 } from '../../../src/utils/computeSHA256.js';
+import { detectArtifactType } from '../../../src/utils/detectArtifactType.js';
 import type { ParseStats } from '../components/ParsingAnalytics';
 
 function isImageFile(file: File, parseResult?: any): boolean {
@@ -134,7 +135,9 @@ export function useArtifactParser(onImageDetected?: () => void) {
         if (parseResult.status === 'UNSUPPORTED' || parseResult.artifactType !== 'IMAGE_STEG') {
           const buffer = await file.arrayBuffer();
           const fileHash = parseResult.fileHash || await computeSHA256(buffer);
-          const stegResult = await parseSteg(buffer, file.name, fileHash, 'IMAGE_PNG');
+          const detected = detectArtifactType(buffer, file.name, file.type);
+          const imageType = detected.type.startsWith('IMAGE_') ? detected.type : 'IMAGE_PNG';
+          const stegResult = await parseSteg(buffer, file.name, fileHash, imageType);
           Object.assign(resultWithStats, stegResult, { stats, fileSize: file.size, rawFile: file });
         }
 
@@ -219,7 +222,9 @@ export function useArtifactParser(onImageDetected?: () => void) {
               if (parseResult.status === 'UNSUPPORTED' || parseResult.artifactType !== 'IMAGE_STEG') {
                 const buffer = await file.arrayBuffer();
                 const fileHash = parseResult.fileHash || await computeSHA256(buffer);
-                const stegResult = await parseSteg(buffer, file.name, fileHash, 'IMAGE_PNG');
+                const detected = detectArtifactType(buffer, file.name, file.type);
+                const imageType = detected.type.startsWith('IMAGE_') ? detected.type : 'IMAGE_PNG';
+                const stegResult = await parseSteg(buffer, file.name, fileHash, imageType);
                 Object.assign(resultWithStats, stegResult, { stats, fileSize: file.size, rawFile: file });
               }
               return { type: 'steg' as const, artifact: resultWithStats };
