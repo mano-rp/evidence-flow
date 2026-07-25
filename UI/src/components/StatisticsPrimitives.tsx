@@ -38,7 +38,7 @@ export const OrientationBar: React.FC<OrientationBarProps> = ({ items }) => {
         return (
           <div
             key={item.label}
-            className="flex flex-col justify-between p-3.5 sm:p-4 rounded-lg bg-bg-surface border border-border-subtle hover:border-emerald-500/30 transition-all shadow-xs space-y-2 min-w-0"
+            className="flex flex-col justify-between p-3.5 rounded-lg bg-bg-surface border border-border-subtle hover:border-emerald-500/30 transition-all shadow-xs space-y-1.5 min-w-0"
           >
             <div className="flex items-center justify-between text-text-muted">
               <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted truncate">
@@ -146,7 +146,7 @@ export const TemporalDensityGraph: React.FC<TemporalDensityGraphProps> = ({
   const maxDateStr = maxTimestamp ? new Date(maxTimestamp).toISOString().split('T')[0] : 'N/A';
 
   return (
-    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs h-full min-h-[220px]">
+    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs w-full">
       <div className="flex items-center justify-between min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -162,7 +162,7 @@ export const TemporalDensityGraph: React.FC<TemporalDensityGraphProps> = ({
       </div>
 
       {/* Histogram Bar Chart */}
-      <div className="h-36 sm:h-40 w-full flex items-end justify-between gap-1 pt-3 pb-1.5 px-2 bg-bg-panel/40 rounded border border-border-subtle/50">
+      <div className="h-28 sm:h-32 w-full flex items-end justify-between gap-1 pt-3 pb-1.5 px-2 bg-bg-panel/40 rounded border border-border-subtle/50">
         {buckets.length === 0 ? (
           <div className="w-full h-full flex items-center justify-center text-[11px] text-text-muted">
             No dated events available for timeline density graph.
@@ -187,7 +187,7 @@ export const TemporalDensityGraph: React.FC<TemporalDensityGraphProps> = ({
 
                 <div
                   style={{ height: `${heightPercent}%` }}
-                  className={`w-full max-w-[14px] rounded-t transition-all ${
+                  className={`w-full max-w-[16px] rounded-t transition-all ${
                     isPeak
                       ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]'
                       : bucket.count > 0
@@ -234,7 +234,7 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
   ];
 
   return (
-    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs h-full min-h-[220px]">
+    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs">
       <div className="flex items-center justify-between min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -248,8 +248,8 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
       </div>
 
       {/* Stacked Percentage Progress Bar */}
-      <div className="space-y-3 flex-1 flex flex-col justify-center">
-        <div className="h-4 w-full bg-bg-panel/60 rounded-full overflow-hidden flex border border-border-subtle/50 p-0.5">
+      <div className="space-y-2.5 my-1">
+        <div className="h-3.5 w-full bg-bg-panel/60 rounded-full overflow-hidden flex border border-border-subtle/50 p-0.5">
           {entries.map(([type, count], idx) => {
             const pct = (count / totalArtifactFindings) * 100;
             return (
@@ -264,13 +264,13 @@ export const ArtifactDistributionGraph: React.FC<ArtifactDistributionGraphProps>
         </div>
 
         {/* Legend Pills Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
           {entries.map(([type, count], idx) => {
             const pct = Math.round((count / totalArtifactFindings) * 100);
             return (
               <div
                 key={type}
-                className="flex items-center justify-between px-2.5 py-1.5 rounded bg-bg-panel/40 border border-border-subtle/40 text-[10px]"
+                className="flex items-center justify-between px-2.5 py-1 rounded bg-bg-panel/40 border border-border-subtle/40 text-[10px]"
               >
                 <div className="flex items-center space-x-1.5 min-w-0 truncate">
                   <span className={`w-2 h-2 rounded-full ${barColors[idx % barColors.length]} shrink-0`} />
@@ -308,7 +308,7 @@ export const CompletenessGaugeCard: React.FC<CompletenessGaugeCardProps> = ({
   unresolvedRecommendationsCount,
 }) => {
   return (
-    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs h-full min-h-[220px]">
+    <div className="bg-bg-surface border border-border-subtle rounded-lg p-4 flex flex-col justify-between space-y-3 min-w-0 font-mono shadow-xs">
       <div className="flex items-center justify-between min-w-0">
         <div className="flex items-center space-x-2 min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
@@ -321,7 +321,7 @@ export const CompletenessGaugeCard: React.FC<CompletenessGaugeCardProps> = ({
         </span>
       </div>
 
-      <div className="space-y-3 py-1 flex-1 flex flex-col justify-center">
+      <div className="space-y-2.5 my-1">
         {/* Progress bar 1: Analyst Notes & Starred Coverage */}
         <div className="space-y-1">
           <div className="flex justify-between text-[11px]">
@@ -351,7 +351,7 @@ export const CompletenessGaugeCard: React.FC<CompletenessGaugeCardProps> = ({
         </div>
 
         {/* Key Indicators Row */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-2 pt-0.5">
           <div className="p-1.5 rounded bg-bg-panel/40 border border-border-subtle/40 flex items-center justify-between text-[10px]">
             <span className="text-text-muted truncate">High-Sig Findings:</span>
             <span className="font-bold text-text-primary ml-1">{highSignificanceCount}</span>
