@@ -43,10 +43,10 @@ interface StegVisualizerProps {
 }
 
 const VERDICT_CONFIG: Record<string, { bg: string; border: string; text: string; dotBg: string; pulseBg: string }> = {
-  NONE:     { bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', text: 'text-emerald-400', dotBg: 'bg-emerald-500', pulseBg: 'bg-emerald-400' },
-  LOW:      { bg: 'bg-bg-panel/60',    border: 'border-border-active',   text: 'text-text-secondary', dotBg: 'bg-text-muted', pulseBg: 'bg-text-muted' },
-  MODERATE: { bg: 'bg-amber-500/10',   border: 'border-amber-500/20',   text: 'text-amber-400',   dotBg: 'bg-amber-500',   pulseBg: 'bg-amber-400' },
-  HIGH:     { bg: 'bg-rose-500/10',    border: 'border-rose-500/25',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
+  NONE:     { bg: 'bg-bg-panel/40', border: 'border-emerald-500/30', text: 'text-emerald-400', dotBg: 'bg-emerald-500', pulseBg: 'bg-emerald-400' },
+  LOW:      { bg: 'bg-bg-panel/40', border: 'border-border-active',   text: 'text-text-secondary', dotBg: 'bg-text-muted', pulseBg: 'bg-text-muted' },
+  MODERATE: { bg: 'bg-bg-panel/40', border: 'border-amber-500/30',   text: 'text-amber-400',   dotBg: 'bg-amber-500',   pulseBg: 'bg-amber-400' },
+  HIGH:     { bg: 'bg-bg-panel/40', border: 'border-rose-500/40',    text: 'text-rose-400',    dotBg: 'bg-rose-500',    pulseBg: 'bg-rose-400' },
 };
 
 const VERDICT_LABELS: Record<string, string> = {
@@ -228,7 +228,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
               </span>
             </div>
 
-            {/* Section 1: Refined Detection Alert & Confidence Badge */}
+            {/* Section 1: Clean Detection Alert Badge (Dark BG, Colored Border & Text) */}
             <div className={`p-3.5 rounded-lg border ${verdictCfg.border} ${verdictCfg.bg} space-y-1.5 relative overflow-hidden`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
@@ -241,7 +241,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                     {verdict} LIKELIHOOD
                   </span>
                 </div>
-                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-bg-base/80 text-text-muted border border-border-subtle">
+                <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-bg-panel text-text-muted border border-border-subtle">
                   Steg Analysis
                 </span>
               </div>
@@ -250,12 +250,12 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
               </p>
             </div>
 
-            {/* Section 2: Sleek Terminal Payload Container */}
+            {/* Section 2: Clean IDE Terminal Console (Balanced Colors) */}
             {hasPayload && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <div className="flex items-center space-x-1.5 text-emerald-400 font-semibold">
-                    <Terminal className="w-3.5 h-3.5" />
+                  <div className="flex items-center space-x-1.5 text-text-primary font-semibold">
+                    <Terminal className="w-3.5 h-3.5 text-text-muted" />
                     <span className="tracking-wide text-[11px]">RECOVERED LSB PAYLOAD</span>
                   </div>
                   {decodedPayload?.text && (
@@ -278,17 +278,17 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
                   )}
                 </div>
 
-                {/* Sleek Dark Terminal Snippet Box */}
-                <div className="bg-bg-base border border-emerald-500/20 rounded-lg p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-text-muted pb-1.5 border-b border-border-subtle/60">
-                    <span className="text-emerald-400/90 font-medium bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                {/* Terminal Snippet Box */}
+                <div className="bg-bg-base border border-border-subtle rounded-lg p-3 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-text-muted pb-1.5 border-b border-border-subtle">
+                    <span className="text-text-muted bg-bg-panel px-1.5 py-0.5 rounded border border-border-subtle font-medium">
                       {decodedPayload!.method}
                     </span>
                     <span>{(decodedPayload!.score * 100).toFixed(0)}% confidence</span>
                   </div>
 
                   {decodedPayload!.text ? (
-                    <pre className="font-mono text-xs text-emerald-300 leading-relaxed break-all whitespace-pre-wrap select-all font-normal">
+                    <pre className="font-mono text-xs text-emerald-400 leading-relaxed break-all whitespace-pre-wrap select-all font-normal">
                       {decodedPayload!.text}
                     </pre>
                   ) : (
@@ -302,7 +302,7 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
 
             {/* Section 3: Appended Overlay Warning (If EOF data found) */}
             {appendedFinding && (
-              <div className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-lg space-y-1">
+              <div className="p-3 bg-bg-panel/40 border border-rose-500/30 rounded-lg space-y-1">
                 <div className="flex items-center space-x-2 text-rose-400 text-xs font-mono font-bold">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   <span>EOF OVERLAY / APPENDED DATA</span>
