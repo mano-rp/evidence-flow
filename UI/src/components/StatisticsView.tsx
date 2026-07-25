@@ -140,8 +140,8 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-bg-base font-mono select-none overflow-y-auto p-4 sm:p-6 space-y-6 text-text-primary">
-      {/* ── LEVEL 1: ORIENTATION HERO SECTION (BALANCED GRAPH LAYOUT) ──────── */}
-      <div className="space-y-4 pb-4 border-b border-border-subtle/40">
+      {/* ── LEVEL 1: ORIENTATION HERO SECTION (FULL VIEWPORT HEIGHT) ──────── */}
+      <div className="min-h-[calc(100vh-8.5rem)] flex flex-col justify-between space-y-4 pb-4 border-b border-border-subtle/40">
         {/* Top Header & Telemetry Grid */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border-subtle">
@@ -218,7 +218,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
         </div>
 
         {/* Visualizations Stack: Top Full Width Timeline Histogram + Bottom 50/50 Split */}
-        <div className="space-y-4 pt-1">
+        <div className="flex-1 flex flex-col justify-evenly space-y-4 my-auto py-2">
           {/* 1. Full-Width Timeline Density Histogram */}
           <div className="w-full">
             <TemporalDensityGraph
@@ -263,7 +263,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
         </div>
 
         {/* Section Footer Scroll Cue */}
-        <div className="flex items-center justify-between text-[11px] font-mono text-text-muted pt-1 select-none">
+        <div className="flex items-center justify-between text-[11px] font-mono text-text-muted pt-1 border-t border-border-subtle/30 select-none">
           <div className="flex items-center space-x-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span className="uppercase tracking-widest text-[10px] text-text-muted">Forensic Telemetry Active</span>
@@ -274,6 +274,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           </div>
         </div>
       </div>
+
 
 
 
