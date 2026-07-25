@@ -1,14 +1,6 @@
 import React from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
-interface StatMetricItemProps {
-  label: string;
-  value: string | number;
-  subLabel?: React.ReactNode;
-  accentColor?: string;
-  className?: string;
-}
-
 interface OrientationItem {
   label: string;
   primary: string | number;
@@ -37,31 +29,6 @@ export const OrientationBar: React.FC<OrientationBarProps> = ({ items }) => {
     </div>
   );
 };
-
-export const StatMetricItem: React.FC<StatMetricItemProps> = ({
-  label,
-  value,
-  subLabel,
-  accentColor = 'text-text-primary',
-  className = '',
-}) => {
-  return (
-    <div className={`flex flex-col space-y-1.5 py-1 px-3 min-w-0 ${className}`}>
-      <span className="text-[11px] font-mono uppercase tracking-wider text-text-muted truncate">
-        {label}
-      </span>
-      <div className={`text-2xl font-bold font-mono tracking-tight ${accentColor} truncate`}>
-        {value}
-      </div>
-      {subLabel && (
-        <div className="text-[11px] font-mono text-text-muted flex items-center space-x-2 pt-0.5">
-          {subLabel}
-        </div>
-      )}
-    </div>
-  );
-};
-
 
 interface SectionHeaderProps {
   title: string;
@@ -122,11 +89,3 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     </div>
   );
 };
-
-export const LineDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`w-full h-px bg-border-subtle/70 my-4 ${className}`} />
-);
-
-export const VerticalDivider: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <div className={`w-px bg-border-subtle self-stretch hidden md:block ${className}`} />
-);
