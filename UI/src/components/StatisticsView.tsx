@@ -8,8 +8,8 @@ import {
   ArrowRight,
   FileSearch,
   Sparkles,
-  ChevronDown,
 } from 'lucide-react';
+
 
 
 import type { Finding } from '../services/mitreRecommendationEngine';
@@ -218,9 +218,9 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
         </div>
 
         {/* Visualizations Stack: Top Full Width Timeline Histogram + Bottom 50/50 Split */}
-        <div className="flex-1 flex flex-col justify-evenly space-y-4 my-auto py-2">
+        <div className="flex-1 flex flex-col justify-between space-y-4 py-2">
           {/* 1. Full-Width Timeline Density Histogram */}
-          <div className="w-full">
+          <div className="w-full flex-1 flex flex-col">
             <TemporalDensityGraph
               buckets={temporal.density.buckets.map((b) => ({
                 label: b.label,
@@ -246,7 +246,7 @@ const StatisticsViewInner: React.FC<StatisticsViewProps> = ({
           </div>
 
           {/* 2. Bottom 50/50 Split: Artifact Breakdown & Analyst Scope */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
             <ArtifactDistributionGraph
               artifactTypeDistribution={inventory.artifactTypeCounts}
               totalFindings={findings.totalFindings}
