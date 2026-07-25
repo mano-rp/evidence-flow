@@ -9,6 +9,35 @@ interface StatMetricItemProps {
   className?: string;
 }
 
+interface OrientationItem {
+  label: string;
+  primary: string | number;
+  secondary?: string;
+}
+
+interface OrientationBarProps {
+  items: OrientationItem[];
+}
+
+export const OrientationBar: React.FC<OrientationBarProps> = ({ items }) => {
+  return (
+    <div className="w-full py-2 px-3.5 bg-bg-panel/40 border border-border-subtle rounded flex flex-wrap items-center justify-between gap-y-2 gap-x-4 text-xs font-mono">
+      {items.map((item, idx) => (
+        <React.Fragment key={item.label}>
+          {idx > 0 && <span className="text-border-subtle hidden md:inline">•</span>}
+          <div className="flex items-center space-x-2 min-w-0">
+            <span className="text-text-muted text-[11px] uppercase tracking-wider">{item.label}:</span>
+            <span className="font-bold text-text-primary">{item.primary}</span>
+            {item.secondary && (
+              <span className="text-[11px] text-text-muted">({item.secondary})</span>
+            )}
+          </div>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
+
 export const StatMetricItem: React.FC<StatMetricItemProps> = ({
   label,
   value,
@@ -32,6 +61,7 @@ export const StatMetricItem: React.FC<StatMetricItemProps> = ({
     </div>
   );
 };
+
 
 interface SectionHeaderProps {
   title: string;
