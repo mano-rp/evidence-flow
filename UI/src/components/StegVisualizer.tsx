@@ -129,166 +129,91 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
   };
 
   return (
-    <div className="w-full font-sans text-gray-200 animate-fade-in">
+    <div className="w-full font-sans text-gray-200 animate-fade-in space-y-4">
+      
       {/* ═════════════════════════════════════════════════════════════════════
-          ASYMMETRIC 2-PANE IDE / FORENSIC INSPECTOR LAYOUT
-          Equal Height Stretch: items-stretch guarantees left & right columns
-          always match bottom alignment perfectly.
+          TOP SECTION: BALANCED 50/50 SPLIT (2 EQUAL COLUMNS)
+          Box 1 (Left): Image Canvas Preview (50%)
+          Box 2 (Right): Forensic Inspector Sidebar (50%)
+          Equal height alignment ensured with items-stretch.
           ═════════════════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         
-        {/* ── LEFT COLUMN: Dominant Visual Canvas & Analytics (~65% / 7 cols) ── */}
-        <div className="lg:col-span-7 flex flex-col space-y-4">
-          
-          {/* Main Visual Canvas Card */}
-          <div className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden shadow-2xl flex flex-col flex-1">
-            {/* Control Bar Header */}
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5 bg-[#080a0e]/70">
-              <div className="flex items-center space-x-1.5 font-mono text-[11px]">
-                <button
-                  onClick={() => setActiveTab('original')}
-                  className={`px-3 py-1 rounded-md transition-all font-medium cursor-pointer ${
-                    activeTab === 'original'
-                      ? 'bg-white/10 text-white shadow-sm'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
-                >
-                  Original Canvas
-                </button>
-                <button
-                  onClick={() => setActiveTab('lsb')}
-                  className={`px-3 py-1 rounded-md transition-all font-medium cursor-pointer flex items-center space-x-1.5 ${
-                    activeTab === 'lsb'
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                      : 'text-gray-400 hover:text-gray-200'
-                  }`}
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>LSB Bit Plane</span>
-                </button>
+        {/* ── BOX 1 (LEFT, 50%): Image Canvas Preview ── */}
+        <div className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden shadow-2xl flex flex-col h-full">
+          {/* Control Bar Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/5 bg-[#080a0e]/70">
+            <div className="flex items-center space-x-1.5 font-mono text-[11px]">
+              <button
+                onClick={() => setActiveTab('original')}
+                className={`px-3 py-1 rounded-md transition-all font-medium cursor-pointer ${
+                  activeTab === 'original'
+                    ? 'bg-white/10 text-white shadow-sm'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                Original Canvas
+              </button>
+              <button
+                onClick={() => setActiveTab('lsb')}
+                className={`px-3 py-1 rounded-md transition-all font-medium cursor-pointer flex items-center space-x-1.5 ${
+                  activeTab === 'lsb'
+                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    : 'text-gray-400 hover:text-gray-200'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>LSB Bit Plane</span>
+              </button>
+            </div>
+
+            {/* Channel Selector Pill */}
+            {activeTab === 'lsb' && (
+              <div className="flex items-center bg-[#080a0e] p-0.5 rounded-lg border border-white/5 space-x-0.5">
+                {(['all', 'red', 'green', 'blue'] as const).map(ch => (
+                  <button
+                    key={ch}
+                    onClick={() => setActiveChannel(ch)}
+                    className={`px-2 py-0.5 font-mono text-[10px] uppercase rounded-md transition-all cursor-pointer ${
+                      activeChannel === ch
+                        ? ch === 'red'   ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                        : ch === 'green' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : ch === 'blue'  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
+                        : 'bg-white/10 text-white'
+                        : 'text-gray-500 hover:text-gray-300'
+                    }`}
+                  >
+                    {ch}
+                  </button>
+                ))}
               </div>
-
-              {/* Channel Selector Pill */}
-              {activeTab === 'lsb' && (
-                <div className="flex items-center bg-[#080a0e] p-0.5 rounded-lg border border-white/5 space-x-0.5">
-                  {(['all', 'red', 'green', 'blue'] as const).map(ch => (
-                    <button
-                      key={ch}
-                      onClick={() => setActiveChannel(ch)}
-                      className={`px-2 py-0.5 font-mono text-[10px] uppercase rounded-md transition-all cursor-pointer ${
-                        activeChannel === ch
-                          ? ch === 'red'   ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
-                          : ch === 'green' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : ch === 'blue'  ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
-                          : 'bg-white/10 text-white'
-                          : 'text-gray-500 hover:text-gray-300'
-                      }`}
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Canvas Display Viewport */}
-            <div className="relative p-4 flex items-center justify-center bg-[#080a0e] flex-1 min-h-[360px]">
-              {activeTab === 'original' ? (
-                imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt="Original Artifact"
-                    className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
-                  />
-                ) : (
-                  <span className="text-xs text-gray-500 font-mono">Image stream unreadable</span>
-                )
-              ) : (
-                <canvas
-                  ref={lsbCanvasRef}
-                  className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Collapsible Advanced Analytics Panel */}
-          <details className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden group shadow-xl shrink-0">
-            <summary className="px-4 py-3 flex items-center justify-between cursor-pointer select-none font-mono text-xs text-gray-400 hover:text-gray-200 bg-[#080a0e]/40 transition-colors">
-              <div className="flex items-center space-x-2">
-                <Grid3X3 className="w-4 h-4 text-emerald-400" />
-                <span className="font-semibold tracking-wide">STATISTICAL METRICS &amp; HEATMAP ANALYTICS</span>
-              </div>
-              <ChevronDown className="w-4 h-4 text-gray-500 group-open:rotate-180 transition-transform" />
-            </summary>
-
-            <div className="p-4 space-y-4 border-t border-white/5 bg-[#080a0e]/20">
-              {/* Block Anomaly Heatmap Section */}
-              <div className="bg-[#080a0e] border border-white/5 rounded-lg p-3 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] text-gray-400 font-medium tracking-wide">
-                    CHI-SQUARE SPATIAL ANOMALY HEATMAP
-                  </span>
-                  <button
-                    onClick={() => setShowHeatmap(!showHeatmap)}
-                    className="px-2.5 py-1 font-mono text-[10px] uppercase rounded bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all cursor-pointer"
-                  >
-                    {showHeatmap ? 'Hide Map' : 'Generate Heatmap'}
-                  </button>
-                </div>
-                {showHeatmap && (
-                  <div className="flex items-center justify-center p-3 bg-black/40 rounded-md border border-white/5">
-                    <canvas
-                      ref={heatmapCanvasRef}
-                      className="max-w-full max-h-[260px] object-contain rounded"
-                      style={{ imageRendering: 'pixelated' }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Per-Channel Metrics Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full font-mono text-[11px]">
-                  <thead>
-                    <tr className="border-b border-white/10 text-gray-400 text-left">
-                      <th className="pb-2 font-semibold">CHANNEL</th>
-                      <th className="pb-2 text-right font-semibold">CHI-SQUARE (χ²)</th>
-                      <th className="pb-2 text-right font-semibold">p-VALUE</th>
-                      <th className="pb-2 text-right font-semibold">ENTROPY</th>
-                      <th className="pb-2 text-right font-semibold">SEQ. RATIO</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {lsbResult.channels.map((ch, i) => {
-                      const color = ch.channel === 'Red' ? 'text-rose-400'
-                        : ch.channel === 'Green' ? 'text-emerald-400'
-                        : 'text-sky-400';
-                      return (
-                        <tr key={i} className="hover:bg-white/[0.02] transition-colors">
-                          <td className={`py-2 font-semibold ${color}`}>{ch.channel}</td>
-                          <td className="py-2 text-right text-gray-300">{ch.chiSquare.chiSquare.toFixed(2)}</td>
-                          <td className="py-2 text-right text-gray-300">
-                            {ch.chiSquare.pValue < 0.001 ? '<0.001' : ch.chiSquare.pValue.toFixed(4)}
-                          </td>
-                          <td className="py-2 text-right text-gray-300">{ch.entropy.entropy.toFixed(6)}</td>
-                          <td className="py-2 text-right text-gray-300">
-                            {(ch.sequentialBitRatio.ratio * 100).toFixed(2)}%
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </details>
+          {/* Canvas Display Viewport */}
+          <div className="relative p-4 flex items-center justify-center bg-[#080a0e] flex-1 min-h-[360px]">
+            {activeTab === 'original' ? (
+              imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt="Original Artifact"
+                  className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
+                />
+              ) : (
+                <span className="text-xs text-gray-500 font-mono">Image stream unreadable</span>
+              )
+            ) : (
+              <canvas
+                ref={lsbCanvasRef}
+                className="max-w-full max-h-[440px] object-contain rounded-md shadow-lg"
+                style={{ imageRendering: 'pixelated' }}
+              />
+            )}
+          </div>
         </div>
 
-        {/* ── RIGHT COLUMN: Unified Forensic Inspector Sidebar Panel (~35% / 5 cols) ── */}
-        <div className="lg:col-span-5 bg-[#0d1117] border border-white/5 rounded-xl p-5 shadow-2xl flex flex-col justify-between space-y-4">
-          
+        {/* ── BOX 2 (RIGHT, 50%): Forensic Inspector Sidebar ── */}
+        <div className="bg-[#0d1117] border border-white/5 rounded-xl p-5 shadow-2xl flex flex-col justify-between space-y-4 h-full">
           <div className="space-y-4">
             {/* Header & Status Indicator */}
             <div className="flex items-center justify-between pb-3 border-b border-white/5">
@@ -434,10 +359,85 @@ export const StegVisualizer: React.FC<StegVisualizerProps> = ({ stegData, findin
           <div className="pt-2 text-center border-t border-white/5">
             <span className="font-mono text-[10px] text-gray-600">EVIDENCEFLOW DFIR PARSER ENGINE v2.4</span>
           </div>
-
         </div>
 
       </div>
+
+      {/* ═════════════════════════════════════════════════════════════════════
+          BOTTOM SECTION: FULL WIDTH SPAN
+          Collapsible Advanced Analytics & Heatmap Panel (spans 100% width)
+          ═════════════════════════════════════════════════════════════════════ */}
+      <details className="bg-[#0d1117] border border-white/5 rounded-xl overflow-hidden group shadow-xl w-full">
+        <summary className="px-4 py-3 flex items-center justify-between cursor-pointer select-none font-mono text-xs text-gray-400 hover:text-gray-200 bg-[#080a0e]/40 transition-colors">
+          <div className="flex items-center space-x-2">
+            <Grid3X3 className="w-4 h-4 text-emerald-400" />
+            <span className="font-semibold tracking-wide">STATISTICAL METRICS &amp; HEATMAP ANALYTICS</span>
+          </div>
+          <ChevronDown className="w-4 h-4 text-gray-500 group-open:rotate-180 transition-transform" />
+        </summary>
+
+        <div className="p-4 space-y-4 border-t border-white/5 bg-[#080a0e]/20">
+          {/* Block Anomaly Heatmap Section */}
+          <div className="bg-[#080a0e] border border-white/5 rounded-lg p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[11px] text-gray-400 font-medium tracking-wide">
+                CHI-SQUARE SPATIAL ANOMALY HEATMAP
+              </span>
+              <button
+                onClick={() => setShowHeatmap(!showHeatmap)}
+                className="px-2.5 py-1 font-mono text-[10px] uppercase rounded bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all cursor-pointer"
+              >
+                {showHeatmap ? 'Hide Map' : 'Generate Heatmap'}
+              </button>
+            </div>
+            {showHeatmap && (
+              <div className="flex items-center justify-center p-3 bg-black/40 rounded-md border border-white/5">
+                <canvas
+                  ref={heatmapCanvasRef}
+                  className="max-w-full max-h-[260px] object-contain rounded"
+                  style={{ imageRendering: 'pixelated' }}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Per-Channel Metrics Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full font-mono text-[11px]">
+              <thead>
+                <tr className="border-b border-white/10 text-gray-400 text-left">
+                  <th className="pb-2 font-semibold">CHANNEL</th>
+                  <th className="pb-2 text-right font-semibold">CHI-SQUARE (χ²)</th>
+                  <th className="pb-2 text-right font-semibold">p-VALUE</th>
+                  <th className="pb-2 text-right font-semibold">ENTROPY</th>
+                  <th className="pb-2 text-right font-semibold">SEQ. RATIO</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {lsbResult.channels.map((ch, i) => {
+                  const color = ch.channel === 'Red' ? 'text-rose-400'
+                    : ch.channel === 'Green' ? 'text-emerald-400'
+                    : 'text-sky-400';
+                  return (
+                    <tr key={i} className="hover:bg-white/[0.02] transition-colors">
+                      <td className={`py-2 font-semibold ${color}`}>{ch.channel}</td>
+                      <td className="py-2 text-right text-gray-300">{ch.chiSquare.chiSquare.toFixed(2)}</td>
+                      <td className="py-2 text-right text-gray-300">
+                        {ch.chiSquare.pValue < 0.001 ? '<0.001' : ch.chiSquare.pValue.toFixed(4)}
+                      </td>
+                      <td className="py-2 text-right text-gray-300">{ch.entropy.entropy.toFixed(6)}</td>
+                      <td className="py-2 text-right text-gray-300">
+                        {(ch.sequentialBitRatio.ratio * 100).toFixed(2)}%
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+
     </div>
   );
 };
