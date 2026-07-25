@@ -1,6 +1,8 @@
 import fs from 'fs';
 import zlib from 'zlib';
 import { parseSteg } from '../src/parsers/steg/parseSteg.js';
+import { analyzeLSB } from '../src/parsers/steg/analyzeLSB.js';
+import { decodeLSBPayload } from '../src/parsers/steg/decodeLSBPayload.js';
 
 function createMockImageData(buffer) {
   const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
@@ -77,28 +79,65 @@ function createMockImageData(buffer) {
 }
 
 async function runTest() {
-  console.log('=== Steganography Integration Test ===\n');
-  const file = 'test/stegged_pwndora_logo.png';
-  const buf = fs.readFileSync(file);
-  const abuf = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-  const { width, height, rgbaData } = createMockImageData(buf);
+  console.log('=== Steganography & Encoded Text Detection Test ===\n');
 
-  // Run analyzeLSB directly
-  const { analyzeLSB } = await import('../src/parsers/steg/analyzeLSB.js');
-  const { decodeLSBPayload } = await import('../src/parsers/steg/decodeLSBPayload.js');
+  // Test 1: Real stegged image with text payload
+  const file1 = 'test/stegged_pwndora_logo.png';
+  const buf1 = fs.readFileSync(file1);
+  const { width: w1, height: h1, rgbaData: rgba1 } = createMockImageData(buf1);
   
-  const lsbResult = analyzeLSB(rgbaData, width, height, false);
-  console.log('Before decodeLSBPayload, likelihood is:', lsbResult.embeddingLikelihood);
+  const decodeRes1 = decodeLSBPayload(rgba1, 2048);
+  console.log('Test 1 (stegged_pwndora_logo.png):');
+  console.log('  Score:', decodeRes1.score);
+  console.log('  Payload Text:', decodeRes1.payloadText);
+  console.log('  Method:', decodeRes1.method);
   
-  const decodeRes = decodeLSBPayload(rgbaData, 2048);
-  console.log('decodeLSBPayload score:', decodeRes.score);
-  console.log('decodeLSBPayload payloadText:', decodeRes.payloadText);
+  if (decodeRes1.score < 0.55 || !decodeRes1.payloadText) {
+    throw new Error('Test 1 failed: Text payload not detected!');
+  }
+  console.log('  ✓ Encoded text payload detected successfully.\n');
 
-  if (decodeRes.score >= 0.55) {
-    lsbResult.embeddingLikelihood = 'HIGH';
+  // Test 2: Synthetically encoded text payload (MSB & LSB-first)
+  const secretText = 'FLAG{steg_text_detection_verified_2026}';
+  const synthWidth = 100;
+  const synthHeight = 100;
+  const synthRgba = new Uint8ClampedArray(synthWidth * synthHeight * 4);
+  synthRgba.fill(200);
+
+  // Encode secretText into LSB of RGB channels
+  let bitIndex = 0;
+  for (let i = 0; i < secretText.length; i++) {
+    const charCode = secretText.charCodeAt(i);
+    for (let b = 7; b >= 0; b--) {
+      const bit = (charCode >> b) & 1;
+      const pixelIdx = Math.floor(bitIndex / 3);
+      const ch = bitIndex % 3;
+      const byteIdx = pixelIdx * 4 + ch;
+      synthRgba[byteIdx] = (synthRgba[byteIdx] & 0xfe) | bit;
+      bitIndex++;
+    }
+  }
+  // Null terminator
+  for (let b = 7; b >= 0; b--) {
+    const pixelIdx = Math.floor(bitIndex / 3);
+    const ch = bitIndex % 3;
+    const byteIdx = pixelIdx * 4 + ch;
+    synthRgba[byteIdx] = (synthRgba[byteIdx] & 0xfe);
+    bitIndex++;
   }
 
-  console.log('After decodeLSBPayload, likelihood is:', lsbResult.embeddingLikelihood);
+  const decodeRes2 = decodeLSBPayload(synthRgba, 2048);
+  console.log('Test 2 (Synthetic Text Steg Payload):');
+  console.log('  Score:', decodeRes2.score);
+  console.log('  Payload Text:', decodeRes2.payloadText);
+  console.log('  Method:', decodeRes2.method);
+
+  if (decodeRes2.score < 0.55 || decodeRes2.payloadText !== secretText) {
+    throw new Error(`Test 2 failed: Expected "${secretText}", got "${decodeRes2.payloadText}"`);
+  }
+  console.log('  ✓ Synthetic text payload decoded with 100% fidelity.\n');
+
+  console.log('=== All Steganography Text Detection Tests Passed! ===');
 }
 
 runTest();
