@@ -2,6 +2,8 @@
 
 Client-side Digital Forensics and Incident Response (DFIR) workbench. Parses Windows host artifacts and forensic images directly in the browser using JavaScript and WebAssembly, with zero server uploads and full offline operation.
 
+**Live:** https://mano-rp.github.io/evidence-flow/
+
 ## Capabilities
 
 * **Zero-Upload Processing**: Binary parsing, SHA-256 hashing, correlation, and storage run locally in the browser via Web Crypto, WebAssembly, and IndexedDB.
@@ -28,13 +30,13 @@ Client-side Digital Forensics and Incident Response (DFIR) workbench. Parses Win
 
 ## Sample Artifacts
 
-Ready-to-test sample files are included under [`samples/`](samples/) (sourced from public DFIR test corpora and synthetic generators, free of personal data):
+Sample artifacts for testing each parser are included under [`samples/`](samples/):
 
 * [`samples/lnk/`](samples/lnk/): `example.lnk`, `NeroInfoTool.lnk`, `synthetic_shortcut.lnk`
 * [`samples/prefetch/`](samples/prefetch/): Win10 MAM-compressed (`CMD.EXE-D269B812.pf`, `CALC.EXE-3FBEF7FD.pf`) and SCCA (`NOTEPAD.EXE-D8414F97.pf`)
 * [`samples/registry/`](samples/registry/): `NTUSER-RunTests.DAT`
 * [`samples/evtx/`](samples/evtx/): `logon_4624_4625.evtx`, `wmi_process_4624_4688.evtx`, `scheduled_task_4698.evtx`, `service_install_7045.evtx`
-* [`samples/steg/`](samples/steg/): `lsb_payload_rgb.png` (embedded LSB payload), `eof_appended_zip.png` (appended ZIP after `IEND`), `exif_gps_sample.jpg` (synthetic EXIF + GPS coordinates)
+* [`samples/steg/`](samples/steg/): `lsb_payload_rgb.png` (embedded LSB payload), `eof_appended_zip.png` (appended ZIP after `IEND`), `exif_gps_sample.jpg` (EXIF + GPS coordinates)
 
 ## Quick Start
 
