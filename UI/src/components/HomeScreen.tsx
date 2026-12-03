@@ -132,17 +132,19 @@ export function HomeScreen({
               {recentCases.slice(0, 5).map(c => (
                 <div
                   key={c.id}
-                  className="py-2 flex items-center justify-between group hover:text-emerald-400 transition-colors"
+                  className="py-2 flex items-center justify-between gap-3 group hover:text-emerald-400 transition-colors"
                 >
                   <button
                     onClick={() => onOpenCase(c.id)}
-                    className="flex-1 text-left font-medium text-text-primary group-hover:text-emerald-400 truncate pr-2 cursor-pointer"
+                    className="flex-1 min-w-0 p-0 flex items-center text-left text-xs font-medium text-text-primary group-hover:text-emerald-400 cursor-pointer leading-none"
                   >
-                    {c.name}
+                    <span className="truncate leading-none">{c.name}</span>
                   </button>
 
-                  <div className="flex items-center gap-3 shrink-0 text-[11px] text-text-muted">
-                    <span>{formatDate(c.updatedAt)}</span>
+                  <div className="flex items-center gap-3 shrink-0 text-xs text-text-muted leading-none">
+                    <span className="inline-flex items-center tabular-nums leading-none">
+                      {formatDate(c.updatedAt)}
+                    </span>
 
                     <button
                       onClick={e => {
@@ -155,20 +157,20 @@ export function HomeScreen({
                         }
                       }}
                       onMouseLeave={() => setDeletingId(null)}
-                      className={`hover:text-rose-400 transition-colors cursor-pointer ${
-                        deletingId === c.id ? 'text-rose-400 font-bold' : ''
+                      className={`p-0 inline-flex items-center justify-center -translate-y-[1.5px] hover:text-rose-400 transition-colors cursor-pointer leading-none ${
+                        deletingId === c.id ? 'text-rose-400 font-bold translate-y-0' : ''
                       }`}
                       title={deletingId === c.id ? 'Confirm delete' : 'Delete case'}
                     >
-                      {deletingId === c.id ? 'confirm?' : <Trash2 className="w-3.5 h-3.5" />}
+                      {deletingId === c.id ? 'confirm?' : <Trash2 className="w-3 h-3 block" />}
                     </button>
 
                     <button
                       onClick={() => onOpenCase(c.id)}
-                      className="hover:text-emerald-400 cursor-pointer"
+                      className="p-0 inline-flex items-center justify-center -translate-y-[1.5px] hover:text-emerald-400 cursor-pointer leading-none"
                       title="Open case"
                     >
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3 h-3 block" />
                     </button>
                   </div>
                 </div>
