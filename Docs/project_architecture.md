@@ -1,15 +1,15 @@
-# Project Architecture Reference — DILE (EvidenceFlow) Workbench
+# Project Architecture Reference — EvidenceFlow Workbench
 
 > **Living Engineering Reference Document**  
 > *Last Updated: July 2026*  
-> *This document describes the exact current architecture, data lifecycle, UI patterns, and integration plans for the DILE Browser-Native Forensic Workbench.*
+> *This document describes the exact current architecture, data lifecycle, UI patterns, and integration plans for the EvidenceFlow Browser-Native Forensic Workbench.*
 
 ---
 
 ## 1. Project Purpose and Scope
 
 ### Current Implementation
-DILE (EvidenceFlow) is a local-first, browser-native Digital Forensics and Incident Response (DFIR) artifact workbench. It enables forensic analysts to inspect raw host artifacts (.lnk, Prefetch, Registry hives, EVTX) directly inside the web browser without transmitting binary evidence to external servers.
+EvidenceFlow is a local-first, browser-native Digital Forensics and Incident Response (DFIR) artifact workbench. It enables forensic analysts to inspect raw host artifacts (.lnk, Prefetch, Registry hives, EVTX) directly inside the web browser without transmitting binary evidence to external servers.
 
 ### Scope Boundaries
 - **In Scope (Current):**
