@@ -285,14 +285,14 @@ export function parseRegistry(buffer, fileName, fileHash) {
     const lastWriteBig = view.getBigUint64(nkAbs + 8, true);
     const lastWriteISO = filetimeToISO(lastWriteBig);
 
-    const subkeyCount = view.getUint32(nkAbs + 20, true);
-    const subkeyListOff = view.getUint32(nkAbs + 28, true);
-    const valueCount = view.getUint32(nkAbs + 36, true);
-    const valueListOff = view.getUint32(nkAbs + 40, true);
-    const nameLength = view.getUint16(nkAbs + 72, true);
+    const subkeyCount = view.getUint32(nkAbs + 24, true);
+    const subkeyListOff = view.getUint32(nkAbs + 32, true);
+    const valueCount = view.getUint32(nkAbs + 40, true);
+    const valueListOff = view.getUint32(nkAbs + 44, true);
+    const nameLength = view.getUint16(nkAbs + 76, true);
 
     const isASCIIName = (flags & 0x0020) !== 0;
-    const nameOffset = nkAbs + 76;
+    const nameOffset = nkAbs + 80;
     if (!inBounds(nameOffset, nameLength, totalSize)) return;
 
     const keyNameStr = isASCIIName
